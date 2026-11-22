@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { soAdmin } from '@/lib/so-admin'
 
 // POST /api/migrate/v2 — Aplica as migrações da IARA v2
 // EXECUTAR APENAS UMA VEZ
 export async function POST() {
+    const barrado = await soAdmin()
+    if (barrado) return barrado
+
     const results: string[] = []
 
     try {

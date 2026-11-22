@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { soAdmin } from '@/lib/so-admin'
 
 // Diagnóstico definitivo: encontrar onde está a clinica id=9
 export async function GET() {
+  const barrado = await soAdmin()
+  if (barrado) return barrado
+
   const results: string[] = []
 
   try {

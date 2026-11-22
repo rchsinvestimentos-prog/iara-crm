@@ -4,6 +4,7 @@ import path from 'path'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { executarSetupDb, sincronizarColunasDoSchema } from '@/lib/banco/setup-db'
+import { soAdmin } from '@/lib/so-admin'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,6 +14,9 @@ const RELATORIO_BOOT = process.env.BANCO_BOOT_RELATORIO || '/tmp/iara-banco-no-b
 // O mesmo SQL roda sozinho no boot do contêiner (scripts/banco-no-boot.js);
 // esta rota fica como conferência manual e mostra o resultado do último boot.
 export async function GET() {
+  const barrado = await soAdmin()
+  if (barrado) return barrado
+
   let ultimoBoot: unknown = null
   try {
     const r = JSON.parse(readFileSync(RELATORIO_BOOT, 'utf8'))

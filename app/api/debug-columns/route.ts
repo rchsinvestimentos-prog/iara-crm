@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { soAdmin } from '@/lib/so-admin'
 
 export async function GET() {
+  const barrado = await soAdmin()
+  if (barrado) return barrado
+
   try {
     const columns = await prisma.$queryRaw`
       SELECT column_name, data_type, is_nullable

@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { soAdmin } from '@/lib/so-admin'
 
 // POST /api/migrate — Roda migrations pendentes (protegido por secret)
 export async function POST(request: Request) {
+    const barrado = await soAdmin()
+    if (barrado) return barrado
+
     const { searchParams } = new URL(request.url)
     const secret = searchParams.get('secret')
     
