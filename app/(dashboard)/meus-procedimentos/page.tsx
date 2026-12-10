@@ -1,5 +1,7 @@
 'use client'
 
+import { erroNoPreco, precoParaSalvar, textoDoPreco, tipoDoValor, valorInicialDoForm, type TipoValor } from '@/lib/preco-procedimento'
+import { simboloMoeda } from '@/lib/paises-endereco'
 import { useState, useEffect } from 'react'
 import {
     Plus, Trash2, Edit3, Save, X, Loader2,
@@ -15,6 +17,8 @@ interface Procedimento {
     id: number
     nome: string
     valor: number
+    valorMin?: number | null
+    valorMax?: number | null
     desconto: number
     parcelas: number | null
     duracao: number | null
@@ -53,10 +57,16 @@ export default function MeusProcedimentosPage() {
         nome: '', valor: '', desconto: '', parcelas: '',
         duracao: '', descricao: '', posProcedimento: '',
         profissionalIds: [] as string[],
+        tipoValor: 'fixo' as TipoValor, valorAte: '',
     })
+    // Moeda da clínica (Espanha = €). Antes a tela mostrava R$ para todas.
+    const [moeda, setMoeda] = useState('R$')
+    useEffect(() => {
+        fetch('/api/clinica').then(r => (r.ok ? r.json() : null)).then(d => { if (d?.moeda) setMoeda(simboloMoeda(d.moeda)) }).catch(() => {})
+    }, [])
 
     const resetForm = () => {
-        setForm({ nome: '', valor: '', desconto: '', parcelas: '', duracao: '', descricao: '', posProcedimento: '', profissionalIds: [] })
+        setForm({ nome: '', valor: '', desconto: '', parcelas: '', duracao: '', descricao: '', posProcedimento: '', profissionalIds: [], tipoValor: 'fixo', valorAte: '' })
         setEditId(null)
         setShowForm(false)
         setAcabouDeCriar(false)
@@ -87,12 +97,16 @@ export default function MeusProcedimentosPage() {
 
     const handleSubmit = async () => {
         if (!form.nome.trim()) return alert('Nome é obrigatório')
+        const erroPreco = erroNoPreco(form.tipoValor, form.valor, form.valorAte)
+        if (erroPreco) return alert(erroPreco)
         setSaving(true)
 
         const payload = {
             id: editId,
             nome: form.nome.trim(),
-            valor: Number(form.valor) || 0,
+            // Manda sempre o tipo de preço junto, senão um "a partir de"
+            // editado aqui continuava falando o valor antigo na IARA.
+            ...precoParaSalvar(form.tipoValor, form.valor, form.valorAte),
             desconto: Number(form.desconto) || 0,
             parcelas: form.parcelas ? Number(form.parcelas) : null,
             // A API não aceita null aqui: com a duração em branco, criar ou
@@ -137,7 +151,9 @@ export default function MeusProcedimentosPage() {
     const handleEdit = (p: Procedimento) => {
         setForm({
             nome: p.nome,
-            valor: String(p.valor),
+            valor: String(valorInicialDoForm(p)),
+            tipoValor: tipoDoValor(p),
+            valorAte: tipoDoValor(p) === 'faixa' ? String(p.valorMax ?? '') : '',
             desconto: String(p.desconto),
             parcelas: p.parcelas ? String(p.parcelas) : '',
             duracao: p.duracao ? String(p.duracao) : '',
@@ -377,12 +393,25 @@ export default function MeusProcedimentosPage() {
                             <input value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} placeholder="Ex: Toxina Botulínica" className="input-field" />
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                            <div>
-                                <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Valor (R$)</label>
-                                <input type="number" value={form.valor} onChange={e => setForm({ ...form, valor: e.target.value })} placeholder="0" className="input-field" />
+                            <div className="col-span-2">
+                                <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Valor ({moeda})</label>
+                                <div className="flex gap-1.5">
+                                    <select value={form.tipoValor} onChange={e => setForm({ ...form, tipoValor: e.target.value as TipoValor })} className="input-field" style={{ maxWidth: 140 }}>
+                                        <option value="fixo">Valor fixo</option>
+                                        <option value="apartir">A partir de</option>
+                                        <option value="faixa">De… até…</option>
+                                        <option value="avaliacao">Só na avaliação</option>
+                                    </select>
+                                    {form.tipoValor !== 'avaliacao' && (
+                                        <input type="number" min="0" value={form.valor} onChange={e => setForm({ ...form, valor: e.target.value })} placeholder={form.tipoValor === 'faixa' ? 'de' : '0'} className="input-field" />
+                                    )}
+                                    {form.tipoValor === 'faixa' && (
+                                        <input type="number" min="0" value={form.valorAte} onChange={e => setForm({ ...form, valorAte: e.target.value })} placeholder="até" className="input-field" />
+                                    )}
+                                </div>
                             </div>
                             <div>
-                                <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Desconto (R$)</label>
+                                <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Desconto ({moeda})</label>
                                 <input type="number" value={form.desconto} onChange={e => setForm({ ...form, desconto: e.target.value })} placeholder="0" className="input-field" />
                             </div>
                             <div>
@@ -503,13 +532,11 @@ export default function MeusProcedimentosPage() {
                                     <div className="min-w-0">
                                         <h3 className="font-medium text-sm truncate" style={{ color: 'var(--text-primary)' }}>{p.nome}</h3>
                                         <div className="flex items-center gap-3 text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                                            {p.valor > 0 && (
-                                                <span className="flex items-center gap-1">
-                                                    <DollarSign size={12} />
-                                                    R$ {p.valor.toFixed(2)}
-                                                    {p.desconto > 0 && <span className="text-green-500 ml-1">(-R$ {p.desconto.toFixed(2)})</span>}
-                                                </span>
-                                            )}
+                                            <span className="flex items-center gap-1">
+                                                <DollarSign size={12} />
+                                                {textoDoPreco(p, moeda)}
+                                                {p.desconto > 0 && <span className="text-green-500 ml-1">(-{moeda} {p.desconto.toFixed(2)})</span>}
+                                            </span>
                                             {p.duracao && (
                                                 <span className="flex items-center gap-1">
                                                     <Clock size={12} /> {p.duracao}min

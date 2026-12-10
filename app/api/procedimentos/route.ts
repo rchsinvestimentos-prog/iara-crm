@@ -22,6 +22,10 @@ const CreateProcSchema = z.object({
     // das configurações avançadas.
     exigeSinal: z.boolean().optional().default(false),
     valorSinal: z.number().min(0).max(999999).optional().nullable(),
+    // Preço que não é fixo: "a partir de" (só valorMin) ou faixa (valorMin e
+    // valorMax). Sem os dois, vale o valor fixo (ou nenhum = só na avaliação).
+    valorMin: z.number().min(0).max(999999).optional().nullable(),
+    valorMax: z.number().min(0).max(999999).optional().nullable(),
 })
 
 const UpdateProcSchema = CreateProcSchema.extend({
@@ -48,6 +52,7 @@ export async function GET() {
                 p.descricao, p.pos_procedimento as "posProcedimento",
                 p.profissional_id as "profissionalId",
                 p.exige_sinal as "exigeSinal", p.valor_sinal as "valorSinal",
+                p.valor_min as "valorMin", p.valor_max as "valorMax",
                 COALESCE(p.profissional_ids, '[]'::jsonb) as "profissionalIds",
                 p.created_at as "createdAt"
             FROM procedimentos p
@@ -76,6 +81,8 @@ export async function GET() {
                 desconto: Number(p.desconto),
                 exigeSinal: !!p.exigeSinal,
                 valorSinal: p.valorSinal != null ? Number(p.valorSinal) : null,
+                valorMin: p.valorMin != null ? Number(p.valorMin) : null,
+                valorMax: p.valorMax != null ? Number(p.valorMax) : null,
                 profissionalIds: ids,
                 profissionaisInfo,
             }
@@ -106,10 +113,10 @@ export async function POST(request: NextRequest) {
                 user_id, nome, preco_normal, preco_minimo, parcelamento_padrao, 
                 duracao_minutos, descricao, pos_procedimento, 
                 profissional_id, profissional_ids,
-                exige_sinal, valor_sinal,
+                exige_sinal, valor_sinal, valor_min, valor_max,
                 ativo, created_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, true, NOW())
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, true, NOW())
             RETURNING id, nome, preco_normal as "valor", preco_minimo as "desconto", 
                 parcelamento_padrao as "parcelas", duracao_minutos as "duracao", 
                 descricao, pos_procedimento as "posProcedimento", 
@@ -129,6 +136,8 @@ export async function POST(request: NextRequest) {
             JSON.stringify(validated.profissionalIds || []),
             validated.exigeSinal ?? false,
             validated.valorSinal ?? null,
+            validated.valorMin ?? null,
+            validated.valorMax ?? null,
         )
 
         return NextResponse.json({
@@ -188,7 +197,9 @@ export async function PUT(request: NextRequest) {
                 profissional_id = CASE WHEN $14 THEN $9 ELSE profissional_id END,
                 profissional_ids = CASE WHEN $15 THEN $10::jsonb ELSE profissional_ids END,
                 exige_sinal = CASE WHEN $16 THEN $11 ELSE exige_sinal END,
-                valor_sinal = CASE WHEN $17 THEN $12 ELSE valor_sinal END
+                valor_sinal = CASE WHEN $17 THEN $12 ELSE valor_sinal END,
+                valor_min = CASE WHEN $18 THEN $19 ELSE valor_min END,
+                valor_max = CASE WHEN $20 THEN $21 ELSE valor_max END
             WHERE id = $1
         `,
             validated.id,
@@ -208,6 +219,10 @@ export async function PUT(request: NextRequest) {
             veio('profissionalIds'),
             veio('exigeSinal'),
             veio('valorSinal'),
+            veio('valorMin'),
+            validated.valorMin ?? null,
+            veio('valorMax'),
+            validated.valorMax ?? null,
         )
 
         return NextResponse.json({ ok: true, id: validated.id })

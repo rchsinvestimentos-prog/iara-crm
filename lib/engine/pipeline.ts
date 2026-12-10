@@ -1226,7 +1226,8 @@ async function buscarProfissionais(clinicaId: number): Promise<ProfissionalAtivo
             const procs = await prisma.$queryRaw<any[]>`
               SELECT id, nome, COALESCE(preco_normal, 0) as valor, 
                      COALESCE(preco_minimo, 0) as desconto, 
-                     parcelamento_padrao as parcelas, duracao_minutos as duracao, descricao
+                     parcelamento_padrao as parcelas, duracao_minutos as duracao, descricao,
+                     valor_min, valor_max
               FROM procedimentos
               WHERE profissional_id = ${prof.id}
                 AND user_id = ${clinicaId}
@@ -1237,6 +1238,8 @@ async function buscarProfissionais(clinicaId: number): Promise<ProfissionalAtivo
                 ...p,
                 valor: Number(p.valor),
                 desconto: Number(p.desconto),
+                valorMin: p.valor_min != null ? Number(p.valor_min) : null,
+                valorMax: p.valor_max != null ? Number(p.valor_max) : null,
             }))
             prof.ausencias = prof.ausencias || []
         }

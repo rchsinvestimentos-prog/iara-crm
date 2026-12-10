@@ -1,7 +1,8 @@
 'use client'
 
 import CampoWhatsapp, { separarNumero } from '@/components/CampoWhatsapp'
-import { PAISES_ENDERECO, buscarCidadePorCodigoPostal, codigoPostalCompleto, localDoPais, montarEndereco, paisPorDdi, separarPaisDoEndereco, trocarPaisDoEndereco, type CodigoPais } from '@/lib/paises-endereco'
+import { erroNoPreco, precoParaSalvar, textoDoPreco, tipoDoValor, valorInicialDoForm, type TipoValor } from '@/lib/preco-procedimento'
+import { PAISES_ENDERECO, simboloMoeda, buscarCidadePorCodigoPostal, codigoPostalCompleto, localDoPais, montarEndereco, paisPorDdi, separarPaisDoEndereco, trocarPaisDoEndereco, type CodigoPais } from '@/lib/paises-endereco'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import AnexosProcedimento from './AnexosProcedimento'
@@ -22,7 +23,13 @@ interface Procedimento {
     profissionaisInfo?: { id: string; nome: string; tratamento: string | null }[]
     exigeSinal?: boolean
     valorSinal?: number | string | null
+    valorMin?: number | null
+    valorMax?: number | null
+    // Só na tela: como o preço é mostrado. Vem de valor/valorMin/valorMax.
+    tipoValor?: TipoValor
+    valorAte?: number | string | null
 }
+
 
 interface Profissional {
     id: string
@@ -200,7 +207,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     const [procedimentos, setProcedimentos] = useState<Procedimento[]>([])
     const [editandoProc, setEditandoProc] = useState<string | null>(null)
     const [novoProc, setNovoProc] = useState(false)
-    const [formProc, setFormProc] = useState<Procedimento>({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '' })
+    const [formProc, setFormProc] = useState<Procedimento>({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '', tipoValor: 'fixo', valorAte: '' })
     const [savingProc, setSavingProc] = useState(false)
     const [profissionais, setProfissionais] = useState<Profissional[]>([])
 
@@ -233,6 +240,8 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     const [paisClinica, setPaisClinica] = useState('BR')
     // Só grava moeda/fuso/idioma quando a pessoa trocou o país nesta tela.
     const [paisMudouNaTela, setPaisMudouNaTela] = useState(false)
+    const [moedaClinica, setMoedaClinica] = useState('BRL')
+    const moeda = simboloMoeda(moedaClinica)
     // Cidade do código postal de fora do Brasil (vai no endereço) e aviso da busca.
     const [cidadePostal, setCidadePostal] = useState('')
     const [avisoPostal, setAvisoPostal] = useState('')
@@ -301,6 +310,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 // clínica; sem isso, o do WhatsApp com "+"; sem nada, Brasil.
                 const comPais = separarPaisDoEndereco(data.endereco || '')
                 setPaisClinica(data.pais || 'BR')
+                setMoedaClinica(data.moeda || 'BRL')
                 setPaisMudouNaTela(false)
                 const zapClinica = (data.whatsappClinica || '').trim()
                 const paisGravado = PAISES_ENDERECO.find(p => p.codigo === data.pais)?.codigo
@@ -417,7 +427,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     linkMaps: linkMaps || null,
                     // Trocou o país do endereço: moeda, fuso e idioma da IARA vão junto.
                     // Sem troca, não mexe (um fuso escolhido à mão continua).
-                    ...(paisMudouNaTela && paisEndereco !== paisClinica ? localDoPais(paisEndereco) : {}),
+                    ...(paisMudouNaTela ? localDoPais(paisEndereco) : {}),
                 }
             } else if (bloco === 'diferenciais') {
                 payload = {
@@ -462,6 +472,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             if (res.ok) {
                 if (bloco === 'dados') {
                     setPaisClinica(paisEndereco)
+                    if (paisMudouNaTela) setMoedaClinica(localDoPais(paisEndereco).moeda)
                     setPaisMudouNaTela(false)
                     await fetch('/api/clinica/profissionais/sync-titular', { method: 'POST' }).catch(() => {})
                 }
@@ -494,7 +505,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     estiloAtendimento: estiloAtendimento || 'direta',
                     diferenciais: diferencialItems.length > 0 ? diferencialItems.join('\n') : null,
                     endereco: endereco || null,
-                    ...(paisMudouNaTela && paisEndereco !== paisClinica ? localDoPais(paisEndereco) : {}),
+                    ...(paisMudouNaTela ? localDoPais(paisEndereco) : {}),
                     horarioSemana: horarioSemana || null,
                     almocoSemana: almocoSemana || null,
                     atendeSabado,
@@ -524,6 +535,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             })
             if (res.ok) {
                 setPaisClinica(paisEndereco)
+                if (paisMudouNaTela) setMoedaClinica(localDoPais(paisEndereco).moeda)
                 setPaisMudouNaTela(false)
                 await fetch('/api/clinica/profissionais/sync-titular', { method: 'POST' }).catch(() => {})
                 setSaved(true)
@@ -538,15 +550,22 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
 
     // ==================== CRUD Procedimentos ====================
 
+    const precoDoForm = () => precoParaSalvar(formProc.tipoValor || 'fixo', formProc.valor, formProc.valorAte)
+
     const salvarProc = async () => {
         if (!formProc.nome.trim()) return
+        const erroPreco = erroNoPreco(formProc.tipoValor || 'fixo', formProc.valor, formProc.valorAte)
+        if (erroPreco) {
+            alert(t(erroPreco))
+            return
+        }
         setSavingProc(true)
         try {
             const method = editandoProc ? 'PUT' : 'POST'
             const payload = {
                 ...(editandoProc ? { id: Number(editandoProc) } : {}),
                 nome: formProc.nome,
-                valor: Number(formProc.valor) || 0,
+                ...precoDoForm(),
                 desconto: Number(formProc.desconto) || 0,
                 parcelas: formProc.parcelas ? Number(formProc.parcelas) : null,
                 duracao: formProc.duracao ? Number(formProc.duracao) : 0,
@@ -571,7 +590,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 if (procRes.ok) setProcedimentos(await procRes.json())
                 setEditandoProc(null)
                 setNovoProc(false)
-                setFormProc({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '' })
+                setFormProc({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '', tipoValor: 'fixo', valorAte: '' })
             } else {
                 const errData = await res.json().catch(() => ({}))
                 console.error('[salvarProc] Erro API:', res.status, errData)
@@ -596,7 +615,15 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
 
     const editarProc = (p: Procedimento) => {
         setEditandoProc(p.id)
-        setFormProc({ ...p, parcelas: p.parcelas || '', duracao: p.duracao || '', descricao: p.descricao || '', profissionalIds: p.profissionalIds || [], exigeSinal: !!p.exigeSinal, valorSinal: p.valorSinal ?? '' })
+        const tipo = tipoDoValor(p)
+        setFormProc({
+            ...p, parcelas: p.parcelas || '', duracao: p.duracao || '', descricao: p.descricao || '',
+            profissionalIds: p.profissionalIds || [], exigeSinal: !!p.exigeSinal, valorSinal: p.valorSinal ?? '',
+            tipoValor: tipo,
+            // "A partir de" e faixa mostram o valor inicial no campo principal.
+            valor: valorInicialDoForm(p),
+            valorAte: tipo === 'faixa' ? (p.valorMax ?? '') : '',
+        })
         setNovoProc(true)
     }
 
@@ -1106,7 +1133,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>💉 {t('Procedimentos ({n})', { n: procedimentos.length })}</h3>
                     <button
-                        onClick={() => { setNovoProc(true); setEditandoProc(null); setFormProc({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '' }) }}
+                        onClick={() => { setNovoProc(true); setEditandoProc(null); setFormProc({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '', tipoValor: 'fixo', valorAte: '' }) }}
                         className="text-[11px] font-medium px-3 py-1.5 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1.5"
                     >
                         <Plus size={12} /> {t('Adicionar')}
@@ -1124,8 +1151,29 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                     <input className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={formProc.nome} onChange={(e) => setFormProc({ ...formProc, nome: e.target.value })} placeholder={t('Ex: Micropigmentação Sobrancelhas')} />
                                 </div>
                                 <div>
-                                    <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Valor (R$)')}</label>
-                                    <input type="number" className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={formProc.valor || ''} onChange={(e) => setFormProc({ ...formProc, valor: Number(e.target.value) })} placeholder="497" />
+                                    <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Valor')} ({moeda})</label>
+                                    <div className="flex gap-1.5">
+                                        <select className="px-2 py-2 text-[11px] rounded-lg focus:outline-none shrink-0" style={innerInputStyle}
+                                            value={formProc.tipoValor || 'fixo'}
+                                            onChange={(e) => setFormProc({ ...formProc, tipoValor: e.target.value as TipoValor })}>
+                                            <option value="fixo">{t('Valor fixo')}</option>
+                                            <option value="apartir">{t('A partir de')}</option>
+                                            <option value="faixa">{t('De… até…')}</option>
+                                            <option value="avaliacao">{t('Só na avaliação')}</option>
+                                        </select>
+                                        {(formProc.tipoValor || 'fixo') !== 'avaliacao' && (
+                                            <input type="number" min="0" className="w-full min-w-0 px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={formProc.valor || ''} onChange={(e) => setFormProc({ ...formProc, valor: Number(e.target.value) })} placeholder={formProc.tipoValor === 'faixa' ? t('de') : '497'} />
+                                        )}
+                                        {formProc.tipoValor === 'faixa' && (
+                                            <input type="number" min="0" className="w-full min-w-0 px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={formProc.valorAte ?? ''} onChange={(e) => setFormProc({ ...formProc, valorAte: e.target.value })} placeholder={t('até')} />
+                                        )}
+                                    </div>
+                                    <p className="text-[9px] mt-1" style={{ color: 'var(--text-muted)' }}>
+                                        {formProc.tipoValor === 'apartir' ? t('A IARA diz "a partir de" e chama para avaliação.')
+                                            : formProc.tipoValor === 'faixa' ? t('A IARA diz que varia entre os dois valores e chama para avaliação.')
+                                            : formProc.tipoValor === 'avaliacao' ? t('A IARA não fala valor: diz que é definido na avaliação.')
+                                            : t('A IARA informa este valor.')}
+                                    </p>
                                 </div>
                                 <div>
                                     <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Duração (minutos)')}</label>
@@ -1241,7 +1289,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 <div className="flex-1 min-w-0">
                                     <p className="text-[12px] font-medium" style={{ color: 'var(--text-primary)' }}>{p.nome}</p>
                                     <div className="flex items-center gap-3 mt-1">
-                                        <span className="text-[11px] font-semibold" style={{ color: '#0F4C61' }}>R$ {p.valor}</span>
+                                        <span className="text-[11px] font-semibold" style={{ color: '#0F4C61' }}>{textoDoPreco(p, moeda, t)}</span>
                                         {p.duracao && <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>⏱ {p.duracao} min</span>}
                                         {p.desconto > 0 && <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-500/10 text-green-600">-{p.desconto}%</span>}
                                         {p.parcelas && <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>💳 {p.parcelas}</span>}
@@ -1630,7 +1678,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                             const ids = formPromo.procedimentoIds.includes(sid) ? formPromo.procedimentoIds.filter(id => id !== sid) : [...formPromo.procedimentoIds, sid]
                                             setFormPromo({ ...formPromo, procedimentoIds: ids })
                                         }} className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${formPromo.procedimentoIds.includes(String(p.id)) ? 'bg-[#D99773]/20 text-[#D99773] border border-[#D99773]/30' : 'border hover:opacity-80'}`} style={!formPromo.procedimentoIds.includes(String(p.id)) ? { color: 'var(--text-muted)', borderColor: 'var(--border-default)' } : {}}>
-                                            {p.nome} — R$ {p.valor}
+                                            {p.nome} — {textoDoPreco(p, moeda, t)}
                                         </button>
                                     ))}
                                 </div>
@@ -1741,7 +1789,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                             const ids = formCombo.procedimentoIds.includes(sid) ? formCombo.procedimentoIds.filter(id => id !== sid) : [...formCombo.procedimentoIds, sid]
                                             setFormCombo({ ...formCombo, procedimentoIds: ids })
                                         }} className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${formCombo.procedimentoIds.includes(String(p.id)) ? 'bg-[#D99773]/20 text-[#D99773] border border-[#D99773]/30' : 'border hover:opacity-80'}`} style={!formCombo.procedimentoIds.includes(String(p.id)) ? { color: 'var(--text-muted)', borderColor: 'var(--border-default)' } : {}}>
-                                            {p.nome} — R$ {p.valor}
+                                            {p.nome} — {textoDoPreco(p, moeda, t)}
                                         </button>
                                     ))}
                                 </div>

@@ -142,6 +142,8 @@ export function buildSystemPromptPartes(ctx: PromptContext): { estavel: string; 
                     catalogoTexto += `    - ${proc.nome}`
                     if (proc.valorMin && proc.valorMax) {
                         catalogoTexto += ` — ${moeda} ${proc.valorMin} a ${moeda} ${proc.valorMax} (avaliação necessária)`
+                    } else if (proc.valorMin) {
+                        catalogoTexto += ` — a partir de ${moeda} ${proc.valorMin} (valor final na avaliação)`
                     } else if (proc.valor) {
                         catalogoTexto += ` — ${moeda} ${proc.valor}`
                     }
@@ -165,6 +167,8 @@ export function buildSystemPromptPartes(ctx: PromptContext): { estavel: string; 
                 catalogoTexto += `• ${proc.nome}`
                 if (proc.valorMin && proc.valorMax) {
                     catalogoTexto += ` — ${moeda} ${proc.valorMin} a ${moeda} ${proc.valorMax} (avaliação necessária)`
+                } else if (proc.valorMin) {
+                    catalogoTexto += ` — a partir de ${moeda} ${proc.valorMin} (valor final na avaliação)`
                 } else if (proc.valor) {
                     catalogoTexto += ` — ${moeda} ${proc.valor}`
                 }
@@ -178,7 +182,7 @@ export function buildSystemPromptPartes(ctx: PromptContext): { estavel: string; 
 
         // Mesma orientação do modo multi-profissional: procedimento sem preço
         // na lista é preço não divulgado, e a IARA não pode inventar um.
-        if (procedimentos.some(p => !p.valor && !(p.valorMin && p.valorMax))) {
+        if (procedimentos.some(p => !p.valor && !p.valorMin)) {
             catalogoTexto += `\n⚠️ PROCEDIMENTO SEM PREÇO NA LISTA:`
             catalogoTexto += `\n- Significa que a clínica não divulga o valor por mensagem, NÃO que é de graça.`
             catalogoTexto += `\n- NUNCA invente, estime ou compare com outro procedimento para chegar num número.`
@@ -261,6 +265,15 @@ que recebeu o pagamento — você não tem como saber se ele caiu.
 
     // --- Regra de Preço Faixa (valor_min/valor_max) ---
     const temFaixa = procedimentos.some(p => p.valorMin && p.valorMax)
+    const temAPartir = procedimentos.some(p => p.valorMin && !p.valorMax)
+    const regraAPartir = temAPartir ? `
+⚠️ REGRA DE PREÇO "A PARTIR DE":
+Alguns procedimentos têm só o valor inicial (ex.: harmonização, micropigmentação capilar).
+- Diga "a partir de X" — NUNCA apresente esse número como o preço final.
+- Explique que o valor final depende da avaliação do caso dela.
+- NUNCA invente um valor máximo nem estime quanto vai dar.
+- SEMPRE puxe para agendar a avaliação.
+` : ''
     const regraFaixa = temFaixa ? `
 ⚠️ REGRA DE PREÇO FAIXA:
 Alguns procedimentos têm preço variável (faixa de/até). Para esses:
@@ -657,7 +670,7 @@ ${escopoTexto}
   → "Tem alguma referência de como gostaria que ficasse?"
 - Essa pergunta ajuda a personalizar a resposta e mostrar cuidado.
 - NÃO faça mais do que 1 pergunta por mensagem.
-${regraEstilo}${regraFaixa}${regraSinal}${catalogoTexto}${promoTexto}${sobreClinicaTexto}${configTomTexto}
+${regraEstilo}${regraFaixa}${regraAPartir}${regraSinal}${catalogoTexto}${promoTexto}${sobreClinicaTexto}${configTomTexto}
 ${linhaProf}${horarioContext}${cursosTexto}${combosTexto}${cofreLeisFinais}
 
 ${funcs.vendas_7_passos ? cofreRoteiroFinal : '(Método de vendas desativado pela clínica — foque em informar preços e agendar diretamente.)'}
