@@ -13,6 +13,8 @@ export const PAISES_ENDERECO = [
     { codigo: 'UY', ddi: '598', nome: 'Uruguay', rotulo: '🇺🇾 Uruguay', cepExemplo: '11000', moeda: 'UYU', fuso: 'America/Montevideo', idioma: 'es' },
     { codigo: 'IT', ddi: '39', nome: 'Italia', rotulo: '🇮🇹 Italia', cepExemplo: '00184', moeda: 'EUR', fuso: 'Europe/Rome', idioma: 'en-US' },
     { codigo: 'GB', ddi: '44', nome: 'United Kingdom', rotulo: '🇬🇧 United Kingdom', cepExemplo: 'SW1A 1AA', moeda: 'GBP', fuso: 'Europe/London', idioma: 'en-US' },
+    // Alemão ainda não existe na IARA: por enquanto ela atende em inglês.
+    { codigo: 'DE', ddi: '49', nome: 'Deutschland', rotulo: '🇩🇪 Deutschland', cepExemplo: '10115', moeda: 'EUR', fuso: 'Europe/Berlin', idioma: 'en-US' },
 ] as const
 
 export type CodigoPais = typeof PAISES_ENDERECO[number]['codigo']
@@ -22,41 +24,47 @@ export function paisPorDdi(ddi: string): CodigoPais {
 }
 
 /** Junta rua, número, complemento e, fora do Brasil, código postal e país. */
-export function montarEndereco(rua: string, numero: string, complemento: string, pais: CodigoPais, codigoPostal: string): string {
+export function montarEndereco(rua: string, numero: string, complemento: string, pais: CodigoPais, codigoPostal: string, cidade = ''): string {
     if (!rua.trim()) return ''
     let base = numero.trim() ? `${rua}, ${numero}` : rua
     if (complemento.trim()) base += ` - ${complemento}`
+    return comSufixoDoPais(base, pais, codigoPostal, cidade)
+}
+
+/** Fim do endereço fora do Brasil: ", CP 28013 (Madrid), España". */
+function comSufixoDoPais(base: string, pais: CodigoPais, codigoPostal: string, cidade: string): string {
     if (pais === 'BR') return base
     const nome = PAISES_ENDERECO.find(p => p.codigo === pais)!.nome
-    return codigoPostal.trim() ? `${base}, CP ${codigoPostal.trim()}, ${nome}` : `${base}, ${nome}`
+    const cp = codigoPostal.trim()
+    const cid = cidade.trim()
+    if (!cp) return `${base}, ${nome}`
+    return cid ? `${base}, CP ${cp} (${cid}), ${nome}` : `${base}, CP ${cp}, ${nome}`
 }
 
 /** Troca só o país e o código postal no fim do endereço, sem remontar o resto. */
-export function trocarPaisDoEndereco(enderecoAtual: string, pais: CodigoPais, codigoPostal: string): string {
+export function trocarPaisDoEndereco(enderecoAtual: string, pais: CodigoPais, codigoPostal: string, cidade = ''): string {
     const base = separarPaisDoEndereco(enderecoAtual).base
     if (!base) return ''
-    if (pais === 'BR') return base
-    const nome = PAISES_ENDERECO.find(p => p.codigo === pais)!.nome
-    return codigoPostal.trim() ? `${base}, CP ${codigoPostal.trim()}, ${nome}` : `${base}, ${nome}`
+    return comSufixoDoPais(base, pais, codigoPostal, cidade)
 }
 
 /**
  * Separa o país (e o código postal, se houver) do fim de um endereço salvo.
  * Endereço sem país conhecido no fim é do Brasil, como os de antes.
  */
-export function separarPaisDoEndereco(texto: string): { base: string; pais: CodigoPais | null; codigoPostal: string } {
+export function separarPaisDoEndereco(texto: string): { base: string; pais: CodigoPais | null; codigoPostal: string; cidade: string } {
     const endereco = (texto || '').trim()
     for (const p of PAISES_ENDERECO) {
         if (p.codigo === 'BR') continue
         const fim = `, ${p.nome}`
         if (endereco.endsWith(fim)) {
             const semPais = endereco.slice(0, -fim.length)
-            const m = semPais.match(/^(.*),\s*CP\s+([^,]+)$/)
-            if (m) return { base: m[1], pais: p.codigo, codigoPostal: m[2].trim() }
-            return { base: semPais, pais: p.codigo, codigoPostal: '' }
+            const m = semPais.match(/^(.*),\s*CP\s+([^,(]+?)\s*(?:\(([^)]*)\))?$/)
+            if (m) return { base: m[1], pais: p.codigo, codigoPostal: m[2].trim(), cidade: (m[3] || '').trim() }
+            return { base: semPais, pais: p.codigo, codigoPostal: '', cidade: '' }
         }
     }
-    return { base: endereco, pais: null, codigoPostal: '' }
+    return { base: endereco, pais: null, codigoPostal: '', cidade: '' }
 }
 
 /**
@@ -80,4 +88,35 @@ export function simboloMoeda(moeda: string | null | undefined): string {
         case 'PYG': return '₲'
         default: return 'R$'
     }
+}
+
+/**
+ * Código postal de fora do Brasil → cidade e região (zippopotam.us, grátis,
+ * sem chave). Só devolve rua no Brasil (ViaCEP); lá fora o código postal
+ * cobre várias ruas, então vem só cidade e região.
+ */
+const BUSCA_POSTAL: Partial<Record<CodigoPais, { pais: string; completo: RegExp; consulta?: (cp: string) => string }>> = {
+    ES: { pais: 'es', completo: /^\d{5}$/ },
+    PT: { pais: 'pt', completo: /^\d{4}-\d{3}$/ },
+    US: { pais: 'us', completo: /^\d{5}$/ },
+    IT: { pais: 'it', completo: /^\d{5}$/ },
+    DE: { pais: 'de', completo: /^\d{5}$/ },
+    GB: { pais: 'gb', completo: /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i, consulta: cp => cp.trim().split(/\s+/)[0].replace(/\d[A-Z]{2}$/i, '') },
+}
+
+export function codigoPostalCompleto(pais: CodigoPais, cp: string): boolean {
+    const regra = BUSCA_POSTAL[pais]
+    return !!regra && regra.completo.test(cp.trim())
+}
+
+export async function buscarCidadePorCodigoPostal(pais: CodigoPais, cp: string): Promise<{ cidade: string; regiao: string } | null> {
+    const regra = BUSCA_POSTAL[pais]
+    if (!regra || !regra.completo.test(cp.trim())) return null
+    const chave = regra.consulta ? regra.consulta(cp) : cp.trim()
+    const res = await fetch(`https://api.zippopotam.us/${regra.pais}/${encodeURIComponent(chave)}`)
+    if (!res.ok) return null // 404 = código postal que não existe
+    const dados = await res.json()
+    const lugar = dados?.places?.[0]
+    if (!lugar?.['place name']) return null
+    return { cidade: String(lugar['place name']), regiao: String(lugar.state || '') }
 }

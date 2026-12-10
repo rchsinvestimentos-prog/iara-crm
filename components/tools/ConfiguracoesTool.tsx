@@ -1,8 +1,8 @@
 'use client'
 
 import CampoWhatsapp, { separarNumero } from '@/components/CampoWhatsapp'
-import { PAISES_ENDERECO, localDoPais, montarEndereco, paisPorDdi, separarPaisDoEndereco, trocarPaisDoEndereco, type CodigoPais } from '@/lib/paises-endereco'
-import { useState, useEffect, useCallback } from 'react'
+import { PAISES_ENDERECO, buscarCidadePorCodigoPostal, codigoPostalCompleto, localDoPais, montarEndereco, paisPorDdi, separarPaisDoEndereco, trocarPaisDoEndereco, type CodigoPais } from '@/lib/paises-endereco'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import AnexosProcedimento from './AnexosProcedimento'
 import { useT } from '@/components/IdiomaProvider'
@@ -233,6 +233,13 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     const [paisClinica, setPaisClinica] = useState('BR')
     // Só grava moeda/fuso/idioma quando a pessoa trocou o país nesta tela.
     const [paisMudouNaTela, setPaisMudouNaTela] = useState(false)
+    // Cidade do código postal de fora do Brasil (vai no endereço) e aviso da busca.
+    const [cidadePostal, setCidadePostal] = useState('')
+    const [avisoPostal, setAvisoPostal] = useState('')
+    // A busca da cidade demora um pouco: ao voltar, usa o endereço e o código
+    // postal de agora (a pessoa pode ter continuado digitando).
+    const enderecoAgora = useRef('')
+    const cepAgora = useRef('')
     const [enderecoRua, setEnderecoRua] = useState('')
     const [enderecoNumero, setEnderecoNumero] = useState('')
     const [enderecoComplemento, setEnderecoComplemento] = useState('')
@@ -289,6 +296,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 setNomeAssistente(data.nomeAssistente || 'IARA')
                 setEstiloAtendimento(data.estiloAtendimento || 'direta')
                 setEndereco(data.endereco || '')
+                enderecoAgora.current = data.endereco || ''
                 // País: o que está no fim do endereço; sem isso, o país gravado na
                 // clínica; sem isso, o do WhatsApp com "+"; sem nada, Brasil.
                 const comPais = separarPaisDoEndereco(data.endereco || '')
@@ -297,7 +305,10 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 const zapClinica = (data.whatsappClinica || '').trim()
                 const paisGravado = PAISES_ENDERECO.find(p => p.codigo === data.pais)?.codigo
                 setPaisEndereco(comPais.pais ?? paisGravado ?? (zapClinica.startsWith('+') ? paisPorDdi(separarNumero(zapClinica).ddi) : 'BR'))
-                if (comPais.pais) setCep(comPais.codigoPostal)
+                if (comPais.pais) {
+                    setCep(comPais.codigoPostal)
+                    setCidadePostal(comPais.cidade)
+                }
                 // Tentar parsear endereço existente nos campos separados
                 if (comPais.base) {
                     const parts = comPais.base.split(',')
@@ -748,9 +759,10 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
 
     // Monta o texto do endereço (o que a IARA lê) e o link do Maps.
     const atualizarEndereco = (rua: string, numero: string, complemento: string, pais: CodigoPais, codigoPostal: string) => {
-        aplicarEndereco(montarEndereco(rua, numero, complemento, pais, codigoPostal))
+        aplicarEndereco(montarEndereco(rua, numero, complemento, pais, codigoPostal, cidadePostal))
     }
     const aplicarEndereco = (full: string) => {
+        enderecoAgora.current = full
         setEndereco(full)
         // Link do Maps colado à mão (ex.: maps.app.goo.gl) não é trocado.
         const linkGerado = !linkMaps || linkMaps.startsWith('https://maps.google.com/maps?q=')
@@ -815,6 +827,8 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                     const novo = e.target.value as CodigoPais
                                     setPaisEndereco(novo)
                                     setPaisMudouNaTela(true)
+                                    setCidadePostal('')
+                                    setAvisoPostal('')
                                     // CEP brasileiro não vale como código postal de fora (e vice-versa).
                                     setCep('')
                                     aplicarEndereco(trocarPaisDoEndereco(endereco, novo, ''))
@@ -826,8 +840,28 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 onChange={async (e) => {
                                     if (paisEndereco !== 'BR') {
                                         const cp = e.target.value.replace(/,/g, '').slice(0, 10)
+                                        cepAgora.current = cp
                                         setCep(cp)
+                                        setCidadePostal('')
+                                        setAvisoPostal('')
                                         aplicarEndereco(trocarPaisDoEndereco(endereco, paisEndereco, cp))
+                                        if (codigoPostalCompleto(paisEndereco, cp)) {
+                                            try {
+                                                const achou = await buscarCidadePorCodigoPostal(paisEndereco, cp)
+                                                if (!achou) {
+                                                    if (cepAgora.current !== cp) return
+                                                    setAvisoPostal(t('Código postal não encontrado'))
+                                                } else {
+                                                    const cidade = achou.regiao && achou.regiao !== achou.cidade ? `${achou.cidade}, ${achou.regiao}` : achou.cidade
+                                                    if (cepAgora.current !== cp) return
+                                                    setCidadePostal(cidade)
+                                                    // A cidade vai junto do código postal: "CP 28013 (Madrid), España".
+                                                    aplicarEndereco(trocarPaisDoEndereco(enderecoAgora.current, paisEndereco, cp, cidade))
+                                                }
+                                            } catch {
+                                                setAvisoPostal(t('Não deu para buscar a cidade agora'))
+                                            }
+                                        }
                                         return
                                     }
                                     const raw = e.target.value.replace(/\D/g, '')
@@ -850,7 +884,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 placeholder={PAISES_ENDERECO.find(p => p.codigo === paisEndereco)?.cepExemplo}
                                 maxLength={paisEndereco === 'BR' ? 9 : 10}
                             />
-                            <p className="text-[9px] self-center" style={{ color: 'var(--text-muted)' }}>{paisEndereco === 'BR' ? t('Digite o CEP para preencher automaticamente') : t('Escreva rua, número e cidade abaixo')}</p>
+                            <p className="text-[9px] self-center" style={{ color: 'var(--text-muted)' }}>{paisEndereco === 'BR' ? t('Digite o CEP para preencher automaticamente') : (cidadePostal ? `📍 ${cidadePostal}` : (avisoPostal || t('Digite o código postal para achar a cidade')))}</p>
                         </div>
                     </div>
                     <div>

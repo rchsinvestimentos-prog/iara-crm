@@ -26,6 +26,7 @@ export const PAISES_WHATSAPP = [
     { ddi: '598', rotulo: '🇺🇾 +598' },
     { ddi: '39', rotulo: '🇮🇹 +39' },
     { ddi: '44', rotulo: '🇬🇧 +44' },
+    { ddi: '49', rotulo: '🇩🇪 +49' },
 ] as const
 
 const so_digitos = (t: string) => (t || '').replace(/\D/g, '')
