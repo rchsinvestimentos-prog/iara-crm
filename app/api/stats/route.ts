@@ -67,6 +67,7 @@ export async function GET() {
                 WHERE clinica_id = ${clinicaId}
                   AND data >= ${hojeISO}::timestamp
                   AND status != 'cancelado'
+                  AND COALESCE(origem, '') <> 'simulador'
             `
             agendamentosHoje = Number(r[0]?.count ?? 0)
         } catch { /* tabela pode não ter dados ainda */ }
@@ -146,6 +147,7 @@ export async function GET() {
                 WHERE clinica_id = ${clinicaId} 
                   AND created_at >= ${inicioMesISO}::timestamp
                   AND status != 'cancelado'
+                  AND COALESCE(origem, '') <> 'simulador'
             `
             agendamentosMes = Number(r[0]?.count ?? 0)
         } catch { /* sem dados */ }

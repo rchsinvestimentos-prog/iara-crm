@@ -20,6 +20,7 @@ import { textoAnexosParaPrompt, lembreteAnexosPerguntar } from '@/lib/anexos-pro
 import { parseFuncionalidades } from './types'
 import { moedaPorExtenso, simboloMoeda } from '@/lib/paises-endereco'
 import { orientacoesParaIARA } from '@/lib/cuidados-pos'
+import { dadoParaSinal, formasParaIARA, type FormasPagamento } from '@/lib/formas-pagamento'
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || ''
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || ''
@@ -221,8 +222,14 @@ IMPORTANTE: O sistema remove esse marcador de forma 100% automática antes do en
     const valorPadrao = cobranca.valorSinalPadrao != null ? Number(cobranca.valorSinalPadrao) : null
     const comSinal = procedimentos.filter(p => (p.exigeSinal && p.valorSinal) || (cobrancaGeral && valorPadrao))
 
-    const chavePixClinica = cobranca.chavePix
-        || ((clinica.configuracoes as Record<string, unknown> | null)?.chave_pix as string | undefined)
+    // Dado para pagar o sinal na hora, do país da clínica: PIX no Brasil, Bizum
+    // ou IBAN na Espanha, MB WAY em Portugal, Zelle nos EUA. Antes só existia
+    // "chave PIX", e lida de um campo que a tela nem gravava.
+    const dadoPagamento = dadoParaSinal(
+        clinica.formasPagamento as FormasPagamento | null,
+        clinica.pais,
+        cobranca.chavePix || ((clinica.configuracoes as Record<string, unknown> | null)?.chave_pix as string | undefined),
+    )
     const minutosReserva = cobranca.minutosReservaSinal ?? 30
     const recadoSinal = (cobranca.mensagemSinal || '').trim()
     const linkSinal = (cobranca.linkPagamentoSinal || '').trim()
@@ -232,11 +239,11 @@ IMPORTANTE: O sistema remove esse marcador de forma 100% automática antes do en
     const comoPagar = linkSinal
         ? `Mande o link de pagamento JUNTO, na mesma mensagem em que citar o sinal: ${linkSinal}
    Copie o link exatamente como está, sem encurtar nem alterar. Ele já vem com o valor certo.
-   Nunca diga "vou te mandar o link" — mande.${chavePixClinica ? `\n   Se a cliente pedir PIX direto, a chave é: ${chavePixClinica}` : ''}`
-        : chavePixClinica
-            ? `Mande a chave PIX JUNTO, na mesma mensagem em que citar o sinal: ${chavePixClinica}
-   Nunca diga "vou te passar a chave" — passe. Mandar depois faz a cliente esperar e desistir.`
-            : 'A clínica ainda não cadastrou a chave PIX nem o link de pagamento. Diga que a equipe manda os dados de pagamento em seguida.'
+   Nunca diga "vou te mandar o link" — mande.${dadoPagamento ? `\n   Se a cliente preferir pagar direto: ${dadoPagamento}` : ''}`
+        : dadoPagamento
+            ? `Mande o dado de pagamento JUNTO, na mesma mensagem em que citar o sinal: ${dadoPagamento}
+   Nunca diga "vou te passar os dados" — passe. Mandar depois faz a cliente esperar e desistir.`
+            : 'A clínica ainda não cadastrou dados de pagamento nem link. Diga que a equipe manda os dados de pagamento em seguida.'
 
     const listaSinal = cobrancaGeral && valorPadrao && comSinal.length === procedimentos.length
         ? `TODO agendamento exige sinal de ${moeda} ${valorPadrao}${procedimentos.some(p => p.exigeSinal && p.valorSinal)
@@ -415,23 +422,9 @@ Alguns procedimentos têm preço variável (faixa de/até). Para esses:
     if (clinica.antecedenciaMinima) infoClinica.push(`Antecedência mínima para agendar: ${clinica.antecedenciaMinima}`)
 
     // --- Formas de pagamento ---
-    if (clinica.formasPagamento && typeof clinica.formasPagamento === 'object') {
-        const fp = clinica.formasPagamento as any
-        const formas: string[] = []
-        if (fp.pix) {
-            let pixStr = 'Pix'
-            if (fp.chavePix && String(fp.chavePix).trim() !== '') {
-                pixStr += ` (Chave PIX: ${String(fp.chavePix).trim()})`
-            }
-            formas.push(pixStr)
-        }
-        if (fp.dinheiro) formas.push('Dinheiro')
-        if (fp.credito) formas.push(`Cartão de crédito${fp.parcelasMax ? ` (até ${fp.parcelasMax}x)` : ''}`)
-        if (fp.debito) formas.push('Cartão de débito')
-        if (fp.transferencia) formas.push('Transferência bancária')
-        if (fp.outros) formas.push(fp.outros)
-        if (formas.length > 0) infoClinica.push(`Formas de pagamento aceitas: ${formas.join(', ')}`)
-    }
+    // Só as formas que existem no país da clínica (Espanha não tem PIX).
+    const formasTexto = formasParaIARA(clinica.formasPagamento as FormasPagamento | null, clinica.pais)
+    if (formasTexto) infoClinica.push(formasTexto)
 
     // --- Descontos ---
     if (clinica.aceitaDescontos) {

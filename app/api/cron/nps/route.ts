@@ -30,6 +30,7 @@ export async function GET(request: NextRequest) {
         // Buscar agendamentos confirmados de ontem que tenham telefone
         const agendamentos = await prisma.agendamento.findMany({
             where: {
+                    origem: { not: 'simulador' }, // teste do simulador não recebe mensagem
                 status: 'confirmado',
                 telefone: { not: '' },
                 data: {

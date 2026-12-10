@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { MODELO_PADRAO } from '@/lib/engine/ai-engine'
 import { buildSystemPrompt } from '@/lib/engine/ai-engine'
 import { checkRateLimit } from '@/lib/rate-limiter'
-import { getAgendaContext } from '@/lib/engine/calendar'
+import { getAgendaContext, processarAgendamentos } from '@/lib/engine/calendar'
 import type { ProfissionalAtivo, Procedimento } from '@/lib/engine/types'
 
 /**
@@ -240,7 +240,17 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Nenhuma API key configurada' }, { status: 500 })
         }
 
-        return NextResponse.json({ resposta })
+        // O [AGENDAR] vira horário de teste na agenda, como no WhatsApp.
+        const respostaFinal = await processarAgendamentos(
+            clinicaId,
+            resposta,
+            clinica as any,
+            'Teste (simulador)',
+            'simulador',
+            'simulador',
+        )
+
+        return NextResponse.json({ resposta: respostaFinal })
 
     } catch (err: any) {
         console.error('[Simulador] Erro:', err)

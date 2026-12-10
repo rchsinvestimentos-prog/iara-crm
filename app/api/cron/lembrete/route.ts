@@ -74,6 +74,7 @@ export async function GET(request: NextRequest) {
             // justamente quem mais precisa do lembrete.
             const agendamentos = await prisma.agendamento.findMany({
                 where: {
+                    origem: { not: 'simulador' }, // teste do simulador não recebe mensagem
                     clinicaId: clinica.id,
                     status: { in: ['confirmado', 'pendente'] },
                     data: { gte: amanha_inicio, lte: amanha_fim },

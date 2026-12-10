@@ -9,7 +9,6 @@
 import {
     getCalendarEvents,
     getCalendarEventsForProfissional,
-    getCalendarTokens,
     getCalendarTokensForProfissional,
     createCalendarEventForProfissional,
     createCalendarEvent,
@@ -29,7 +28,7 @@ import { prisma } from '@/lib/prisma'
 // ============================================
 
 /**
- * Busca compromissos das próximas 48h e formata para injetar no prompt.
+ * Busca compromissos dos próximos 7 dias e formata para injetar no prompt.
  * Consulta AMBAS as fontes: tabela interna + Google Calendar (desduplicando por googleEventId).
  */
 export async function getAgendaContext(
@@ -37,20 +36,22 @@ export async function getAgendaContext(
     clinica: DadosClinica,
     profissionais?: ProfissionalAtivo[]
 ): Promise<string | null> {
-    // Verificar se tem calendário conectado (da clínica ou de pelo menos 1 profissional)
-    const tokensClinica = await getCalendarTokens(clinicaId)
     const multiProf = profissionais && profissionais.length > 1
 
-    // Se não tem Google Calendar E não tem multi-prof, verificar se tem agendamentos internos pelo menos
+    // Janela de 7 dias: a paciente pede "semana que vem" com frequência.
     const now = new Date()
+    const JANELA_MS = 7 * 24 * 60 * 60 * 1000
     const timeMin = now.toISOString()
-    const timeMax = new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString()
+    const timeMax = new Date(now.getTime() + JANELA_MS).toISOString()
 
-    // Buscar agendamentos internos (sempre disponível)
+    // Buscar agendamentos internos (sempre disponível). A data é gravada à
+    // meia-noite do dia, então começa no início de hoje para incluir os de hoje.
+    const inicioHoje = new Date(now)
+    inicioHoje.setHours(0, 0, 0, 0)
     const agendamentosInternos = await prisma.agendamento.findMany({
         where: {
             clinicaId,
-            data: { gte: now, lte: new Date(now.getTime() + 48 * 60 * 60 * 1000) },
+            data: { gte: inicioHoje, lte: new Date(now.getTime() + JANELA_MS) },
             status: { notIn: ['cancelado', 'reagendado'] },
         },
         include: {
@@ -59,7 +60,9 @@ export async function getAgendaContext(
         orderBy: [{ data: 'asc' }, { horario: 'asc' }],
     })
 
-    if (!tokensClinica && !multiProf && agendamentosInternos.length === 0) return null
+    // Antes: sem Google Agenda, com 1 profissional e sem nada marcado, voltava
+    // null — e a IARA nem recebia as regras do [AGENDAR], então nunca agendava.
+    // A agenda interna da IARA sempre existe; a regra vai sempre.
 
     const tz = clinica.timezone || 'America/Sao_Paulo'
 
@@ -92,7 +95,7 @@ export async function getAgendaContext(
 
                 // Montar lista unificada de compromissos
                 const compromissos = await getCompromissosUnificados(
-                    clinicaId, prof.id, timeMin, timeMax, agendamentosInternos
+                    clinicaId, prof.id, timeMin, timeMax, agendamentosInternos, tz
                 )
 
                 // Horários individuais do profissional (se configurados)
@@ -102,7 +105,7 @@ export async function getAgendaContext(
                 if (horarioProf) texto += `  Horários: ${horarioProf}\n`
 
                 if (compromissos.length === 0) {
-                    texto += `  Próximas 48h: NENHUM compromisso. Agenda livre!\n\n`
+                    texto += `  Próximos 7 dias: NENHUM compromisso. Agenda livre dentro do horário!\n\n`
                 } else {
                     for (const c of compromissos) {
                         texto += `  • ${formatDateBR(c.start, tz)}`
@@ -115,15 +118,15 @@ export async function getAgendaContext(
         } else {
             // SINGLE: combinar fontes
             const compromissos = await getCompromissosSingle(
-                clinicaId, timeMin, timeMax, agendamentosInternos
+                clinicaId, timeMin, timeMax, agendamentosInternos, tz
             )
 
-            console.log(`[Calendar] 📅 ${compromissos.length} compromissos unificados nas próximas 48h`)
+            console.log(`[Calendar] 📅 ${compromissos.length} compromissos unificados nos próximos 7 dias`)
 
             if (compromissos.length === 0) {
-                texto += `Próximas 48h: NENHUM compromisso. Agenda livre!\n`
+                texto += `Próximos 7 dias: NENHUM compromisso. Agenda livre dentro do horário!\n`
             } else {
-                texto += `Compromissos nas próximas 48h:\n`
+                texto += `Compromissos nos próximos 7 dias:\n`
                 for (const c of compromissos) {
                     texto += `• ${formatDateBR(c.start, tz)}`
                     if (c.duracao) texto += ` (${c.duracao}min)`
@@ -175,7 +178,8 @@ async function getCompromissosUnificados(
     profissionalId: string,
     timeMin: string,
     timeMax: string,
-    agendamentosInternos: any[]
+    agendamentosInternos: any[],
+    tz: string = 'America/Sao_Paulo'
 ): Promise<CompromissoUnificado[]> {
     const compromissos: CompromissoUnificado[] = []
     const googleEventIdsUsados = new Set<string>()
@@ -186,7 +190,9 @@ async function getCompromissosUnificados(
     )
 
     for (const ag of internosDoProfissional) {
-        const startDate = new Date(`${ag.data.toISOString().split('T')[0]}T${ag.horario}:00`)
+        // Horário da clínica, com o fuso dela: o servidor roda em UTC e sem o
+        // fuso uma reserva das 14:00 aparecia para a IA como 11:00.
+        const startDate = new Date(`${ag.data.toISOString().split('T')[0]}T${ag.horario}:00${getTzOffset(tz)}`)
         compromissos.push({
             start: startDate,
             duracao: ag.duracao || null,
@@ -233,14 +239,17 @@ async function getCompromissosSingle(
     clinicaId: number,
     timeMin: string,
     timeMax: string,
-    agendamentosInternos: any[]
+    agendamentosInternos: any[],
+    tz: string = 'America/Sao_Paulo'
 ): Promise<CompromissoUnificado[]> {
     const compromissos: CompromissoUnificado[] = []
     const googleEventIdsUsados = new Set<string>()
 
     // 1. Agendamentos internos
     for (const ag of agendamentosInternos) {
-        const startDate = new Date(`${ag.data.toISOString().split('T')[0]}T${ag.horario}:00`)
+        // Horário da clínica, com o fuso dela: o servidor roda em UTC e sem o
+        // fuso uma reserva das 14:00 aparecia para a IA como 11:00.
+        const startDate = new Date(`${ag.data.toISOString().split('T')[0]}T${ag.horario}:00${getTzOffset(tz)}`)
         compromissos.push({
             start: startDate,
             duracao: ag.duracao || null,
@@ -301,7 +310,8 @@ export async function processarAgendamentos(
     respostaIA: string,
     clinica: DadosClinica,
     nomeCliente: string,
-    telefoneCliente?: string
+    telefoneCliente?: string,
+    origem: 'whatsapp' | 'simulador' = 'whatsapp'
 ): Promise<string> {
     const regex = /\[AGENDAR:\s*([^|\]]+?)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\d{2}:\d{2})\s*\|\s*(\d+)(?:\s*\|\s*([^\]]+?))?\s*\]/g
     const matches = [...respostaIA.matchAll(regex)]
@@ -423,28 +433,41 @@ export async function processarAgendamentos(
             // =========================================
             // PASSO 0: CANCELAR AGENDAMENTOS ANTERIORES (reagendamento)
             // =========================================
-            // Se a cliente já tem agendamento futuro confirmado/pendente,
-            // cancela automaticamente ao criar um novo (= reagendamento)
+            // Reagendamento = a cliente já tem agendamento futuro do MESMO
+            // procedimento. Antes qualquer [AGENDAR] APAGAVA todos os futuros
+            // dela, inclusive de outro procedimento e os marcados à mão pela
+            // clínica. Agora só o do mesmo procedimento sai, e fica marcado
+            // como "reagendado" (não some do histórico).
             if (telefoneCliente) {
-                const agendamentosAnteriores = await prisma.agendamento.findMany({
+                const futurosDaCliente = await prisma.agendamento.findMany({
                     where: {
                         clinicaId,
                         telefone: telefoneCliente,
                         status: { in: ['confirmado', 'pendente'] },
-                        data: { gte: new Date() },
+                        data: { gte: new Date(new Date().setHours(0, 0, 0, 0)) },
                     },
                     select: { id: true, googleEventId: true, horario: true, data: true, procedimento: true, profissionalId: true },
+                })
+                // A IA escreve o nome do procedimento com variações ("Limpeza de
+                // Pele" × "Limpeza de pele profunda", com ou sem acento): compara
+                // sem acento e aceita quando um nome contém o outro.
+                const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+                const novo = semAcento(agendamento.procedimento)
+                const agendamentosAnteriores = futurosDaCliente.filter(a => {
+                    const antigo = semAcento(a.procedimento || '')
+                    return !!antigo && (antigo === novo || antigo.includes(novo) || novo.includes(antigo))
                 })
 
                 if (agendamentosAnteriores.length > 0) {
                     console.log(`[Calendar] 🔄 Reagendamento detectado: removendo ${agendamentosAnteriores.length} agendamento(s) anterior(es)`)
                     
                     for (const ant of agendamentosAnteriores) {
-                        // Excluir no banco para que não apareça na agenda/painel
-                        await prisma.agendamento.delete({
+                        // Sai da agenda (o painel esconde "reagendado") sem apagar o registro.
+                        await prisma.agendamento.update({
                             where: { id: ant.id },
+                            data: { status: 'reagendado' },
                         })
-                        console.log(`[Calendar] ❌ Agendamento #${ant.id} (${ant.procedimento} ${ant.horario}) → excluído`)
+                        console.log(`[Calendar] 🔄 Agendamento #${ant.id} (${ant.procedimento} ${ant.horario}) → reagendado`)
 
                         // Cancelar no Google/Apple Calendar se existir
                         if (ant.googleEventId && ant.profissionalId) {
@@ -475,7 +498,8 @@ export async function processarAgendamentos(
 
             // Verificar toggle google_calendar (funciona para ambos provedores)
             const funcsCalendar = parseFuncionalidades(clinica.funcionalidades)
-            if (funcsCalendar.google_calendar) {
+            // Teste do simulador não vai para o Google/Apple da profissional.
+            if (funcsCalendar.google_calendar && origem !== 'simulador') {
                 try {
                     if (calProvider === 'apple' && clinica.appleCalendarEmail && clinica.appleCalendarPassword) {
                         // ===== APPLE CALENDAR =====
@@ -546,7 +570,7 @@ export async function processarAgendamentos(
                     data: dataLocal,
                     horario: agendamento.hora,
                     duracao: agendamento.duracao,
-                    origem: 'whatsapp',
+                    origem,
                     status: 'confirmado',
                     googleEventId,
                     contatoId,

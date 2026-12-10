@@ -29,6 +29,7 @@ export async function GET(request: NextRequest) {
         // Buscar agendamentos nessa janela
         const agendamentos = await prisma.agendamento.findMany({
             where: {
+                    origem: { not: 'simulador' }, // teste do simulador não recebe mensagem
                 status: { in: ['confirmado', 'pendente'] },
                 data: { gte: new Date(new Date().toISOString().split('T')[0]) }, // hoje
             },

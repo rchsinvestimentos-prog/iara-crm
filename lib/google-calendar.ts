@@ -233,7 +233,8 @@ async function getEventsWithTokens(tokens: CalendarTokens, timeMin: string, time
         timeMax,
         singleEvents: 'true',
         orderBy: 'startTime',
-        maxResults: '50',
+        // A IARA olha 7 dias: com 50, agenda cheia perdia os últimos dias.
+        maxResults: '250',
     })
 
     const res = await gcalFetch(tokens, `/calendars/${calendarId}/events?${params.toString()}`)

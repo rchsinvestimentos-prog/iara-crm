@@ -58,6 +58,7 @@ export async function GET(request: NextRequest) {
                 // Buscar agendamentos marcados para amanhã pendentes de envio
                 const agendamentosAmanha = await prisma.agendamento.findMany({
                     where: {
+                    origem: { not: 'simulador' }, // teste do simulador não recebe mensagem
                         clinicaId: cid,
                         status: 'confirmado',
                         data: { gte: amanhaInicio, lte: amanhaFim }
@@ -126,6 +127,7 @@ export async function GET(request: NextRequest) {
 
                 const agendamentosHoje = await prisma.agendamento.findMany({
                     where: {
+                    origem: { not: 'simulador' }, // teste do simulador não recebe mensagem
                         clinicaId: cid,
                         status: 'confirmado',
                         data: { gte: hojeInicio, lte: hojeFim }
@@ -172,6 +174,7 @@ export async function GET(request: NextRequest) {
 
                 const agendamentosOntem = await prisma.agendamento.findMany({
                     where: {
+                    origem: { not: 'simulador' }, // teste do simulador não recebe mensagem
                         clinicaId: cid,
                         status: 'realizado',
                         data: { gte: ontemInicio, lte: ontemFim }
@@ -220,6 +223,7 @@ export async function GET(request: NextRequest) {
 
                 const agendamentosPassados = await prisma.agendamento.findMany({
                     where: {
+                    origem: { not: 'simulador' }, // teste do simulador não recebe mensagem
                         clinicaId: cid,
                         status: 'realizado',
                         data: { gte: dataGatilhoInicio, lte: dataGatilhoFim }

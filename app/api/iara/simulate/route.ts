@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { buildSystemPrompt, callAI } from '@/lib/engine/ai-engine'
+import { getAgendaContext, processarAgendamentos } from '@/lib/engine/calendar'
 import { determineOutputType, generateTTS } from '@/lib/engine/audio'
 import type { FeedbackDra, DadosClinica } from '@/lib/engine/types'
 import { extrairMarcadoresAnexo, normalizarAnexos, MAX_ANEXOS_POR_RESPOSTA } from '@/lib/anexos-procedimento'
@@ -62,6 +63,15 @@ export async function POST(req: NextRequest) {
             }
         }
 
+        // Agenda de verdade, como no WhatsApp: sem isto a IARA do simulador não
+        // sabia os horários nem a regra do [AGENDAR] e nunca marcava nada.
+        let agendaContext: string | null = null
+        try {
+            agendaContext = await getAgendaContext(clinicaId, clinica as unknown as DadosClinica)
+        } catch (err) {
+            console.error('[IARA Simulate] Agenda indisponível:', err)
+        }
+
         const systemPrompt = buildSystemPrompt({
             clinica: clinica as unknown as DadosClinica,
             mensagem: message,
@@ -70,7 +80,8 @@ export async function POST(req: NextRequest) {
             historico: history,
             procedimentos: procedimentosRaw as any,
             feedbacks: feedbacksArr,
-            memoria: null
+            memoria: null,
+            agendaContext,
         })
 
         // Chama a IA real
@@ -82,9 +93,22 @@ export async function POST(req: NextRequest) {
             withAudio ? 'audio' : 'text'
         )
 
+        // Agendamento: igual ao WhatsApp, o [AGENDAR] vira horário na agenda da
+        // clínica — marcado como teste ("Teste (simulador)", origem simulador)
+        // para a clínica reconhecer e apagar depois.
+        const textoComAgenda = await processarAgendamentos(
+            clinicaId,
+            result.texto,
+            clinica as unknown as DadosClinica,
+            'Teste (simulador)',
+            'simulador',
+            'simulador',
+        )
+        const agendou = textoComAgenda !== result.texto && /\[AGENDAR:/.test(result.texto)
+
         // Anexos: no WhatsApp o arquivo sai logo depois da mensagem. Aqui o
         // marcador sai do texto e o simulador mostra o arquivo que seria enviado.
-        const marcadores = extrairMarcadoresAnexo(result.texto)
+        const marcadores = extrairMarcadoresAnexo(textoComAgenda)
         const todosAnexos = new Map(
             procedimentosRaw.flatMap((p: any) => normalizarAnexos(p.anexos)).map(a => [a.id, a] as const)
         )
@@ -111,6 +135,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({
             text: texto,
             anexos,
+            agendou,
             fallback: result.fallback,
             ...(audioBase64 ? { audioBase64 } : {}),
         })

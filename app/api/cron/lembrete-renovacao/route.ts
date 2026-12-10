@@ -73,6 +73,7 @@ export async function GET(request: NextRequest) {
                 // Buscar agendamentos nos últimos 30 dias para extrair faturamento real e procedimentos
                 const agendamentos = await prisma.agendamento.findMany({
                     where: {
+                    origem: { not: 'simulador' }, // teste do simulador não recebe mensagem
                         clinicaId: clinica.id,
                         data: { gte: trintaDiasAtras },
                         status: { in: ['confirmado', 'realizado', 'pendente'] },

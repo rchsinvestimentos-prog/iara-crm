@@ -1,5 +1,6 @@
 'use client'
 
+import { dadoParaSinal, formasDoPais, type FormasPagamento as FormasPagamentoPais } from '@/lib/formas-pagamento'
 import { lerOrientacoes, type CuidadoItem, type OrientacaoPos } from '@/lib/cuidados-pos'
 import CampoWhatsapp, { separarNumero } from '@/components/CampoWhatsapp'
 import { erroNoPreco, precoParaSalvar, textoDoPreco, tipoDoValor, valorInicialDoForm, type TipoValor } from '@/lib/preco-procedimento'
@@ -84,13 +85,7 @@ interface Combo {
 
 
 
-interface FormasPagamento {
-    pix: boolean
-    chavePix: string
-    cartao: boolean
-    dinheiro: boolean
-    observacoes: string
-}
+type FormasPagamento = FormasPagamentoPais & { observacoes: string }
 
 interface RedesSociais {
     instagram: string
@@ -1982,22 +1977,24 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Formas de Pagamento')}</p>
                         </div>
                         <div className="flex flex-wrap gap-3 mb-2">
-                            {(['pix', 'cartao', 'dinheiro'] as const).map(forma => (
-                                <label key={forma} className="flex items-center gap-1.5 cursor-pointer">
-                                    <input type="checkbox" checked={formasPagamento[forma]} onChange={e => setFormasPagamento({ ...formasPagamento, [forma]: e.target.checked })} className="rounded" />
-                                    <span className="text-[11px]" style={{ color: 'var(--text-primary)' }}>
-                                        {forma === 'pix' ? '💠 PIX' : forma === 'cartao' ? `💳 ${t('Cartão')}` : `💵 ${t('Dinheiro')}`}
-                                    </span>
+                            {/* As formas do país da clínica: Espanha não tem PIX, tem Bizum. */}
+                            {formasDoPais(paisEndereco).map(forma => (
+                                <label key={forma.chave} className="flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" checked={!!formasPagamento[forma.chave]} onChange={e => setFormasPagamento({ ...formasPagamento, [forma.chave]: e.target.checked })} className="rounded" />
+                                    <span className="text-[11px]" style={{ color: 'var(--text-primary)' }}>{t(forma.rotulo)}</span>
                                 </label>
                             ))}
                         </div>
-                        {formasPagamento.pix && (
-                            <input className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none mb-2" style={innerInputStyle} value={formasPagamento.chavePix} onChange={e => setFormasPagamento({ ...formasPagamento, chavePix: e.target.value })} placeholder={t('Chave PIX (CPF, CNPJ, email ou telefone)')} />
-                        )}
+                        {formasDoPais(paisEndereco).filter(f => f.campoDado && formasPagamento[f.chave]).map(f => (
+                            <input key={f.chave} className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none mb-2" style={innerInputStyle}
+                                value={String(formasPagamento[f.campoDado!] ?? '')}
+                                onChange={e => setFormasPagamento({ ...formasPagamento, [f.campoDado!]: e.target.value })}
+                                placeholder={t(f.exemploDado || '')} />
+                        ))}
                         <input className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={formasPagamento.observacoes} onChange={e => setFormasPagamento({ ...formasPagamento, observacoes: e.target.value })} placeholder={t('Observações: Ex: aceitamos cartão em até 6x sem juros')} />
                     </div>
 
-                    {/* Cobrar para agendar — vem logo depois do PIX porque usa a mesma chave */}
+                    {/* Cobrar para agendar — vem logo depois das formas de pagamento porque usa o mesmo dado */}
                     <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                         <div className="flex items-center gap-2 mb-2">
                             <ShieldCheck size={13} className="text-[#D99773]" />
@@ -2008,16 +2005,16 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                             <span className="text-[11px] leading-relaxed" style={{ color: 'var(--text-primary)' }}>
                                 {t('Exigir sinal antes de fechar o horário')}
                                 <span className="block text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                                    {t('A IARA pede o sinal, manda sua chave PIX e segura o horário. Quando a cliente envia o comprovante, você recebe pra conferir — só depois do seu OK a IARA confirma.')}
+                                    {t('A IARA pede o sinal, manda seus dados de pagamento e segura o horário. Quando a cliente envia o comprovante, você recebe pra conferir — só depois do seu OK a IARA confirma.')}
                                 </span>
                             </span>
                         </label>
 
                         {cobrarParaAgendar && (
                             <div className="space-y-2 mt-3">
-                                {!formasPagamento.pix && (
+                                {!dadoParaSinal(formasPagamento, paisEndereco) && !linkPagamentoSinal.trim() && (
                                     <p className="text-[10px] p-2 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                                        ⚠️ {t('Marque o PIX acima e preencha a chave — sem ela a IARA não tem como cobrar.')}
+                                        ⚠️ {t('Marque uma forma de pagamento acima e preencha o número/chave (ou coloque um link de pagamento) — sem isso a IARA não tem como cobrar.')}
                                     </p>
                                 )}
                                 <div className="grid grid-cols-2 gap-2">
@@ -2038,7 +2035,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                     </label>
                                     <input type="url" className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={linkPagamentoSinal} onChange={e => setLinkPagamentoSinal(e.target.value)} placeholder="https://... (Asaas, Mercado Pago, InfinitePay, PagSeguro)" />
                                     <p className="text-[9px] mt-1" style={{ color: 'var(--text-muted)' }}>
-                                        {t('Se o sinal é sempre o mesmo valor, cole aqui o link da sua maquininha ou banco — ele já leva o valor e aceita PIX e cartão. A IARA manda o link no lugar da chave PIX, e a cliente paga sem digitar nada.')}
+                                        {t('Se o sinal é sempre o mesmo valor, cole aqui o link da sua maquininha ou banco — ele já leva o valor. A IARA manda o link no lugar dos dados de pagamento, e a cliente paga sem digitar nada.')}
                                     </p>
                                 </div>
 
