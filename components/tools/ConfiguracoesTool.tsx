@@ -2,7 +2,7 @@
 
 import CampoWhatsapp, { separarNumero } from '@/components/CampoWhatsapp'
 import { erroNoPreco, precoParaSalvar, textoDoPreco, tipoDoValor, valorInicialDoForm, type TipoValor } from '@/lib/preco-procedimento'
-import { PAISES_ENDERECO, simboloMoeda, buscarCidadePorCodigoPostal, codigoPostalCompleto, localDoPais, montarEndereco, paisPorDdi, separarPaisDoEndereco, trocarPaisDoEndereco, type CodigoPais } from '@/lib/paises-endereco'
+import { MOEDAS, PAISES_ENDERECO, simboloMoeda, buscarCidadePorCodigoPostal, codigoPostalCompleto, localDoPais, montarEndereco, paisPorDdi, separarPaisDoEndereco, trocarPaisDoEndereco, type CodigoPais } from '@/lib/paises-endereco'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import AnexosProcedimento from './AnexosProcedimento'
@@ -428,6 +428,8 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     // Trocou o país do endereço: moeda, fuso e idioma da IARA vão junto.
                     // Sem troca, não mexe (um fuso escolhido à mão continua).
                     ...(paisMudouNaTela ? localDoPais(paisEndereco) : {}),
+                    // A moeda escolhida na tela ganha da moeda padrão do país.
+                    moeda: moedaClinica,
                 }
             } else if (bloco === 'diferenciais') {
                 payload = {
@@ -472,7 +474,6 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             if (res.ok) {
                 if (bloco === 'dados') {
                     setPaisClinica(paisEndereco)
-                    if (paisMudouNaTela) setMoedaClinica(localDoPais(paisEndereco).moeda)
                     setPaisMudouNaTela(false)
                     await fetch('/api/clinica/profissionais/sync-titular', { method: 'POST' }).catch(() => {})
                 }
@@ -506,6 +507,8 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     diferenciais: diferencialItems.length > 0 ? diferencialItems.join('\n') : null,
                     endereco: endereco || null,
                     ...(paisMudouNaTela ? localDoPais(paisEndereco) : {}),
+                    // A moeda escolhida na tela ganha da moeda padrão do país.
+                    moeda: moedaClinica,
                     horarioSemana: horarioSemana || null,
                     almocoSemana: almocoSemana || null,
                     atendeSabado,
@@ -535,7 +538,6 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             })
             if (res.ok) {
                 setPaisClinica(paisEndereco)
-                if (paisMudouNaTela) setMoedaClinica(localDoPais(paisEndereco).moeda)
                 setPaisMudouNaTela(false)
                 await fetch('/api/clinica/profissionais/sync-titular', { method: 'POST' }).catch(() => {})
                 setSaved(true)
@@ -854,6 +856,8 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                     const novo = e.target.value as CodigoPais
                                     setPaisEndereco(novo)
                                     setPaisMudouNaTela(true)
+                                    // Trocar o país já sugere a moeda dele; dá para mudar logo abaixo.
+                                    setMoedaClinica(localDoPais(novo).moeda)
                                     setCidadePostal('')
                                     setAvisoPostal('')
                                     // CEP brasileiro não vale como código postal de fora (e vice-versa).
@@ -912,6 +916,19 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 maxLength={paisEndereco === 'BR' ? 9 : 10}
                             />
                             <p className="text-[9px] self-center" style={{ color: 'var(--text-muted)' }}>{paisEndereco === 'BR' ? t('Digite o CEP para preencher automaticamente') : (cidadePostal ? `📍 ${cidadePostal}` : (avisoPostal || t('Digite o código postal para achar a cidade')))}</p>
+                        </div>
+                    </div>
+                    <div>
+                        <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('Moeda dos preços e do sinal')}</label>
+                        <div className="flex gap-2 items-center">
+                            <select className="px-2 py-2 text-[11px] rounded-xl focus:outline-none w-[180px] shrink-0" style={inputStyle}
+                                value={moedaClinica}
+                                onChange={(e) => setMoedaClinica(e.target.value)}>
+                                {MOEDAS.map(m => <option key={m.codigo} value={m.codigo}>{m.rotulo}</option>)}
+                                {/* Moeda gravada que não está na lista: aparece como está, em vez de fingir R$. */}
+                                {!MOEDAS.some(m => m.codigo === moedaClinica) && <option value={moedaClinica}>{moedaClinica}</option>}
+                            </select>
+                            <p className="text-[9px]" style={{ color: 'var(--text-muted)' }}>{t('A IARA fala os valores dos procedimentos e do sinal nesta moeda.')}</p>
                         </div>
                     </div>
                     <div>
@@ -1252,7 +1269,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                         style={innerInputStyle}
                                         value={formProc.valorSinal ?? ''}
                                         onChange={(e) => setFormProc({ ...formProc, valorSinal: e.target.value })}
-                                        placeholder={t('Valor do sinal (R$). Ex: 100')}
+                                        placeholder={t('Valor do sinal ({moeda}). Ex: 100', { moeda })}
                                     />
                                 )}
                             </div>
@@ -1379,7 +1396,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
 
                                         <div className="grid grid-cols-3 gap-3">
                                             <div>
-                                                <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Valor (R$)')}</label>
+                                                <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Valor ({moeda})', { moeda })}</label>
                                                 <input type="number" className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={formCurso.valor || ''} onChange={(e) => setFormCurso({ ...formCurso, valor: Number(e.target.value) })} placeholder="2.497" />
                                             </div>
                                             <div>
@@ -1452,7 +1469,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center gap-3 mt-1">
-                                                        <span className="text-[11px] font-semibold" style={{ color: '#0F4C61' }}>R$ {c.valor}</span>
+                                                        <span className="text-[11px] font-semibold" style={{ color: '#0F4C61' }}>{moeda} {c.valor}</span>
                                                         {c.duracao && <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>⏱ {c.duracao}</span>}
                                                         {c.vagas && <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>👥 {t('{n} vagas', { n: c.vagas })}</span>}
                                                         {c.desconto > 0 && <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-500/10 text-green-600">-{c.desconto}%</span>}
@@ -1688,11 +1705,11 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                     <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Tipo')}</label>
                                     <select className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={formPromo.tipoDesconto} onChange={e => setFormPromo({ ...formPromo, tipoDesconto: e.target.value })}>
                                         <option value="percentual">{t('Desconto %')}</option>
-                                        <option value="valor_fixo">{t('Valor fixo (R$)')}</option>
+                                        <option value="valor_fixo">{t('Valor fixo ({moeda})', { moeda })}</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{formPromo.tipoDesconto === 'percentual' ? t('Desconto (%)') : t('Desconto (R$)')}</label>
+                                    <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{formPromo.tipoDesconto === 'percentual' ? t('Desconto (%)') : t('Desconto ({moeda})', { moeda })}</label>
                                     <input type="number" className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={formPromo.valorDesconto || ''} onChange={e => setFormPromo({ ...formPromo, valorDesconto: Number(e.target.value) })} placeholder="20" />
                                 </div>
                             </div>
@@ -1744,7 +1761,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                                 </span>
                                             </div>
                                             <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                                                {p.tipoDesconto === 'percentual' ? t('{valor}% off', { valor: p.valorDesconto }) : t('R$ {valor} off', { valor: p.valorDesconto })} • {t('{inicio} a {fim}', { inicio: new Date(p.dataInicio).toLocaleDateString(locale), fim: new Date(p.dataFim).toLocaleDateString(locale) })}
+                                                {p.tipoDesconto === 'percentual' ? t('{valor}% off', { valor: p.valorDesconto }) : t('{moeda} {valor} off', { moeda, valor: p.valorDesconto })} • {t('{inicio} a {fim}', { inicio: new Date(p.dataInicio).toLocaleDateString(locale), fim: new Date(p.dataFim).toLocaleDateString(locale) })}
                                             </p>
                                             {procsNomes.length > 0 && <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>📋 {procsNomes.join(', ')}</p>}
                                         </div>
@@ -1795,13 +1812,13 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 </div>
                                 {formCombo.procedimentoIds.length > 0 && (
                                     <p className="text-[10px] mt-2" style={{ color: 'var(--text-muted)' }}>
-                                        💰 {t('Valor individual: R$ {valor}', { valor: procedimentos.filter(p => formCombo.procedimentoIds.includes(String(p.id))).reduce((s, p) => s + Number(p.valor), 0).toFixed(2) })}
+                                        💰 {t('Valor individual: {moeda} {valor}', { moeda, valor: procedimentos.filter(p => formCombo.procedimentoIds.includes(String(p.id))).reduce((s, p) => s + Number(p.valor), 0).toFixed(2) })}
                                     </p>
                                 )}
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Valor do Combo (R$)')}</label>
+                                    <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Valor do Combo ({moeda})', { moeda })}</label>
                                     <input type="number" className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={formCombo.valorCombo || ''} onChange={e => setFormCombo({ ...formCombo, valorCombo: Number(e.target.value) })} placeholder="1.200" />
                                 </div>
                             </div>
@@ -1832,9 +1849,9 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                         <div className="flex-1">
                                             <p className="text-[12px] font-medium" style={{ color: 'var(--text-primary)' }}>{c.nome}</p>
                                             <div className="flex items-center gap-3 mt-1">
-                                                <span className="text-[10px] line-through" style={{ color: 'var(--text-muted)' }}>R$ {c.valorOriginal}</span>
-                                                <span className="text-[11px] font-semibold" style={{ color: '#0F4C61' }}>R$ {c.valorCombo}</span>
-                                                {economia > 0 && <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-500/10 text-green-600">{t('Economia R$ {valor}', { valor: economia.toFixed(0) })}</span>}
+                                                <span className="text-[10px] line-through" style={{ color: 'var(--text-muted)' }}>{moeda} {c.valorOriginal}</span>
+                                                <span className="text-[11px] font-semibold" style={{ color: '#0F4C61' }}>{moeda} {c.valorCombo}</span>
+                                                {economia > 0 && <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-500/10 text-green-600">{t('Economia {moeda} {valor}', { moeda, valor: economia.toFixed(0) })}</span>}
                                             </div>
                                             {procsNomes.length > 0 && <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>📋 {procsNomes.join(' + ')}</p>}
                                         </div>
@@ -1907,7 +1924,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 )}
                                 <div className="grid grid-cols-2 gap-2">
                                     <div>
-                                        <label className="text-[10px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Valor do sinal (R$)')}</label>
+                                        <label className="text-[10px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Valor do sinal ({moeda})', { moeda })}</label>
                                         <input type="number" min="0" className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={valorSinalPadrao} onChange={e => setValorSinalPadrao(e.target.value)} placeholder={t('Ex: 100')} />
                                     </div>
                                     <div>

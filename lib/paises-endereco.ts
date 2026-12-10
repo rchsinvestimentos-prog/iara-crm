@@ -120,3 +120,26 @@ export async function buscarCidadePorCodigoPostal(pais: CodigoPais, cp: string):
     if (!lugar?.['place name']) return null
     return { cidade: String(lugar['place name']), regiao: String(lugar.state || '') }
 }
+
+/** Moedas que a clínica pode escolher para os preços e o sinal. */
+export const MOEDAS = [
+    { codigo: 'BRL', rotulo: 'R$ — Real' },
+    { codigo: 'EUR', rotulo: '€ — Euro' },
+    { codigo: 'USD', rotulo: 'US$ — Dólar' },
+    { codigo: 'GBP', rotulo: '£ — Libra' },
+    { codigo: 'ARS', rotulo: '$ — Peso argentino' },
+    { codigo: 'UYU', rotulo: '$U — Peso uruguaio' },
+    { codigo: 'PYG', rotulo: '₲ — Guarani' },
+] as const
+
+/** Nome da moeda por extenso, para a voz da IARA não ler o símbolo. */
+export function moedaPorExtenso(moeda: string | null | undefined): string {
+    switch ((moeda || 'BRL').toUpperCase()) {
+        case 'EUR': return 'euros'
+        case 'USD': return 'dólares'
+        case 'GBP': return 'libras'
+        case 'ARS': case 'UYU': return 'pesos'
+        case 'PYG': return 'guaranis'
+        default: return 'reais'
+    }
+}

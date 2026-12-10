@@ -68,6 +68,8 @@ const UpdateClinicaSchema = z.object({
     linkMaps: z.string().max(500).optional().nullable(),
     redesSociais: z.any().optional().nullable(),
     mensagemBoasVindas: z.string().max(2000).optional().nullable(),
+    // Código de 3 letras (BRL, EUR, USD…); o banco só guarda 3 caracteres.
+    moeda: z.string().regex(/^[A-Z]{3}$/).optional().nullable(),
 }).passthrough() // aceitar campos extras sem erro
 
 // GET /api/clinica

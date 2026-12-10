@@ -18,7 +18,7 @@ import { idiomaDaMensagem, detectarLingua, linguaDoIdioma } from './idioma'
 import type { DadosClinica, Procedimento, FeedbackDra, MemoriaCliente, RespostaIA, ProfissionalAtivo } from './types'
 import { textoAnexosParaPrompt, lembreteAnexosPerguntar } from '@/lib/anexos-procedimento'
 import { parseFuncionalidades } from './types'
-import { simboloMoeda } from '@/lib/paises-endereco'
+import { moedaPorExtenso, simboloMoeda } from '@/lib/paises-endereco'
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || ''
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || ''
@@ -341,7 +341,7 @@ Alguns procedimentos têm preço variável (faixa de/até). Para esses:
     let cursosTexto = ''
     const cursos = cursosAtivos || []
     if (cursos.length > 0) {
-        const moedaLocal = clinica.moeda === 'USD' ? '$' : clinica.moeda === 'EUR' ? '€' : 'R$'
+        const moedaLocal = simboloMoeda(clinica.moeda)
         cursosTexto = `\n🎓 CURSOS QUE A CLÍNICA VENDE:\n`
         cursos.forEach(c => {
             cursosTexto += `• ${c.nome}`
@@ -359,7 +359,7 @@ Alguns procedimentos têm preço variável (faixa de/até). Para esses:
     let combosTexto = ''
     const combos = combosAtivos || []
     if (combos.length > 0) {
-        const moedaLocal = clinica.moeda === 'USD' ? '$' : clinica.moeda === 'EUR' ? '€' : 'R$'
+        const moedaLocal = simboloMoeda(clinica.moeda)
         combosTexto = `\n📦 COMBOS DE PROCEDIMENTOS DISPONÍVEIS:\n`
         combos.forEach(c => {
             combosTexto += `• Combo: ${c.nome}`
@@ -661,7 +661,7 @@ ${escopoTexto}
 - Se a cliente perguntar "quais serviços/procedimentos vocês fazem?": diga de forma natural os NOMES dos principais procedimentos (sem preço!) e pergunte qual desperta mais o interesse dela.
 - SÓ fale o preço DEPOIS de: (1) entender o que ela busca, (2) explicar como o procedimento resolve o problema DELA, (3) mostrar o valor/transformação.
 - Se a cliente insistir no preço direto: diga o valor com confiança + parcelas se houver. Sem enrolar.
-- NUNCA mostre o preço entre parênteses com duração como se fosse uma tabela. Fale naturalmente: "O investimento é de R$ X, e a sessão dura Y minutos."
+- NUNCA mostre o preço entre parênteses com duração como se fosse uma tabela. Fale naturalmente: "O investimento é de ${moeda} X, e a sessão dura Y minutos."
 
 🔍 SONDAGEM OBRIGATÓRIA (antes de falar de procedimento):
 - Quando a cliente demonstra interesse em algo, faça pelo menos UMA pergunta de sondagem antes de apresentar a solução:
@@ -696,7 +696,7 @@ ${configDonaTexto}`
 
     const volatil = `${memoriaTexto}${agendaTexto}${lembreteFotos}
 NOME DA CLIENTE COM QUEM VOCÊ ESTÁ FALANDO AGORA: ${nomeCliente}${avisoIdioma}
-${tipoEntrada === 'audio' ? `\n🎤 REGRA DE ÁUDIO: Sua resposta será convertida em VOZ. Escreva TODAS as palavras POR EXTENSO, no idioma da resposta:\n- NUNCA use: HRS, h, min, Dra., Dr., nº, R$, %, etc.\n- Escreva: "horas", "minutos", "Doutora", "Doutor", "número", "reais", "por cento"\n- Escreva números de telefone dígito por dígito\n- NÃO use emojis (eles não são falados)\n` : ''}
+${tipoEntrada === 'audio' ? `\n🎤 REGRA DE ÁUDIO: Sua resposta será convertida em VOZ. Escreva TODAS as palavras POR EXTENSO, no idioma da resposta:\n- NUNCA use: HRS, h, min, Dra., Dr., nº, ${moeda}, %, etc.\n- Escreva: "horas", "minutos", "Doutora", "Doutor", "número", "${moedaPorExtenso(clinica.moeda)}", "por cento"\n- Escreva números de telefone dígito por dígito\n- NÃO use emojis (eles não são falados)\n` : ''}
 ${temHistorico ? `\n🔁 LEMBRETE FINAL: NÃO comece com "Oi" — esta conversa já está em andamento.` : ''}`
 
     return { estavel, volatil }
