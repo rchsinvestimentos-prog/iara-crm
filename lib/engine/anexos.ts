@@ -87,7 +87,8 @@ export async function enviarAnexosDaResposta(
             console.warn(`[Anexos] ⚠️ A IA pediu o anexo ${id}, que não existe nesta clínica`)
             continue
         }
-        if (await jaEnviado(clinicaId, sendOpts.telefone, anexo.id)) {
+        // O histórico guarda o número só com dígitos; o envio leva "+" na frente.
+        if (await jaEnviado(clinicaId, sendOpts.telefone.replace(/\D/g, ''), anexo.id)) {
             console.log(`[Anexos] ↩️ Anexo ${id} já foi enviado para ${sendOpts.telefone} — não repete`)
             continue
         }

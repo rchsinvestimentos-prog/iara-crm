@@ -663,7 +663,7 @@ async function finalizarResposta(
     // Log
     const elapsed = Date.now() - startTime
     await logger.logEvent(clinica.id, 'mensagem_processada', {
-        telefone: jaInternacional(msg.telefone),
+        telefone: msg.telefone,
         canal: msg.canal,
         tipoEntrada,
         tipoSaida: configSaida.tipoSaida,
@@ -838,13 +838,13 @@ async function handleMediaTriage(clinica: DadosClinica, msg: MensagemRecebida): 
 
     // 1. Encontrar ou criar o contato no banco de dados para obter seu ID
     let contato = await prisma.contato.findFirst({
-        where: { clinicaId: clinica.id, telefone: jaInternacional(msg.telefone) }
+        where: { clinicaId: clinica.id, telefone: msg.telefone }
     })
     if (!contato) {
         contato = await prisma.contato.create({
             data: {
                 clinicaId: clinica.id,
-                telefone: jaInternacional(msg.telefone),
+                telefone: msg.telefone,
                 nome: msg.pushName || 'Paciente Novo'
             }
         })
@@ -966,7 +966,7 @@ async function handleMediaTriage(clinica: DadosClinica, msg: MensagemRecebida): 
 
     // 8. Log
     await logger.logEvent(clinica.id, 'midia_recebida', {
-        telefone: jaInternacional(msg.telefone),
+        telefone: msg.telefone,
         tipo: msg.tipoMensagem,
         pushName: msg.pushName,
     })
