@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import SomentePro from '@/components/SomentePro'
+import { horaNoFuso, useFusoClinica } from '@/lib/fuso-clinica'
 import { 
     Stethoscope, Plus, ClipboardList, Eye, Trash2, Edit2, 
     ShieldCheck, X, Save, Send, Copy, Check, MessageSquare, Download
@@ -49,6 +50,7 @@ interface Procedimento {
 }
 
 export default function AnamnesePage() {
+    const fusoClinica = useFusoClinica()
     const [modelos, setModelos] = useState<ModeloAnamnese[]>([])
     const [fichas, setFichas] = useState<FichaPreenchida[]>([])
     const [procedimentos, setProcedimentos] = useState<Procedimento[]>([])
@@ -915,9 +917,9 @@ export default function AnamnesePage() {
                                         <p style={{ color: 'var(--text-muted)' }}>Endereço IP de origem:</p>
                                         <p className="font-semibold text-right" style={{ color: 'var(--text-primary)' }}>{viewFicha.ipOrigem}</p>
 
-                                        <p style={{ color: 'var(--text-muted)' }}>Data e Hora (Brasília):</p>
+                                        <p style={{ color: 'var(--text-muted)' }}>Data e Hora (fuso da clínica):</p>
                                         <p className="font-semibold text-right" style={{ color: 'var(--text-primary)' }}>
-                                            {new Date(viewFicha.dataAssinatura).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}
+                                            {horaNoFuso(viewFicha.dataAssinatura, fusoClinica)}
                                         </p>
 
                                         <p style={{ color: 'var(--text-muted)' }}>Auditoria Criptográfica (UTC):</p>
@@ -925,8 +927,11 @@ export default function AnamnesePage() {
                                             {new Date(viewFicha.dataAssinatura).toUTCString()}
                                         </p>
 
+                                    </div>
+                                    {/* Texto inteiro, sem "…": é prova e não pode aparecer cortado. */}
+                                    <div className="text-[10px]">
                                         <p style={{ color: 'var(--text-muted)' }}>Navegador e Dispositivo (UA):</p>
-                                        <p className="font-semibold text-right truncate max-w-[180px] self-end" style={{ color: 'var(--text-primary)' }}>{viewFicha.userAgent}</p>
+                                        <p className="font-semibold font-mono text-[9px] break-all mt-0.5" style={{ color: 'var(--text-primary)' }}>{viewFicha.userAgent}</p>
                                     </div>
                                     <div className="pt-2" style={{ borderTop: '1px solid var(--border-subtle)' }}>
                                         <p className="mb-1" style={{ color: 'var(--text-muted)' }}>Hash de Integridade Criptográfica (SHA-256):</p>

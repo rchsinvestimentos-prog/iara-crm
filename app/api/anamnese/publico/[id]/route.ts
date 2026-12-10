@@ -43,6 +43,7 @@ export async function GET(
                 nomeClinica: true,
                 nome: true,
                 avatarFotos: true,
+                timezone: true,
             }
         })
 
@@ -50,6 +51,7 @@ export async function GET(
             modelo,
             clinica: {
                 nome: clinica?.nomeClinica || clinica?.nome || 'Clínica',
+                fuso: clinica?.timezone || 'America/Sao_Paulo',
                 avatar: Array.isArray(clinica?.avatarFotos) && (clinica.avatarFotos as any).length > 0
                     ? (clinica.avatarFotos as any)[0]
                     : '/iara-avatar.png'
@@ -80,16 +82,24 @@ export async function POST(
             return NextResponse.json({ error: 'Modelo de anamnese não encontrado' }, { status: 404 })
         }
 
-        const contato = await prisma.contato.findUnique({
-            where: { id: validated.contatoId }
+        // O contato precisa ser da clínica dona do modelo: antes dava para
+        // assinar uma ficha em nome de paciente de outra clínica.
+        const contato = await prisma.contato.findFirst({
+            where: { id: validated.contatoId, clinicaId: modelo.clinicaId }
         })
         if (!contato) {
             return NextResponse.json({ error: 'Paciente não encontrado no CRM' }, { status: 404 })
         }
 
         // 2. Coletar metadados de auditoria jurídica (Trilha Jurídica)
-        const ipOrigem = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '127.0.0.1'
-        const userAgent = request.headers.get('user-agent') || 'Desconhecido'
+        // IP: o x-real-ip é posto pelo nosso proxy (Traefik do Easypanel) com o
+        // endereço de quem conectou; no x-forwarded-for o confiável é o ÚLTIMO
+        // (o primeiro qualquer um escreve e forjaria a prova).
+        // Os valores são cortados ANTES do selo (hash): o que fica gravado é
+        // exatamente o que entrou no selo.
+        const xff = (request.headers.get('x-forwarded-for') || '').split(',').map(x => x.trim()).filter(Boolean)
+        const ipOrigem = (request.headers.get('x-real-ip') || xff[xff.length - 1] || '127.0.0.1').substring(0, 50)
+        const userAgent = (request.headers.get('user-agent') || 'Desconhecido').substring(0, 500)
         const dataAssinatura = new Date()
 
         // 3. Gerar Hash de Integridade Criptográfica (SHA-256)
@@ -113,8 +123,8 @@ export async function POST(
                 respostas: validated.respostas as any,
                 assinaturaPng: validated.assinaturaPng,
                 selfiePng: validated.selfiePng || null,
-                ipOrigem: ipOrigem.substring(0, 50),
-                userAgent: userAgent.substring(0, 500),
+                ipOrigem,
+                userAgent,
                 hashIntegridade,
                 dataAssinatura,
             }
