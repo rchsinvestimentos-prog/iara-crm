@@ -61,7 +61,9 @@ const UpdateClinicaSchema = z.object({
     diasAtendimento: z.string().max(200).optional().nullable(),
     // VIP Personalization
     faqPersonalizado: z.any().optional().nullable(),
-    cuidadosPos: z.string().max(5000).optional().nullable(),
+    // Cada orientação agora tem lista de cuidados: 5000 estourava com ~12 e o
+    // bloco inteiro (PIX, sinal, política) deixava de salvar.
+    cuidadosPos: z.string().max(30000).optional().nullable(),
     autorizouCuidadosPos: z.string().optional().nullable(),
     politicaCancelamento: z.string().max(5000).optional().nullable(),
     formasPagamento: z.any().optional().nullable(),

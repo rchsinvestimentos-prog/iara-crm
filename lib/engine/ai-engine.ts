@@ -19,6 +19,7 @@ import type { DadosClinica, Procedimento, FeedbackDra, MemoriaCliente, RespostaI
 import { textoAnexosParaPrompt, lembreteAnexosPerguntar } from '@/lib/anexos-procedimento'
 import { parseFuncionalidades } from './types'
 import { moedaPorExtenso, simboloMoeda } from '@/lib/paises-endereco'
+import { orientacoesParaIARA } from '@/lib/cuidados-pos'
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || ''
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || ''
@@ -382,7 +383,10 @@ Alguns procedimentos têm preço variável (faixa de/até). Para esses:
     const infoClinica: string[] = []
     if (clinica.diferenciais) infoClinica.push(`Diferenciais: ${clinica.diferenciais}`)
     if (clinica.endereco) infoClinica.push(`Endereço/Localização: ${clinica.endereco}`)
-    if (clinica.cuidadosPos) infoClinica.push(`Cuidados pós-procedimento padrão: ${clinica.cuidadosPos}`)
+    // Antes ia o JSON cru; agora vai em lista legível, com o tempo de cada cuidado
+    // e só os produtos que a profissional autorizou (lib/cuidados-pos.ts).
+    const cuidadosTexto = orientacoesParaIARA(clinica.cuidadosPos, clinica.autorizouCuidadosPos)
+    if (cuidadosTexto) infoClinica.push(cuidadosTexto)
     if (clinica.politicaCancelamento) infoClinica.push(`Política de cancelamento: ${clinica.politicaCancelamento}`)
     // funcionalidades: NÃO injetar JSON bruto — os toggles são usados programaticamente pelo pipeline
     // Bio e especialidade da profissional principal

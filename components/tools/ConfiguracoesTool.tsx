@@ -1,5 +1,6 @@
 'use client'
 
+import { lerOrientacoes, type CuidadoItem, type OrientacaoPos } from '@/lib/cuidados-pos'
 import CampoWhatsapp, { separarNumero } from '@/components/CampoWhatsapp'
 import { erroNoPreco, precoParaSalvar, textoDoPreco, tipoDoValor, valorInicialDoForm, type TipoValor } from '@/lib/preco-procedimento'
 import { MOEDAS, PAISES_ENDERECO, simboloMoeda, buscarCidadePorCodigoPostal, codigoPostalCompleto, localDoPais, montarEndereco, paisPorDdi, separarPaisDoEndereco, trocarPaisDoEndereco, type CodigoPais } from '@/lib/paises-endereco'
@@ -258,10 +259,11 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     const [showReviewHelp, setShowReviewHelp] = useState(false)
     const [placesResults, setPlacesResults] = useState<any[]>([])
     const [placesLoading, setPlacesLoading] = useState(false)
-    const [cuidadosPos, setCuidadosPos] = useState<{ procedimentoNome: string; nome: string; comoUsar: string; quemNaoPode: string }[]>([])
+    const [cuidadosPos, setCuidadosPos] = useState<OrientacaoPos[]>([])
+    // Orientação cujo produto espera o "Li e autorizo" do termo.
+    const [disclaimerPosIdx, setDisclaimerPosIdx] = useState<number | null>(null)
     const [politicaCancelamento, setPoliticaCancelamento] = useState('')
     const [autorizouCuidadosPos, setAutorizouCuidadosPos] = useState<string | null>(null)
-    const [showDisclaimerPos, setShowDisclaimerPos] = useState(false)
     const [formasPagamento, setFormasPagamento] = useState<FormasPagamento>({ pix: false, chavePix: '', cartao: false, dinheiro: false, observacoes: '' })
     // Cobrança antes de agendar (sinal). A cliente paga, manda o comprovante,
     // e a profissional confere antes de a IARA fechar o horário.
@@ -355,12 +357,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 setLinkMaps(data.linkMaps || '')
                 setLinkGoogleReview(data.linkGoogleReview || '')
                 // Cuidados pós — structured
-                if (data.cuidadosPos) {
-                    try {
-                        const cp = typeof data.cuidadosPos === 'string' ? JSON.parse(data.cuidadosPos) : data.cuidadosPos
-                        if (Array.isArray(cp)) setCuidadosPos(cp.map((item: any) => ({ procedimentoNome: item.procedimentoNome || '', nome: item.nome || '', comoUsar: item.comoUsar || '', quemNaoPode: item.quemNaoPode || '' })))
-                    } catch { setCuidadosPos([]) }
-                }
+                setCuidadosPos(lerOrientacoes(data.cuidadosPos, data.autorizouCuidadosPos))
                 if (data.autorizouCuidadosPos) setAutorizouCuidadosPos(data.autorizouCuidadosPos)
                 setPoliticaCancelamento(data.politicaCancelamento || '')
 
@@ -461,6 +458,9 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     minutosReservaSinal: Number(minutosReservaSinal) || 30,
                     linkPagamentoSinal: linkPagamentoSinal.trim() || null,
                     redesSociais,
+                }
+            } else if (bloco === 'cuidados') {
+                payload = {
                     cuidadosPos: JSON.stringify(cuidadosPos),
                     autorizouCuidadosPos: autorizouCuidadosPos || null,
                 }
@@ -479,6 +479,11 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 }
                 setSavedBloco(bloco)
                 setTimeout(() => setSavedBloco(null), 3000)
+            } else {
+                // Antes um erro (ex.: texto grande demais) voltava calado e a
+                // pessoa achava que tinha salvado.
+                const erro = await res.json().catch(() => ({}))
+                alert(t('Não foi possível salvar: {erro}', { erro: erro?.error || res.statusText }))
             }
         } catch (err) {
             console.error('Erro ao salvar bloco:', err)
@@ -745,23 +750,31 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
 
     // ==================== Pós-Procedimento Helpers ====================
 
+    // Cuidado não precisa de termo; só produto precisa (ver confirmarDisclaimer).
     const handleAddCuidadoPos = () => {
         if (procedimentos.length === 0) return
-        if (!autorizouCuidadosPos) {
-            setShowDisclaimerPos(true)
-            return
-        }
-        setCuidadosPos([...cuidadosPos, { procedimentoNome: '', nome: '', comoUsar: '', quemNaoPode: '' }])
+        setCuidadosPos([...cuidadosPos, { procedimentoNome: '', cuidados: [{ oQue: '', tempo: '' }], produto: null }])
+    }
+
+    const mudarOrientacao = (i: number, parte: Partial<OrientacaoPos>) => {
+        setCuidadosPos(lista => lista.map((o, j) => (j === i ? { ...o, ...parte } : o)))
+    }
+
+    const mudarCuidado = (i: number, k: number, parte: Partial<CuidadoItem>) => {
+        setCuidadosPos(lista => lista.map((o, j) => (j === i ? { ...o, cuidados: o.cuidados.map((c, m) => (m === k ? { ...c, ...parte } : c)) } : o)))
     }
 
     const handleSalvarComDisclaimer = () => {
         salvarClinica()
     }
 
+    // "Li e autorizo": o produto daquela orientação passa a valer, com a data.
     const confirmarDisclaimer = () => {
-        setAutorizouCuidadosPos(new Date().toISOString())
-        setShowDisclaimerPos(false)
-        setCuidadosPos([...cuidadosPos, { procedimentoNome: '', nome: '', comoUsar: '', quemNaoPode: '' }])
+        if (disclaimerPosIdx === null) return
+        const agora = new Date().toISOString()
+        setAutorizouCuidadosPos(agora)
+        mudarOrientacao(disclaimerPosIdx, { produto: { nome: '', comoUsar: '', autorizadoEm: agora } })
+        setDisclaimerPosIdx(null)
     }
 
     // ==================== Helpers ====================
@@ -1863,6 +1876,91 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     )}
                 </div>
             </div >
+
+            {/* ============ ORIENTAÇÕES PÓS-PROCEDIMENTO (última etapa de Serviços) ============ */}
+            <div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle}>
+                <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-[13px] font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+                        <Heart size={15} className="text-[#D99773]" />
+                        {t('Orientações Pós-Procedimento ({n})', { n: cuidadosPos.length })}
+                    </h3>
+                    <button onClick={handleAddCuidadoPos} disabled={procedimentos.length === 0} className="text-[11px] px-3 py-1.5 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"><Plus size={12} /> {t('Adicionar')}</button>
+                </div>
+                <div className="p-2 rounded-lg mb-3 bg-amber-500/10">
+                    <p className="text-[10px] font-medium text-amber-600">💡 {t('A IARA passa estes cuidados para a cliente depois do procedimento: o que ela faz ou evita e por quanto tempo. Produto (pomada, creme) só entra se você marcar e autorizar.')}</p>
+                </div>
+                {procedimentos.length === 0 ? (
+                    <div className="p-4 rounded-lg text-center" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px dashed var(--border-default)' }}>
+                        <p className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>⚠️ {t('Cadastre seus procedimentos primeiro')}</p>
+                        <p className="text-[9px] mt-1" style={{ color: 'var(--text-muted)' }}>{t('Você precisa cadastrar os procedimentos na seção acima antes de adicionar orientações pós-procedimento.')}</p>
+                    </div>
+                ) : (
+                    <div className="space-y-3">
+                        {cuidadosPos.map((item, i) => (
+                            <div key={i} className="p-3 rounded-xl space-y-2" style={{ backgroundColor: 'var(--bg-subtle)' }}>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-bold" style={{ color: '#D99773' }}>{t('Orientação {n}', { n: i + 1 })}</span>
+                                    <button onClick={() => setCuidadosPos(cuidadosPos.filter((_, j) => j !== i))} className="p-1 rounded hover:bg-red-500/10" style={{ color: 'var(--text-muted)' }}><Trash2 size={11} /></button>
+                                </div>
+                                <select className="w-full px-2 py-1.5 text-[11px] rounded-lg focus:outline-none" style={innerInputStyle}
+                                    value={item.procedimentoNome} onChange={e => mudarOrientacao(i, { procedimentoNome: e.target.value })}>
+                                    <option value="">{t('Selecione o procedimento...')}</option>
+                                    {procedimentos.map(p => (
+                                        <option key={p.id} value={p.nome}>{p.nome}</option>
+                                    ))}
+                                </select>
+
+                                <p className="text-[10px] font-semibold pt-1" style={{ color: 'var(--text-primary)' }}>{t('Cuidados: o que fazer ou evitar, e por quanto tempo')}</p>
+                                {item.cuidados.map((c, k) => (
+                                    <div key={k} className="flex gap-1.5">
+                                        <input className="flex-1 min-w-0 px-2 py-1.5 text-[11px] rounded-lg focus:outline-none" style={innerInputStyle}
+                                            value={c.oQue} onChange={e => mudarCuidado(i, k, { oQue: e.target.value })}
+                                            placeholder={t('Ex: Não lavar a região')} />
+                                        <input className="w-[130px] shrink-0 px-2 py-1.5 text-[11px] rounded-lg focus:outline-none" style={innerInputStyle}
+                                            value={c.tempo} onChange={e => mudarCuidado(i, k, { tempo: e.target.value })}
+                                            placeholder={t('Ex: 24 horas')} />
+                                        <button onClick={() => mudarOrientacao(i, { cuidados: item.cuidados.filter((_, j) => j !== k) })} className="p-1 rounded hover:bg-red-500/10 shrink-0" style={{ color: 'var(--text-muted)' }}><Trash2 size={11} /></button>
+                                    </div>
+                                ))}
+                                <button onClick={() => mudarOrientacao(i, { cuidados: [...item.cuidados, { oQue: '', tempo: '' }] })} className="text-[10px] font-medium flex items-center gap-1" style={{ color: '#0F4C61' }}><Plus size={10} /> {t('Adicionar cuidado')}</button>
+
+                                <label className="flex items-start gap-2 pt-2 cursor-pointer">
+                                    <input type="checkbox" className="mt-0.5" checked={!!item.produto}
+                                        onChange={e => e.target.checked ? setDisclaimerPosIdx(i) : mudarOrientacao(i, { produto: null })} />
+                                    <span className="text-[10px]" style={{ color: 'var(--text-primary)' }}>{t('Recomendar um produto (pomada, creme, protetor…)')}</span>
+                                </label>
+                                {item.produto && (
+                                    <div className="space-y-1.5 pl-5">
+                                        <input className="w-full px-2 py-1.5 text-[11px] rounded-lg focus:outline-none" style={innerInputStyle}
+                                            value={item.produto.nome} onChange={e => mudarOrientacao(i, { produto: { ...item.produto!, nome: e.target.value } })}
+                                            placeholder={t('Nome do produto (Ex: Bepantol Derma)')} />
+                                        <input className="w-full px-2 py-1.5 text-[11px] rounded-lg focus:outline-none" style={innerInputStyle}
+                                            value={item.produto.comoUsar} onChange={e => mudarOrientacao(i, { produto: { ...item.produto!, comoUsar: e.target.value } })}
+                                            placeholder={t('Como usar (Ex: Aplicar fina camada 3x ao dia por 7 dias)')} />
+                                        {item.produto.autorizadoEm && (
+                                            <p className="text-[9px] font-medium text-green-600">✅ {t('Você autorizou a IARA a indicar este produto em {data}.', { data: new Date(item.produto.autorizadoEm).toLocaleDateString(locale) })}</p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                )}
+                <button
+                    onClick={() => salvarBloco('cuidados')}
+                    disabled={savingBloco === 'cuidados'}
+                    className="w-full mt-4 py-2.5 rounded-xl text-[12px] font-medium flex items-center justify-center gap-2 transition-colors"
+                    style={{ backgroundColor: savedBloco === 'cuidados' ? '#16a34a' : '#0F4C61', color: '#fff' }}
+                >
+                    {savingBloco === 'cuidados' ? (
+                        <><Loader2 size={14} className="animate-spin" /> {t('Salvando...')}</>
+                    ) : savedBloco === 'cuidados' ? (
+                        <><Check size={14} /> {t('Salvo com sucesso!')}</>
+                    ) : (
+                        <><Save size={14} /> {t('Salvar Orientações')}</>
+                    )}
+                </button>
+            </div>
             </>)}
 
             {/* ============ 10. PERSONALIZAÇÃO VIP ============ */}
@@ -1974,57 +2072,6 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                         <textarea className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none resize-none h-20" style={innerInputStyle} value={politicaCancelamento} onChange={e => setPoliticaCancelamento(e.target.value)} placeholder={t('Ex: Cancelamentos devem ser feitos com 24h de antecedência. Reagendamentos sem custo. No-show será cobrado 50% do valor...')} />
                     </div>
 
-                    {/* Orientações pós-procedimento — Estruturado */}
-                    <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-                        <div className="flex items-center justify-between mb-2">
-                            <div className="flex items-center gap-2">
-                                <Heart size={13} className="text-[#D99773]" />
-                                <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Orientações Pós-Procedimento ({n})', { n: cuidadosPos.length })}</p>
-                            </div>
-                            <button onClick={handleAddCuidadoPos} disabled={procedimentos.length === 0} className="text-[10px] px-2 py-1 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"><Plus size={10} /> {t('Adicionar')}</button>
-                        </div>
-                        <div className="p-2 rounded-lg mb-3 bg-amber-500/10">
-                            <p className="text-[9px] font-medium text-amber-600">💡 {t('A IARA usa essas informações para orientar as clientes após procedimentos. Selecione o procedimento e cadastre os produtos recomendados.')}</p>
-                        </div>
-                        {autorizouCuidadosPos && (
-                            <div className="p-2 rounded-lg mb-3 bg-green-500/10">
-                                <p className="text-[9px] font-medium text-green-600">✅ {t('Autorização concedida em {data} — A profissional autorizou a IARA a compartilhar estas orientações.', { data: new Date(autorizouCuidadosPos).toLocaleDateString(locale) })}</p>
-                            </div>
-                        )}
-                        {procedimentos.length === 0 ? (
-                            <div className="p-4 rounded-lg text-center" style={{ backgroundColor: 'var(--bg-card)', border: '1px dashed var(--border-default)' }}>
-                                <p className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>⚠️ {t('Cadastre seus procedimentos primeiro')}</p>
-                                <p className="text-[9px] mt-1" style={{ color: 'var(--text-muted)' }}>{t('Você precisa cadastrar os procedimentos na seção acima antes de adicionar orientações pós-procedimento.')}</p>
-                            </div>
-                        ) : (
-                            <div className="space-y-3">
-                                {cuidadosPos.map((item, i) => (
-                                    <div key={i} className="p-3 rounded-lg space-y-2" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-[10px] font-bold" style={{ color: '#D99773' }}>{t('Orientação {n}', { n: i + 1 })}</span>
-                                            <button onClick={() => setCuidadosPos(cuidadosPos.filter((_, j) => j !== i))} className="p-1 rounded hover:bg-red-500/10" style={{ color: 'var(--text-muted)' }}><Trash2 size={11} /></button>
-                                        </div>
-                                        <select className="w-full px-2 py-1.5 text-[11px] rounded-lg focus:outline-none" style={innerInputStyle}
-                                            value={item.procedimentoNome} onChange={e => { const cp = [...cuidadosPos]; cp[i] = { ...cp[i], procedimentoNome: e.target.value }; setCuidadosPos(cp) }}>
-                                            <option value="">{t('Selecione o procedimento...')}</option>
-                                            {procedimentos.map(p => (
-                                                <option key={p.id} value={p.nome}>{p.nome}</option>
-                                            ))}
-                                        </select>
-                                        <input className="w-full px-2 py-1.5 text-[11px] rounded-lg focus:outline-none" style={innerInputStyle}
-                                            value={item.nome} onChange={e => { const cp = [...cuidadosPos]; cp[i] = { ...cp[i], nome: e.target.value }; setCuidadosPos(cp) }}
-                                            placeholder={t('Nome do produto (Ex: Bepantol Derma)')} />
-                                        <input className="w-full px-2 py-1.5 text-[11px] rounded-lg focus:outline-none" style={innerInputStyle}
-                                            value={item.comoUsar} onChange={e => { const cp = [...cuidadosPos]; cp[i] = { ...cp[i], comoUsar: e.target.value }; setCuidadosPos(cp) }}
-                                            placeholder={t('Como usar (Ex: Aplicar fina camada 3x ao dia por 7 dias)')} />
-                                        <input className="w-full px-2 py-1.5 text-[11px] rounded-lg focus:outline-none" style={innerInputStyle}
-                                            value={item.quemNaoPode} onChange={e => { const cp = [...cuidadosPos]; cp[i] = { ...cp[i], quemNaoPode: e.target.value }; setCuidadosPos(cp) }}
-                                            placeholder={t('Quem NÃO pode usar (Ex: Gestantes, alérgicos a lanolina)')} />
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
 
 
                 </div>
@@ -2065,7 +2112,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             </>)}
 
             {/* ============ MODAL DISCLAIMER PÓS-PROCEDIMENTO ============ */}
-            {showDisclaimerPos && (
+            {disclaimerPosIdx !== null && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
                     <div className="w-full max-w-md rounded-2xl p-6 space-y-4" style={{ backgroundColor: 'var(--bg-card)' }}>
                         <div className="flex items-center gap-2">
@@ -2080,17 +2127,17 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 {t('A IARA é uma inteligência artificial e')} <strong>{t('não recomenda procedimentos, tratamentos nem prescreve nenhum tipo de orientação médica')}</strong>{t('. Ela apenas transmite as informações que você, profissional, cadastrar.')}
                             </p>
                             <p className="text-[11px] leading-relaxed text-amber-700 font-medium">
-                                {t('Ao cadastrar orientações pós-procedimento, você declara que:')}
+                                {t('Ao recomendar um produto, você declara que:')}
                             </p>
                             <ul className="text-[10px] mt-2 space-y-1.5 text-amber-700 list-disc pl-4">
                                 <li><strong>{t('Todas as orientações são de sua total e exclusiva responsabilidade')}</strong>{t(', incluindo produtos, dosagens e restrições.')}</li>
                                 <li>{t('A IARA atua')} <strong>{t('apenas como meio de transmissão')}</strong> {t('e não se responsabiliza pelo conteúdo cadastrado.')}</li>
-                                <li>{t('Você autoriza a IARA a compartilhar essas orientações com suas clientes após os procedimentos.')}</li>
+                                <li>{t('Você autoriza a IARA a indicar este produto às suas clientes, e ela só indica os produtos que você autorizar aqui.')}</li>
                                 <li>{t('Esta autorização ficará')} <strong>{t('registrada com data e hora')}</strong> {t('no cadastro da sua clínica para fins de comprovação.')}</li>
                             </ul>
                         </div>
                         <div className="flex gap-2">
-                            <button onClick={() => setShowDisclaimerPos(false)} className="flex-1 py-2 rounded-lg text-[11px] font-medium" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}>{t('Cancelar')}</button>
+                            <button onClick={() => setDisclaimerPosIdx(null)} className="flex-1 py-2 rounded-lg text-[11px] font-medium" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}>{t('Cancelar')}</button>
                             <button onClick={confirmarDisclaimer} className="flex-1 py-2 rounded-lg text-[11px] font-medium bg-[#0F4C61] text-white">{t('Li e Autorizo')}</button>
                         </div>
                     </div>

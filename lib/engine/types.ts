@@ -109,6 +109,7 @@ export interface DadosClinica {
     funcionalidades: string | null
     feedbacks: string | null
     cuidadosPos: string | null
+    autorizouCuidadosPos?: Date | string | null
     politicaCancelamento: string | null
     mensagemBoasVindas: string | null
     fraseDespedida: string | null
