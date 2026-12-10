@@ -5,8 +5,10 @@ import { Page, expect } from '@playwright/test'
  * Usa credenciais do env ou fallback para teste.
  */
 export async function loginAsCliente(page: Page) {
-    const email = process.env.TEST_EMAIL || 'suportepscomvc@gmail.com'
-    const senha = process.env.TEST_PASSWORD || 'Dpggs53cvL'
+    // Sem valor padrão: senha de conta real não pode ficar no repositório.
+    const email = process.env.TEST_EMAIL
+    const senha = process.env.TEST_PASSWORD
+    if (!email || !senha) throw new Error('Defina TEST_EMAIL e TEST_PASSWORD para rodar os testes')
 
     await page.goto('/login')
     await page.waitForSelector('input[placeholder="seu@email.com"]', { timeout: 10000 })

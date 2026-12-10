@@ -149,51 +149,9 @@ export const authOptions: NextAuthOptions = {
 
                     if (!credentials?.email || !credentials?.password) return null
 
-                    // ─── 0d) Usuário Testador Fixo para Testes / Demonstração ───
-                    if (credentials?.email === 'teste@iara.click' && credentials?.password === '@f4aee3bC') {
-                        let clinica = await prisma.clinica.findFirst({
-                            where: { email: 'teste@iara.click' },
-                            select: CAMPOS_LOGIN_CLINICA,
-                        })
-                        if (!clinica) {
-                            const senhaHash = await bcrypt.hash('@f4aee3bC', 12)
-                            clinica = await prisma.clinica.create({
-                                data: {
-                                    email: 'teste@iara.click',
-                                    senha: senhaHash,
-                                    nome: 'Clínica de Teste IARA',
-                                    nomeClinica: 'IARA Beauty Lab 🧪',
-                                    role: 'tester',
-                                    nivel: 3, // plano único desde 10/11/2026
-                                    status: 'ativo',
-                                    plano: 'premium',
-                                    configuracoes: {},
-                                    integracoes: {}
-                                },
-                                select: CAMPOS_LOGIN_CLINICA,
-                            })
-                        } else {
-                            if (clinica.role !== 'tester') {
-                                await prisma.clinica.update({
-                                    where: { id: clinica.id },
-                                    data: { role: 'tester' },
-                                    select: { id: true },
-                                })
-                            }
-                        }
-
-                        return {
-                            id: String(clinica.id),
-                            email: clinica.email,
-                            name: clinica.nomeClinica || clinica.nome,
-                            role: 'tester',
-                            userType: 'cliente',
-                            adminRole: null,
-                            plano: clinica.nivel,
-                            profissionalId: null,
-                            clinicaIdReal: clinica.id,
-                        }
-                    }
+                    // (Antes havia aqui um login fixo teste@iara.click com a senha escrita
+                    // no código — e o repositório é público. A conta de teste continua
+                    // existindo, mas entra pela senha do banco, como todas.)
 
                     // O email digitado é comparado sem diferenciar maiúscula de
                     // minúscula. O Postgres compara letra a letra, e uma conta

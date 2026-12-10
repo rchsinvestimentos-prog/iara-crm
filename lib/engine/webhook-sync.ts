@@ -11,10 +11,12 @@
 
 import { registrarQueda, registrarVolta, conferirQuedas } from '@/lib/whatsapp-queda'
 import { processarLembretes, iniciarRelogioTriagem } from '@/lib/triagem'
+import { urlWebhookEvolution } from '@/lib/webhook-evolution'
 
 const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL || ''
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || ''
-const WEBHOOK_URL = process.env.EVOLUTION_WEBHOOK_URL || 'https://app.iara.click/api/webhook/evolution'
+// Com WEBHOOK_SECRET, o endereço leva a senha; o guardião regrava as instâncias.
+const WEBHOOK_URL = urlWebhookEvolution()
 
 export interface WebhookSyncResult {
     instanceName: string
@@ -117,7 +119,7 @@ export async function ensureWebhook(instanceName: string): Promise<WebhookSyncRe
             // Webhook está errado — precisa corrigir
             result.details = [
                 !isEnabled ? 'enabled=false' : null,
-                !hasCorrectUrl ? `url=${whData.url}` : null,
+                !hasCorrectUrl ? `url=${String(whData.url || '').replace(/secret=[^&]*/, 'secret=***')}` : null,
                 !hasMessagesUpsert ? `events=${JSON.stringify(whData.events)}` : null,
             ].filter(Boolean).join(', ')
         }
@@ -138,8 +140,11 @@ export async function ensureWebhook(instanceName: string): Promise<WebhookSyncRe
                 webhook: {
                     enabled: true,
                     url: WEBHOOK_URL,
-                    webhookByEvents: false,
-                    webhookBase64: true,
+                    // Mesmas chaves das rotas de QR/connect (Evolution v2). Com
+                    // "webhookBase64" a Evolution ignorava e o áudio podia vir sem
+                    // o conteúdo — agora que o guardião regrava todas, importa.
+                    byEvents: false,
+                    base64: true,
                     events: [
                         'MESSAGES_UPSERT',
                         'MESSAGES_UPDATE',

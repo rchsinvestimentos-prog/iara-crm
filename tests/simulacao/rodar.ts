@@ -165,8 +165,9 @@ export class Simulacao {
     }
 
     async entrarNoPainel(celular = true) {
-        const senha = fs.readFileSync(path.join(RAIZ, 'lib/auth.ts'), 'utf8').match(/credentials\?\.password === '([^']+)'/)?.[1]
-        if (!senha) throw new Error('Não achei a senha da conta de teste em lib/auth.ts')
+        // A senha não fica mais no código (o repositório é público).
+        const senha = process.env.SENHA_CONTA_TESTE
+        if (!senha) throw new Error('Defina SENHA_CONTA_TESTE (senha da conta teste@iara.click do banco local)')
         const ctx = await this.navegador.newContext(celular
             ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
             : { viewport: { width: 1440, height: 900 } })

@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
 import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-
-const prisma = new PrismaClient()
+import { authOptions, getClinicaId } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
 
 export async function GET(
     req: Request,
@@ -12,14 +10,16 @@ export async function GET(
     try {
         const params = await context.params
         const session = await getServerSession(authOptions)
-        if (!session?.user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+        // A paciente tem que ser da clínica logada: antes qualquer clínica lia e
+        // gravava fotos de pacientes de outras só trocando o número no endereço.
+        const clinicaId = await getClinicaId(session)
+        if (!session?.user || !clinicaId) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
         
         const contatoId = parseInt(params.id)
         if (isNaN(contatoId)) return NextResponse.json({ error: 'ID inválido' }, { status: 400 })
 
-        // Find the contact to ensure it belongs to the clinic
-        const contato = await prisma.contato.findUnique({
-            where: { id: contatoId }
+        const contato = await prisma.contato.findFirst({
+            where: { id: contatoId, clinicaId: Number(clinicaId) }
         })
 
         if (!contato) return NextResponse.json({ error: 'Contato não encontrado' }, { status: 404 })
@@ -43,13 +43,16 @@ export async function POST(
     try {
         const params = await context.params
         const session = await getServerSession(authOptions)
-        if (!session?.user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+        // A paciente tem que ser da clínica logada: antes qualquer clínica lia e
+        // gravava fotos de pacientes de outras só trocando o número no endereço.
+        const clinicaId = await getClinicaId(session)
+        if (!session?.user || !clinicaId) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
         
         const contatoId = parseInt(params.id)
         if (isNaN(contatoId)) return NextResponse.json({ error: 'ID inválido' }, { status: 400 })
 
-        const contato = await prisma.contato.findUnique({
-            where: { id: contatoId }
+        const contato = await prisma.contato.findFirst({
+            where: { id: contatoId, clinicaId: Number(clinicaId) }
         })
 
         if (!contato || !contato.clinicaId) return NextResponse.json({ error: 'Contato não encontrado' }, { status: 404 })

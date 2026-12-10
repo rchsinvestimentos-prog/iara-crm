@@ -23,9 +23,13 @@ const META_APP_SECRET = process.env.META_APP_SECRET || ''
 // IARA) os dois mandam webhook por um tempo. O segredo do app antigo fica aqui
 // até as clínicas reconectarem pelo app novo.
 const META_APP_SECRET_ANTERIOR = process.env.META_APP_SECRET_ANTERIOR || ''
+// O Instagram (login pelo Instagram) assina os avisos com a senha do produto
+// Instagram, que é outra. Sem ela, desde 22/11 todo aviso do Instagram era
+// recusado (~450/dia) e o repasse para o CRM da Be Livv Company parou.
+const INSTAGRAM_APP_SECRET = process.env.INSTAGRAM_APP_SECRET || ''
 
 function segredosDoApp(): string[] {
-    return [META_APP_SECRET, META_APP_SECRET_ANTERIOR].filter(Boolean)
+    return [META_APP_SECRET, META_APP_SECRET_ANTERIOR, INSTAGRAM_APP_SECRET].filter(Boolean)
 }
 
 export function metaConfigurada(): boolean {

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { prisma } from '@/lib/prisma';
+import { urlWebhookEvolution } from '@/lib/webhook-evolution'
 
 const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL || '';
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || '';
@@ -71,7 +72,7 @@ export async function POST(req: Request) {
 
     // Primeiro verificar se a instância já existe na Evolution
     let instanceExists = false;
-    const webhookUrl = process.env.EVOLUTION_WEBHOOK_URL || 'https://app.iara.click/api/webhook/evolution';
+    const webhookUrl = urlWebhookEvolution();
 
     try {
       const checkRes = await fetch(`${EVOLUTION_API_URL}/instance/connectionState/${instanceName}`, {
@@ -162,7 +163,7 @@ export async function POST(req: Request) {
                 },
               }),
             });
-            console.log(`[QR] ✅ Webhook configurado para ${instanceName} → ${webhookUrl}`);
+            console.log(`[QR] ✅ Webhook configurado para ${instanceName} → ${webhookUrl.replace(/secret=[^&]*/, 'secret=***')}`);
           } catch { console.warn(`[QR] ⚠️ webhook/set fallback falhou`) }
 
           // Se já veio QR na criação

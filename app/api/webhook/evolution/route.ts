@@ -23,6 +23,7 @@ import type { MensagemRecebida } from '@/lib/engine'
 import { ensureWebhook } from '@/lib/engine/webhook-sync'
 import { registrarQueda, registrarVolta } from '@/lib/whatsapp-queda'
 import { ehInstanciaOficial } from '@/lib/whatsapp-oficial'
+import { conferirSenhaWebhook } from '@/lib/webhook-evolution'
 
 // Deduplicação: cache de requestIds já processados (evita resposta duplicada)
 const processedMessages = new Map<string, number>()
@@ -37,10 +38,18 @@ setInterval(() => {
 }, 30_000)
 
 // Secret pra autenticar o webhook (opcional, mas recomendado)
-const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || ''
 
 export async function POST(request: NextRequest) {
     try {
+        // Senha antes de tudo, até antes do log: chamada falsa não grava nada.
+        const senha = conferirSenhaWebhook(request.nextUrl.searchParams.get('secret'))
+        if (senha === 'recusar') {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+        if (senha === 'sem_senha') {
+            console.warn('[Webhook] ⚠️ chamada sem senha — aceita só enquanto WEBHOOK_SECRET_OBRIGATORIO não está ligado')
+        }
+
         const body = await request.json()
 
         // Log mínimo para diagnóstico
@@ -72,14 +81,6 @@ export async function POST(request: NextRequest) {
         if (ehInstanciaOficial(webhookInstance)) {
             console.error(`[Webhook] ❌ Evento da Evolution com instância oficial (${webhookInstance}) recusado`)
             return NextResponse.json({ error: 'Instância inválida' }, { status: 403 })
-        }
-
-        // Validar secret (se configurado)
-        if (WEBHOOK_SECRET) {
-            const secret = request.nextUrl.searchParams.get('secret')
-            if (secret !== WEBHOOK_SECRET) {
-                return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-            }
         }
 
         // ================================================

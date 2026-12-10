@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { urlWebhookEvolution } from '@/lib/webhook-evolution'
 
-const WEBHOOK_URL = 'https://app.iara.click/api/webhook/evolution'
 
 // Helper: buscar QR Code de uma instância existente
 async function fetchQR(evoUrl: string, evoKey: string, instanceName: string) {
@@ -38,7 +38,7 @@ export async function POST() {
         return NextResponse.json({ error: 'Evolution API não configurada' }, { status: 500 })
     }
 
-    const webhookUrl = process.env.EVOLUTION_WEBHOOK_URL || WEBHOOK_URL
+    const webhookUrl = urlWebhookEvolution()
     let instanceName = clinica.evolutionInstance
 
     // Se não tem instância no banco, criar uma nova
