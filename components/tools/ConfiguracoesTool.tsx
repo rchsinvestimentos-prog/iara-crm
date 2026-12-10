@@ -1,5 +1,7 @@
 'use client'
 
+import CampoWhatsapp, { separarNumero } from '@/components/CampoWhatsapp'
+import { PAISES_ENDERECO, montarEndereco, paisPorDdi, separarPaisDoEndereco, trocarPaisDoEndereco, type CodigoPais } from '@/lib/paises-endereco'
 import { useState, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import AnexosProcedimento from './AnexosProcedimento'
@@ -226,6 +228,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
 
     // ---- VIP Personalization ----
     const [cep, setCep] = useState('')
+    const [paisEndereco, setPaisEndereco] = useState<CodigoPais>('BR')
     const [enderecoRua, setEnderecoRua] = useState('')
     const [enderecoNumero, setEnderecoNumero] = useState('')
     const [enderecoComplemento, setEnderecoComplemento] = useState('')
@@ -282,9 +285,15 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 setNomeAssistente(data.nomeAssistente || 'IARA')
                 setEstiloAtendimento(data.estiloAtendimento || 'direta')
                 setEndereco(data.endereco || '')
+                // País: o que está no fim do endereço. Sem país no fim, Brasil, a não
+                // ser que o WhatsApp da clínica tenha sido gravado com "+" de fora.
+                const comPais = separarPaisDoEndereco(data.endereco || '')
+                const zapClinica = (data.whatsappClinica || '').trim()
+                setPaisEndereco(comPais.pais ?? (zapClinica.startsWith('+') ? paisPorDdi(separarNumero(zapClinica).ddi) : 'BR'))
+                if (comPais.pais) setCep(comPais.codigoPostal)
                 // Tentar parsear endereço existente nos campos separados
-                if (data.endereco) {
-                    const parts = data.endereco.split(',')
+                if (comPais.base) {
+                    const parts = comPais.base.split(',')
                     if (parts.length >= 2) {
                         setEnderecoRua(parts[0].trim())
                         const resto = parts.slice(1).join(',').trim()
@@ -296,7 +305,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                             setEnderecoComplemento(resto)
                         }
                     } else {
-                        setEnderecoRua(data.endereco)
+                        setEnderecoRua(comPais.base)
                     }
                 }
                 // Horários
@@ -722,6 +731,17 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
 
     // ==================== RENDER ====================
 
+    // Monta o texto do endereço (o que a IARA lê) e o link do Maps.
+    const atualizarEndereco = (rua: string, numero: string, complemento: string, pais: CodigoPais, codigoPostal: string) => {
+        aplicarEndereco(montarEndereco(rua, numero, complemento, pais, codigoPostal))
+    }
+    const aplicarEndereco = (full: string) => {
+        setEndereco(full)
+        // Link do Maps colado à mão (ex.: maps.app.goo.gl) não é trocado.
+        const linkGerado = !linkMaps || linkMaps.startsWith('https://maps.google.com/maps?q=')
+        if (full && linkGerado) setLinkMaps(`https://maps.google.com/maps?q=${encodeURIComponent(full)}`)
+    }
+
     return (
         <div className="space-y-6">
 
@@ -741,48 +761,12 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                         <div>
                             <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('WhatsApp da Clínica')}</label>
                             <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)', opacity: 0.7 }}>{t('Número que a IARA usa para atender seus clientes')}</p>
-                            <div className="flex gap-1">
-                                <select className="px-1 py-2 text-[11px] rounded-xl focus:outline-none w-[75px] shrink-0" style={inputStyle}
-                                    value={whatsappClinica.match(/^\d{1,3}(?=\d{8,})/)?.[0] || '55'}
-                                    onChange={(e) => {
-                                        const num = whatsappClinica.replace(/^\d{1,3}(?=\d{8,})/, '')
-                                        setWhatsappClinica(e.target.value + num)
-                                    }}>
-                                    <option value="55">🇧🇷+55</option>
-                                    <option value="351">🇵🇹+351</option>
-                                    <option value="1">🇺🇸+1</option>
-                                    <option value="54">🇦🇷+54</option>
-                                    <option value="595">🇵🇾+595</option>
-                                    <option value="598">🇺🇾+598</option>
-                                    <option value="34">🇪🇸+34</option>
-                                    <option value="39">🇮🇹+39</option>
-                                    <option value="44">🇬🇧+44</option>
-                                </select>
-                                <input className={`${inputClass} flex-1`} style={inputStyle} value={whatsappClinica} onChange={(e) => setWhatsappClinica(e.target.value)} placeholder="41999999999" />
-                            </div>
+                            <CampoWhatsapp value={whatsappClinica} onChange={setWhatsappClinica} placeholder="41999999999" inputClassName={inputClass} style={inputStyle} />
                         </div>
                         <div>
                             <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('WhatsApp Pessoal (Dra)')}</label>
                             <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)', opacity: 0.7 }}>{t('Você recebe relatórios e notificações neste número')}</p>
-                            <div className="flex gap-1">
-                                <select className="px-1 py-2 text-[11px] rounded-xl focus:outline-none w-[75px] shrink-0" style={inputStyle}
-                                    value={whatsappPessoal.match(/^\d{1,3}(?=\d{8,})/)?.[0] || '55'}
-                                    onChange={(e) => {
-                                        const num = whatsappPessoal.replace(/^\d{1,3}(?=\d{8,})/, '')
-                                        setWhatsappPessoal(e.target.value + num)
-                                    }}>
-                                    <option value="55">🇧🇷+55</option>
-                                    <option value="351">🇵🇹+351</option>
-                                    <option value="1">🇺🇸+1</option>
-                                    <option value="54">🇦🇷+54</option>
-                                    <option value="595">🇵🇾+595</option>
-                                    <option value="598">🇺🇾+598</option>
-                                    <option value="34">🇪🇸+34</option>
-                                    <option value="39">🇮🇹+39</option>
-                                    <option value="44">🇬🇧+44</option>
-                                </select>
-                                <input className={`${inputClass} flex-1`} style={inputStyle} value={whatsappPessoal} onChange={(e) => setWhatsappPessoal(e.target.value)} placeholder="41988888888" />
-                            </div>
+                            <CampoWhatsapp value={whatsappPessoal} onChange={setWhatsappPessoal} placeholder="41988888888" inputClassName={inputClass} style={inputStyle} />
                         </div>
                     </div>
 
@@ -808,11 +792,28 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
 
 
                     <div>
-                        <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('CEP')}</label>
+                        <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{paisEndereco === 'BR' ? t('CEP') : t('País e código postal')}</label>
                         <div className="flex gap-2">
+                            <select className="px-1 py-2 text-[11px] rounded-xl focus:outline-none w-[130px] shrink-0" style={inputStyle}
+                                value={paisEndereco}
+                                onChange={(e) => {
+                                    const novo = e.target.value as CodigoPais
+                                    setPaisEndereco(novo)
+                                    // CEP brasileiro não vale como código postal de fora (e vice-versa).
+                                    setCep('')
+                                    aplicarEndereco(trocarPaisDoEndereco(endereco, novo, ''))
+                                }}>
+                                {PAISES_ENDERECO.map(p => <option key={p.codigo} value={p.codigo}>{p.rotulo}</option>)}
+                            </select>
                             <input className={`${inputClass} max-w-[140px]`} style={inputStyle}
                                 value={cep}
                                 onChange={async (e) => {
+                                    if (paisEndereco !== 'BR') {
+                                        const cp = e.target.value.replace(/,/g, '').slice(0, 10)
+                                        setCep(cp)
+                                        aplicarEndereco(trocarPaisDoEndereco(endereco, paisEndereco, cp))
+                                        return
+                                    }
                                     const raw = e.target.value.replace(/\D/g, '')
                                     if (raw.length <= 8) {
                                         const fmt = raw.length > 5 ? `${raw.slice(0, 5)}-${raw.slice(5)}` : raw
@@ -824,46 +825,38 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                                 if (!data.erro) {
                                                     const rua = `${data.logradouro}, ${data.bairro} - ${data.localidade}/${data.uf}`
                                                     setEnderecoRua(rua)
-                                                    const full = enderecoNumero ? `${rua}, ${enderecoNumero}${enderecoComplemento ? ' - ' + enderecoComplemento : ''}` : rua
-                                                    setEndereco(full)
-                                                    setLinkMaps(`https://maps.google.com/maps?q=${encodeURIComponent(full)}`)
+                                                    atualizarEndereco(rua, enderecoNumero, enderecoComplemento, 'BR', '')
                                                 }
                                             } catch { }
                                         }
                                     }
                                 }}
-                                placeholder="80250-104"
-                                maxLength={9}
+                                placeholder={PAISES_ENDERECO.find(p => p.codigo === paisEndereco)?.cepExemplo}
+                                maxLength={paisEndereco === 'BR' ? 9 : 10}
                             />
-                            <p className="text-[9px] self-center" style={{ color: 'var(--text-muted)' }}>{t('Digite o CEP para preencher automaticamente')}</p>
+                            <p className="text-[9px] self-center" style={{ color: 'var(--text-muted)' }}>{paisEndereco === 'BR' ? t('Digite o CEP para preencher automaticamente') : t('Escreva rua, número e cidade abaixo')}</p>
                         </div>
                     </div>
                     <div>
                         <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('Endereço (rua, bairro, cidade)')}</label>
                         <input className={inputClass} style={inputStyle} value={enderecoRua} onChange={(e) => {
                             setEnderecoRua(e.target.value)
-                            const full = enderecoNumero ? `${e.target.value}, ${enderecoNumero}${enderecoComplemento ? ' - ' + enderecoComplemento : ''}` : e.target.value
-                            setEndereco(full)
-                            if (full) setLinkMaps(`https://maps.google.com/maps?q=${encodeURIComponent(full)}`)
-                        }} placeholder={t('Rua das Flores, Batel - Curitiba/PR')} />
+                            atualizarEndereco(e.target.value, enderecoNumero, enderecoComplemento, paisEndereco, cep)
+                        }} placeholder={paisEndereco === 'BR' ? t('Rua das Flores, Batel - Curitiba/PR') : 'Calle de Serrano - Madrid'} />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('Número *')}</label>
                             <input className={inputClass} style={inputStyle} value={enderecoNumero} onChange={(e) => {
                                 setEnderecoNumero(e.target.value)
-                                const full = enderecoRua ? `${enderecoRua}, ${e.target.value}${enderecoComplemento ? ' - ' + enderecoComplemento : ''}` : e.target.value
-                                setEndereco(full)
-                                if (full) setLinkMaps(`https://maps.google.com/maps?q=${encodeURIComponent(full)}`)
+                                atualizarEndereco(enderecoRua, e.target.value, enderecoComplemento, paisEndereco, cep)
                             }} placeholder="123" />
                         </div>
                         <div>
                             <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('Complemento')}</label>
                             <input className={inputClass} style={inputStyle} value={enderecoComplemento} onChange={(e) => {
                                 setEnderecoComplemento(e.target.value)
-                                const full = enderecoRua ? `${enderecoRua}, ${enderecoNumero}${e.target.value ? ' - ' + e.target.value : ''}` : ''
-                                setEndereco(full)
-                                if (full) setLinkMaps(`https://maps.google.com/maps?q=${encodeURIComponent(full)}`)
+                                atualizarEndereco(enderecoRua, enderecoNumero, e.target.value, paisEndereco, cep)
                             }} placeholder={t('Sala 4, Bloco B')} />
                         </div>
                     </div>
