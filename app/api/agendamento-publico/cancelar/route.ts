@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { enviarNotificacaoWhatsApp } from '@/lib/notificacao'
+import { numeroParaWhatsapp } from '@/lib/telefone'
 
 export async function PUT(req: Request) {
   try {
@@ -101,13 +102,7 @@ async function notificarCancelamentoAsync(params: NotifCancelParams) {
     ? (profissional.tratamento ? `${profissional.tratamento} ${profissional.nome}` : profissional.nome)
     : 'Profissional'
 
-  const normalizar = (tel: string) => {
-    const limpo = tel.replace(/\D/g, '')
-    if (limpo.length === 10 || limpo.length === 11) {
-      return `55${limpo}`
-    }
-    return limpo
-  }
+  const normalizar = (tel: string) => numeroParaWhatsapp(tel)
 
   const msg = [
     `❌ *Agendamento Cancelado*`,

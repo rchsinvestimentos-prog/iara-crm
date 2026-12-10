@@ -1,0 +1,54 @@
+/**
+ * Número no formato que o WhatsApp entende: código do país + número, só dígitos.
+ *
+ * Antes, todo número de 10 ou 11 dígitos ganhava 55 na frente. Um celular da
+ * Espanha com o código do país também tem 11 dígitos (34 + 9), então as
+ * respostas da IARA iam para "5534…" e nunca chegavam.
+ *
+ * Agora o 55 só entra quando o número tem cara de brasileiro sem o código:
+ * DDD que existe no Brasil + celular começando em 9 (11 dígitos), ou 10
+ * dígitos (fixo, ou celular antigo sem o nono dígito). Número com "+" ou vindo do WhatsApp (JID)
+ * já está no formato internacional e passa como está.
+ *
+ * Limite conhecido: fixo espanhol (34 9xx…) tem a mesma cara de celular do
+ * DDD 34 (Uberlândia) sem o 55. Só acontece com fixo da Espanha sem "+".
+ */
+
+const DDDS_BRASIL = new Set([
+    11, 12, 13, 14, 15, 16, 17, 18, 19,
+    21, 22, 24, 27, 28,
+    31, 32, 33, 34, 35, 37, 38,
+    41, 42, 43, 44, 45, 46, 47, 48, 49,
+    51, 53, 54, 55,
+    61, 62, 63, 64, 65, 66, 67, 68, 69,
+    71, 73, 74, 75, 77, 79,
+    81, 82, 83, 84, 85, 86, 87, 88, 89,
+    91, 92, 93, 94, 95, 96, 97, 98, 99,
+])
+
+/** DDD brasileiro + número, sem o 55. */
+export function pareceBrasileiroSemCodigo(digitos: string): boolean {
+    if (digitos.length !== 10 && digitos.length !== 11) return false
+    if (!DDDS_BRASIL.has(Number(digitos.slice(0, 2)))) return false
+    // 10 dígitos: fixo (2–5) ou celular antigo sem o nono dígito (6–9).
+    return digitos.length === 11 ? digitos[2] === '9' : /[2-9]/.test(digitos[2])
+}
+
+export function numeroParaWhatsapp(tel: string | null | undefined): string {
+    const bruto = String(tel || '').trim()
+    const digitos = bruto.replace(/\D/g, '')
+    if (!digitos) return ''
+    // "+34…" ou "34…@s.whatsapp.net": já vem com o código do país.
+    if (bruto.startsWith('+') || bruto.includes('@')) return digitos
+    return pareceBrasileiroSemCodigo(digitos) ? `55${digitos}` : digitos
+}
+
+/**
+ * Número que veio do próprio WhatsApp (webhook): já tem o código do país.
+ * Marca com "+" para o envio não tentar adivinhar (paciente do Peru, 51 9…,
+ * tem cara de DDD 51 brasileiro).
+ */
+export function jaInternacional(tel: string | null | undefined): string {
+    const digitos = String(tel || '').replace(/\D/g, '')
+    return digitos ? `+${digitos}` : ''
+}

@@ -46,6 +46,7 @@ import * as triagem from '@/lib/triagem'
 import { ANOTACAO_RECEBIDO_WHATSAPP } from '@/lib/midia-na-conversa'
 import { idiomaDaPaciente, normalizarIdioma } from './idioma'
 import { midiaRecebida, midiaParaTriagem, semOuvirAudio } from '@/lib/mensagens-paciente'
+import { jaInternacional } from '@/lib/telefone'
 
 // ============================================
 // HELPER: Emoji-safe — respeita config da clínica
@@ -102,7 +103,7 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
         await logPipeline('BLOCKED', `motivo=${acesso.motivo} inst=${msg.instancia}`)
         if (!msg.isFromMe && acesso.mensagemBloqueio && acesso.motivo === 'sem_creditos' && acesso.clinica) {
             await sender.sendText(
-                { instancia: msg.instancia, telefone: msg.telefone, apikey: acesso.clinica.evolutionApikey || undefined },
+                { instancia: msg.instancia, telefone: jaInternacional(msg.telefone), apikey: acesso.clinica.evolutionApikey || undefined },
                 acesso.mensagemBloqueio
             )
         }
@@ -129,7 +130,7 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
     // → Pausa 10 min (anti-duplicação) + Pausa 3h (Dra assumiu)
     // → Avisa a Dra que IARA vai pausar
     if (msg.isFromMe || isDoutora) {
-        const sendOpts = { instancia: msg.instancia, telefone: msg.telefone, apikey: clinica.evolutionApikey || undefined }
+        const sendOpts = { instancia: msg.instancia, telefone: jaInternacional(msg.telefone), apikey: clinica.evolutionApikey || undefined }
 
         // Se é feedback ("iara:" ou "feedback:") — não é intervenção humana
         if (isDoutora) {
@@ -191,7 +192,7 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
             await handleMediaTriage(clinica, msg)
         } else {
             // Encaminhar foto desligado — manda ack simples sem alertar profissionais
-            const sendOpts = { instancia: msg.instancia, telefone: msg.telefone, apikey: clinica.evolutionApikey || undefined }
+            const sendOpts = { instancia: msg.instancia, telefone: jaInternacional(msg.telefone), apikey: clinica.evolutionApikey || undefined }
             const idiomaPaciente = await idiomaDaPaciente(clinica.id, msg.telefone, clinica.idioma)
             await sender.sendText(sendOpts, stripEmojisIfNeeded(clinica, midiaRecebida(idiomaPaciente)))
             await memory.saveToHistory(clinica.id, msg.telefone, 'user', `[${msg.tipoMensagem.toUpperCase()} ENVIADO]`, msg.pushName)
@@ -208,7 +209,7 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
         if (msg.mensagem.trim().toUpperCase() === 'IARA RESET') {
             await prisma.$executeRaw`DELETE FROM historico_conversas WHERE user_id = ${clinica.id} AND telefone_cliente = ${msg.telefone}`
             await prisma.$executeRaw`DELETE FROM cache_respostas WHERE user_id = ${clinica.id}`
-            const sendOpts = { instancia: msg.instancia, telefone: msg.telefone, apikey: clinica.evolutionApikey || undefined }
+            const sendOpts = { instancia: msg.instancia, telefone: jaInternacional(msg.telefone), apikey: clinica.evolutionApikey || undefined }
             await sender.sendText(sendOpts, stripEmojisIfNeeded(clinica, '✅ Histórico de conversa e cache limpos com sucesso! Pode começar uma nova conversa de teste. (Esta mensagem não cobrou crédito)'))
             console.log(`[Pipeline] 🧹 Histórico resetado para ${msg.telefone}`)
             return
@@ -216,7 +217,7 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
 
         // Só emojis? Responde com 😊 e pronto
         if (isEmojiOnly(msg.mensagem)) {
-            const sendOpts = { instancia: msg.instancia, telefone: msg.telefone, apikey: clinica.evolutionApikey || undefined }
+            const sendOpts = { instancia: msg.instancia, telefone: jaInternacional(msg.telefone), apikey: clinica.evolutionApikey || undefined }
             const emojiReply = clinica.emojis === 'nenhum' ? ':)' : '😊'
             await sender.sendText(sendOpts, emojiReply)
             console.log(`[Pipeline] 😊 Emoji-only de ${msg.telefone} → respondeu com 😊`)
@@ -284,7 +285,7 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
         // ================================================
         if (!funcs.transcrever_audio) {
             await logPipeline('SKIP', `transcrever_audio=OFF — não transcreve áudio`)
-            const sendOpts = { instancia: msg.instancia, telefone: msg.telefone, apikey: clinica.evolutionApikey || undefined }
+            const sendOpts = { instancia: msg.instancia, telefone: jaInternacional(msg.telefone), apikey: clinica.evolutionApikey || undefined }
             const idiomaPaciente = await idiomaDaPaciente(clinica.id, msg.telefone, clinica.idioma)
             await sender.sendText(sendOpts, stripEmojisIfNeeded(clinica, semOuvirAudio(idiomaPaciente)))
             await memory.saveToHistory(clinica.id, msg.telefone, 'user', '[ÁUDIO - não transcrito]', msg.pushName)
@@ -615,7 +616,7 @@ async function finalizarResposta(
     // Enviar
     const sendOpts = {
         instancia: msg.instancia,
-        telefone: msg.telefone,
+        telefone: jaInternacional(msg.telefone),
         apikey: clinica.evolutionApikey || undefined,
     }
 
@@ -662,7 +663,7 @@ async function finalizarResposta(
     // Log
     const elapsed = Date.now() - startTime
     await logger.logEvent(clinica.id, 'mensagem_processada', {
-        telefone: msg.telefone,
+        telefone: jaInternacional(msg.telefone),
         canal: msg.canal,
         tipoEntrada,
         tipoSaida: configSaida.tipoSaida,
@@ -826,7 +827,7 @@ async function checkPausa(userId: number, telefone: string): Promise<boolean> {
 
 async function handleMediaTriage(clinica: DadosClinica, msg: MensagemRecebida): Promise<void> {
     const nomeCliente = msg.pushName || 'Cliente'
-    const sendOpts = { instancia: msg.instancia, telefone: msg.telefone, apikey: clinica.evolutionApikey || undefined }
+    const sendOpts = { instancia: msg.instancia, telefone: jaInternacional(msg.telefone), apikey: clinica.evolutionApikey || undefined }
 
     // Label amigável por tipo
     const tipoLabel = msg.tipoMensagem === 'image' ? 'foto'
@@ -837,13 +838,13 @@ async function handleMediaTriage(clinica: DadosClinica, msg: MensagemRecebida): 
 
     // 1. Encontrar ou criar o contato no banco de dados para obter seu ID
     let contato = await prisma.contato.findFirst({
-        where: { clinicaId: clinica.id, telefone: msg.telefone }
+        where: { clinicaId: clinica.id, telefone: jaInternacional(msg.telefone) }
     })
     if (!contato) {
         contato = await prisma.contato.create({
             data: {
                 clinicaId: clinica.id,
-                telefone: msg.telefone,
+                telefone: jaInternacional(msg.telefone),
                 nome: msg.pushName || 'Paciente Novo'
             }
         })
@@ -965,7 +966,7 @@ async function handleMediaTriage(clinica: DadosClinica, msg: MensagemRecebida): 
 
     // 8. Log
     await logger.logEvent(clinica.id, 'midia_recebida', {
-        telefone: msg.telefone,
+        telefone: jaInternacional(msg.telefone),
         tipo: msg.tipoMensagem,
         pushName: msg.pushName,
     })
@@ -1070,7 +1071,7 @@ async function registrarForaDoTurno(clinica: DadosClinica, msg: MensagemRecebida
 }
 
 async function handleForaDoHorario(clinica: DadosClinica, msg: MensagemRecebida, mensagem: string): Promise<void> {
-    const sendOpts = { instancia: msg.instancia, telefone: msg.telefone, apikey: clinica.evolutionApikey || undefined }
+    const sendOpts = { instancia: msg.instancia, telefone: jaInternacional(msg.telefone), apikey: clinica.evolutionApikey || undefined }
 
     // Manda mensagem de fechado
     await sender.sendText(sendOpts, mensagem)

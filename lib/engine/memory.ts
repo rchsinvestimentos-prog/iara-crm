@@ -8,6 +8,7 @@
 
 import { prisma } from '@/lib/prisma'
 import type { MemoriaCliente } from './types'
+import { numeroParaWhatsapp } from '@/lib/telefone'
 
 /**
  * Buscar memória de uma cliente específica.
@@ -279,13 +280,7 @@ export function detectFeedback(
     telefoneRemetente: string,
     whatsappDoutora: string
 ): { isFeedback: boolean; regra: string } {
-    const normalizar = (tel: string) => {
-        const limpo = tel.replace(/\D/g, '')
-        if (limpo.length === 10 || limpo.length === 11) {
-            return `55${limpo}`
-        }
-        return limpo
-    }
+    const normalizar = (tel: string) => numeroParaWhatsapp(tel)
     const telLimpo = normalizar(telefoneRemetente)
     const draLimpo = normalizar(whatsappDoutora || '')
 

@@ -1,4 +1,5 @@
 import { prisma } from './prisma'
+import { numeroParaWhatsapp } from '@/lib/telefone'
 
 /**
  * Envia uma notificação por WhatsApp para a dona da clínica
@@ -110,10 +111,7 @@ export async function enviarNotificacaoWhatsApp(
     }
 
     try {
-        let numero = whatsappDona.replace(/\D/g, '')
-        if (numero.length === 10 || numero.length === 11) {
-            numero = `55${numero}`
-        }
+        const numero = numeroParaWhatsapp(whatsappDona)
         const res = await fetch(`${EVOLUTION_URL}/message/sendText/${instanceName}`, {
             method: 'POST',
             headers: {

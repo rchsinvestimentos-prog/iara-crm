@@ -1,7 +1,7 @@
 'use client'
 
 import CampoWhatsapp, { separarNumero } from '@/components/CampoWhatsapp'
-import { PAISES_ENDERECO, montarEndereco, paisPorDdi, separarPaisDoEndereco, trocarPaisDoEndereco, type CodigoPais } from '@/lib/paises-endereco'
+import { PAISES_ENDERECO, localDoPais, montarEndereco, paisPorDdi, separarPaisDoEndereco, trocarPaisDoEndereco, type CodigoPais } from '@/lib/paises-endereco'
 import { useState, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import AnexosProcedimento from './AnexosProcedimento'
@@ -229,6 +229,10 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     // ---- VIP Personalization ----
     const [cep, setCep] = useState('')
     const [paisEndereco, setPaisEndereco] = useState<CodigoPais>('BR')
+    // País gravado na clínica (moeda, fuso e idioma da IARA seguem ele).
+    const [paisClinica, setPaisClinica] = useState('BR')
+    // Só grava moeda/fuso/idioma quando a pessoa trocou o país nesta tela.
+    const [paisMudouNaTela, setPaisMudouNaTela] = useState(false)
     const [enderecoRua, setEnderecoRua] = useState('')
     const [enderecoNumero, setEnderecoNumero] = useState('')
     const [enderecoComplemento, setEnderecoComplemento] = useState('')
@@ -285,11 +289,14 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 setNomeAssistente(data.nomeAssistente || 'IARA')
                 setEstiloAtendimento(data.estiloAtendimento || 'direta')
                 setEndereco(data.endereco || '')
-                // País: o que está no fim do endereço. Sem país no fim, Brasil, a não
-                // ser que o WhatsApp da clínica tenha sido gravado com "+" de fora.
+                // País: o que está no fim do endereço; sem isso, o país gravado na
+                // clínica; sem isso, o do WhatsApp com "+"; sem nada, Brasil.
                 const comPais = separarPaisDoEndereco(data.endereco || '')
+                setPaisClinica(data.pais || 'BR')
+                setPaisMudouNaTela(false)
                 const zapClinica = (data.whatsappClinica || '').trim()
-                setPaisEndereco(comPais.pais ?? (zapClinica.startsWith('+') ? paisPorDdi(separarNumero(zapClinica).ddi) : 'BR'))
+                const paisGravado = PAISES_ENDERECO.find(p => p.codigo === data.pais)?.codigo
+                setPaisEndereco(comPais.pais ?? paisGravado ?? (zapClinica.startsWith('+') ? paisPorDdi(separarNumero(zapClinica).ddi) : 'BR'))
                 if (comPais.pais) setCep(comPais.codigoPostal)
                 // Tentar parsear endereço existente nos campos separados
                 if (comPais.base) {
@@ -397,6 +404,9 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     estiloAtendimento: estiloAtendimento || 'direta',
                     endereco: endereco || null,
                     linkMaps: linkMaps || null,
+                    // Trocou o país do endereço: moeda, fuso e idioma da IARA vão junto.
+                    // Sem troca, não mexe (um fuso escolhido à mão continua).
+                    ...(paisMudouNaTela && paisEndereco !== paisClinica ? localDoPais(paisEndereco) : {}),
                 }
             } else if (bloco === 'diferenciais') {
                 payload = {
@@ -440,6 +450,8 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             })
             if (res.ok) {
                 if (bloco === 'dados') {
+                    setPaisClinica(paisEndereco)
+                    setPaisMudouNaTela(false)
                     await fetch('/api/clinica/profissionais/sync-titular', { method: 'POST' }).catch(() => {})
                 }
                 setSavedBloco(bloco)
@@ -471,6 +483,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     estiloAtendimento: estiloAtendimento || 'direta',
                     diferenciais: diferencialItems.length > 0 ? diferencialItems.join('\n') : null,
                     endereco: endereco || null,
+                    ...(paisMudouNaTela && paisEndereco !== paisClinica ? localDoPais(paisEndereco) : {}),
                     horarioSemana: horarioSemana || null,
                     almocoSemana: almocoSemana || null,
                     atendeSabado,
@@ -499,6 +512,8 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 }),
             })
             if (res.ok) {
+                setPaisClinica(paisEndereco)
+                setPaisMudouNaTela(false)
                 await fetch('/api/clinica/profissionais/sync-titular', { method: 'POST' }).catch(() => {})
                 setSaved(true)
                 setTimeout(() => setSaved(false), 3000)
@@ -799,6 +814,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 onChange={(e) => {
                                     const novo = e.target.value as CodigoPais
                                     setPaisEndereco(novo)
+                                    setPaisMudouNaTela(true)
                                     // CEP brasileiro não vale como código postal de fora (e vice-versa).
                                     setCep('')
                                     aplicarEndereco(trocarPaisDoEndereco(endereco, novo, ''))

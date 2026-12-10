@@ -7,6 +7,7 @@ import {
     X, Calendar as CalendarIcon, Loader2, Plus, Home, MoreHorizontal
 } from 'lucide-react'
 import { useState } from 'react'
+import { numeroParaWhatsapp } from '@/lib/telefone'
 
 interface Procedimento {
     id: number; nome: string; valor: number; desconto: number
@@ -75,7 +76,7 @@ export default function PublicBioClient({
     const corTexto1 = linkConfig.corTexto1 || '#FFFFFF'
     const corTexto2 = linkConfig.corTexto2 || '#FFFFFF'
     const displayName = tratamento ? `${tratamento} ${linkConfig.nomeApp || nome}` : (linkConfig.nomeApp || nome)
-    const whatsappLink = whatsapp ? `https://wa.me/55${whatsapp.replace(/\D/g, '')}` : null
+    const whatsappLink = whatsapp ? `https://wa.me/${numeroParaWhatsapp(whatsapp)}` : null
 
     const economia = (orig: number, combo: number) => {
         if (orig <= 0) return 0

@@ -11,6 +11,7 @@ import { ehInstanciaOficial, contaDoNumero, phoneNumberIdDaInstancia } from '@/l
 import type { DadosClinica, ResultadoCatraca } from './types'
 import { carenciaVencida } from '@/lib/pagamentos/pendencia'
 import { normalizarIdioma } from './idioma'
+import { numeroParaWhatsapp } from '@/lib/telefone'
 
 /**
  * Busca a clínica pela instância Evolution ou pelo ID.
@@ -77,13 +78,7 @@ export async function checkAccess(
     }
 
     // 2. Verificar se é a doutora
-    const normalizar = (tel: string) => {
-        const limpo = tel.replace(/\D/g, '')
-        if (limpo.length === 10 || limpo.length === 11) {
-            return `55${limpo}`
-        }
-        return limpo
-    }
+    const normalizar = (tel: string) => numeroParaWhatsapp(tel)
     const telefoneLimpo = normalizar(telefoneRemetente)
     const whatsappDoutora = normalizar(clinica.whatsappDoutora || '')
     // Celular brasileiro antigo chega do WhatsApp sem o 9 (55 41 9988-7766 e

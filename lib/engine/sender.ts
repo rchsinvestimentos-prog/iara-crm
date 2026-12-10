@@ -12,6 +12,7 @@
 // Número do WhatsApp oficial (instância "oficial_<phone_number_id>") sai pela
 // Cloud API da Meta (lib/whatsapp-oficial.ts), com as mesmas funções daqui.
 import * as oficial from '@/lib/whatsapp-oficial'
+import { numeroParaWhatsapp } from '@/lib/telefone'
 
 const EVOLUTION_URL = process.env.EVOLUTION_API_URL || ''
 const EVOLUTION_KEY = process.env.EVOLUTION_API_KEY || ''
@@ -98,11 +99,7 @@ interface SendOptions {
  * Normaliza o número para o padrão internacional com prefixo '55' caso seja brasileiro de 10 ou 11 dígitos.
  */
 function normalizarTelefone(tel: string): string {
-    const limpo = tel.replace(/\D/g, '')
-    if (limpo.length === 10 || limpo.length === 11) {
-        return `55${limpo}`
-    }
-    return limpo
+    return numeroParaWhatsapp(tel)
 }
 
 /**

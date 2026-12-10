@@ -11,6 +11,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { Resend } from 'resend'
+import { numeroParaWhatsapp } from '@/lib/telefone'
 
 const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL || ''
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || ''
@@ -214,10 +215,10 @@ async function avisarDona(instanceName: string, tipo: 'caiu' | 'voltou'): Promis
           `Para reconectar:\n1. Entre em https://app.iara.click/instancias\n2. Clique em *Escanear QR*\n3. Leia o código com o celular desse número`
         : `✅ ${primeiroNome}, o WhatsApp *${conexao}*${numero} voltou a funcionar às ${hora}. A IARA já está respondendo de novo.`
 
-    const telefone = String(d.whatsapp_doutora || d.telefone || '').replace(/\D/g, '')
+    const telefone = numeroParaWhatsapp(String(d.whatsapp_doutora || d.telefone || ''))
     let enviouZap = false
     if (telefone && EVOLUTION_API_URL && EVOLUTION_API_KEY) {
-        const numeroZap = telefone.length <= 11 ? `55${telefone}` : telefone
+        const numeroZap = telefone
         try {
             const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${INSTANCIA_SUPORTE}`, {
                 method: 'POST',

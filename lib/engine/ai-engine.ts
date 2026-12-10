@@ -18,6 +18,7 @@ import { idiomaDaMensagem, detectarLingua, linguaDoIdioma } from './idioma'
 import type { DadosClinica, Procedimento, FeedbackDra, MemoriaCliente, RespostaIA, ProfissionalAtivo } from './types'
 import { textoAnexosParaPrompt, lembreteAnexosPerguntar } from '@/lib/anexos-procedimento'
 import { parseFuncionalidades } from './types'
+import { simboloMoeda } from '@/lib/paises-endereco'
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || ''
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || ''
@@ -98,7 +99,7 @@ export function buildSystemPromptPartes(ctx: PromptContext): { estavel: string; 
     const nomeAssistente = clinica.nomeAssistente || 'IARA'
     const nomeClinica = clinica.nomeClinica || 'Clínica'
     const nomeCliente = pushName ? pushName.split(' ')[0] : labels.cliente.toLowerCase()
-    const moeda = clinica.moeda === 'USD' ? '$' : clinica.moeda === 'EUR' ? '€' : 'R$'
+    const moeda = simboloMoeda(clinica.moeda)
 
     // --- Profissional responsável ---
     const nomeDoutora = clinica.nomeDoutora || null

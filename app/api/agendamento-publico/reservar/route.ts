@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { enviarNotificacaoWhatsApp } from '@/lib/notificacao'
 import { createCalendarEventForProfissional } from '@/lib/google-calendar'
+import { numeroParaWhatsapp } from '@/lib/telefone'
 
 export async function POST(req: Request) {
   try {
@@ -125,13 +126,7 @@ async function dispararAutomacoesAsync(params: AutomacaoParams) {
   const profSlug = (profissional?.linkConfig as any)?.slug || null
   const baseUrl = process.env.NEXTAUTH_URL || 'https://app.iara.click'
 
-  const normalizar = (tel: string) => {
-    const limpo = tel.replace(/\D/g, '')
-    if (limpo.length === 10 || limpo.length === 11) {
-      return `55${limpo}`
-    }
-    return limpo
-  }
+  const normalizar = (tel: string) => numeroParaWhatsapp(tel)
 
   // ─── A) Notificação WhatsApp para a CLÍNICA ───
   if (instanceName && clinica?.whatsappClinica) {
