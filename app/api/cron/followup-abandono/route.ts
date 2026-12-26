@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { numeroBloqueado } from '@/lib/numeros-bloqueados'
 import { idiomaDaPaciente } from '@/lib/engine/idioma'
 import { followupAbandono } from '@/lib/mensagens-paciente'
 
@@ -33,6 +34,7 @@ export async function GET(request: NextRequest) {
                 evolutionInstance: true,
                 evolutionApikey: true,
                 funcionalidades: true,
+                blacklist: true,
                 configuracoes: true,
                 idioma: true,
             },
@@ -81,7 +83,7 @@ export async function GET(request: NextRequest) {
                 })
 
                 for (const lead of leads) {
-                    if (!lead.telefone) continue
+                    if (!lead.telefone || numeroBloqueado(clinica, lead.telefone)) continue
                     // Já enviou followup pra esse lead?
                     const followupKey = `${lead.id}_${new Date().toISOString().split('T')[0]}`
                     if (followupEnviados.includes(followupKey)) continue

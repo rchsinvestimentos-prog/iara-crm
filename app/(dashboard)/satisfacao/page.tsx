@@ -86,7 +86,7 @@ export default function SatisfacaoPage() {
     async function salvarConfig() {
         setSalvando(true)
         try {
-            await fetch('/api/configuracoes', {
+            const res = await fetch('/api/configuracoes', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -100,6 +100,7 @@ export default function SatisfacaoPage() {
                     }
                 }),
             })
+            if (!res.ok) throw new Error(`salvar satisfação: ${res.status}`)
             showToast('Configurações salvas! ✅')
         } catch {
             showToast('Erro ao salvar')

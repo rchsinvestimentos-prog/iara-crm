@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { dataDeRetorno, feriasAcabaram, voltarDasFerias } from '@/lib/ferias'
 
 // POST /api/iara/pausar — Pausar, retomar ou ativar modo férias
 export async function POST(request: NextRequest) {
@@ -41,8 +42,8 @@ export async function POST(request: NextRequest) {
         if (acao === 'ferias') {
             configUpdate.feriasTe = body.dataRetorno || null
             configUpdate.mensagemFerias = body.mensagemFerias || null
-        } else if (acao === 'retomar') {
-            // Limpa férias ao retomar
+        } else {
+            // Retomar ou pausar sem data: férias antigas não podem religar a IARA sozinhas
             delete configUpdate.feriasTe
             delete configUpdate.mensagemFerias
         }
@@ -113,23 +114,14 @@ export async function GET() {
 
         const clinica = await prisma.clinica.findUnique({
             where: { id: clinicaId },
-            select: { status: true, nomeAssistente: true, configuracoes: true },
+            select: { status: true, nomeAssistente: true, configuracoes: true, timezone: true },
         })
 
         const config = (clinica?.configuracoes as any) || {}
 
-        // Auto-retomar se data de férias passou
-        if (clinica?.status === 'pausado' && config.feriasTe) {
-            const retorno = new Date(config.feriasTe + 'T23:59:00')
-            if (new Date() > retorno) {
-                // Reativar automaticamente
-                await prisma.clinica.update({
-                    where: { id: clinicaId },
-                    data: {
-                        status: 'ativo',
-                        configuracoes: { ...config, feriasTe: null, mensagemFerias: null },
-                    },
-                })
+        // Auto-retomar se a data de retorno chegou
+        if (clinica?.status === 'pausado' && feriasAcabaram(config, clinica.timezone)) {
+            if (await voltarDasFerias(clinicaId, dataDeRetorno(config)!)) {
                 return NextResponse.json({
                     status: 'ativo', pausada: false,
                     nomeIA: clinica.nomeAssistente || 'IARA',
@@ -144,7 +136,8 @@ export async function GET() {
             feriasTe: config.feriasTe || null,
             mensagemFerias: config.mensagemFerias || null,
         })
-    } catch {
+    } catch (err) {
+        console.error('Erro em GET /api/iara/pausar:', err)
         return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
     }
 }

@@ -130,6 +130,8 @@ export async function sendText(
                 number: numero,
                 text: texto,
             }),
+            // Sem prazo, um servidor de WhatsApp travado segura quem chamou para sempre.
+            signal: AbortSignal.timeout(30_000),
         })
 
         if (res.ok) {

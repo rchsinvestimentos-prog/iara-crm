@@ -47,6 +47,9 @@ import { ANOTACAO_RECEBIDO_WHATSAPP } from '@/lib/midia-na-conversa'
 import { idiomaDaPaciente, normalizarIdioma } from './idioma'
 import { midiaRecebida, midiaParaTriagem, semOuvirAudio } from '@/lib/mensagens-paciente'
 import { jaInternacional } from '@/lib/telefone'
+import { numeroBloqueado } from '@/lib/numeros-bloqueados'
+import { dataDeRetorno, feriasAcabaram, voltarDasFerias } from '@/lib/ferias'
+import { avisarUmaVez } from './aviso-unico'
 
 // ============================================
 // HELPER: Emoji-safe — respeita config da clínica
@@ -97,11 +100,26 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
     // ================================================
     // 1. CATRACA — Pode processar?
     // ================================================
-    const acesso = await catraca.checkAccess(msg.instancia, msg.telefone)
+    let acesso = await catraca.checkAccess(msg.instancia, msg.telefone)
+
+    // Férias: na data de retorno volta a atender; antes dela, avisa uma vez.
+    if (!acesso.permitido && !msg.isFromMe && acesso.clinica?.status === 'pausado' && dataDeRetorno(acesso.clinica.configuracoes)) {
+        if (feriasAcabaram(acesso.clinica.configuracoes, acesso.clinica.timezone)) {
+            try {
+                await voltarDasFerias(acesso.clinica.id, dataDeRetorno(acesso.clinica.configuracoes)!)
+                acesso = await catraca.checkAccess(msg.instancia, msg.telefone)
+            } catch (err) {
+                console.error(`[Pipeline] ❌❌ clínica ${acesso.clinica?.id} NÃO voltou das férias — paciente ${msg.telefone} sem resposta`, err)
+            }
+        } else if (!numeroBloqueado(acesso.clinica, msg.telefone, msg.canal)) {
+            await responderDeFerias(acesso.clinica, msg)
+        }
+    }
 
     if (!acesso.permitido) {
         await logPipeline('BLOCKED', `motivo=${acesso.motivo} inst=${msg.instancia}`)
-        if (!msg.isFromMe && acesso.mensagemBloqueio && acesso.motivo === 'sem_creditos' && acesso.clinica) {
+        if (!msg.isFromMe && acesso.mensagemBloqueio && acesso.motivo === 'sem_creditos' && acesso.clinica
+            && !numeroBloqueado(acesso.clinica, msg.telefone, msg.canal)) {
             await sender.sendText(
                 { instancia: msg.instancia, telefone: jaInternacional(msg.telefone), apikey: acesso.clinica.evolutionApikey || undefined },
                 acesso.mensagemBloqueio
@@ -118,7 +136,7 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
     // ================================================
     // 2. BLACKLIST — Número bloqueado?
     // ================================================
-    if (!isDoutora && isBlacklisted(clinica, msg.telefone, msg.canal)) {
+    if (!isDoutora && numeroBloqueado(clinica, msg.telefone, msg.canal)) {
         console.log(`[Pipeline] 🚫 Blacklist: ${msg.telefone}`)
         return // Silêncio total
     }
@@ -252,6 +270,9 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
         // gente: uma resposta automática atropelaria a secretária. A mensagem
         // fica guardada e aparece no CRM para a clínica responder.
         await registrarForaDoTurno(clinica, msg)
+        // Exceção: a dona ESCREVEU uma mensagem para esse horário e a clínica
+        // também está fechada (não há secretária para atropelar).
+        await avisarClinicaFechada(clinica, msg)
         await logPipeline('FORA_DO_TURNO', turno.motivo)
         return
     }
@@ -675,26 +696,6 @@ async function finalizarResposta(
 }
 
 // ============================================
-// BLACKLIST
-// ============================================
-
-function isBlacklisted(clinica: DadosClinica, telefone: string, canal: string): boolean {
-    const cfg = (clinica.configuracoes as any) || {}
-
-    if (canal === 'whatsapp') {
-        const blocked: string[] = cfg.blacklist_whatsapp || []
-        return blocked.some(n => telefone.includes(n.replace(/\D/g, '')))
-    }
-
-    if (canal === 'instagram') {
-        const blocked: string[] = cfg.blacklist_instagram || []
-        return blocked.some(ig => telefone.toLowerCase().includes(ig.toLowerCase()))
-    }
-
-    return false
-}
-
-// ============================================
 // EMOJI-ONLY DETECTION
 // ============================================
 
@@ -795,7 +796,7 @@ async function assumirConversa(userId: number, telefone: string): Promise<'prime
     }
 }
 
-async function checkPausa(userId: number, telefone: string): Promise<boolean> {
+async function checkPausa(userId: number, telefone: string, seNaoDerParaLer = false): Promise<boolean> {
     try {
         // 1. Verificar se a clínica pausou individualmente este contato no CRM
         const contato = await prisma.contato.findFirst({
@@ -815,7 +816,10 @@ async function checkPausa(userId: number, telefone: string): Promise<boolean> {
         if (result.length > 0 && result[0].pausa_ate) {
             return new Date() < new Date(result[0].pausa_ate)
         }
-    } catch { }
+    } catch (err) {
+        console.error(`[Pipeline] ⚠️ não consegui ler a pausa de ${telefone} (clínica ${userId})`, err)
+        return seNaoDerParaLer
+    }
     return false
 }
 
@@ -984,6 +988,37 @@ interface HorarioCheck {
     debugInfo: string
 }
 
+const DIAS_DA_SEMANA: Record<string, string[]> = {
+    pt: ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'],
+    es: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
+    en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+}
+
+/**
+ * Quando a clínica abre de novo. `agora` já vem na hora local da clínica.
+ * Hoje ou amanhã: "08:00". Depois disso leva o dia: "08:00 de segunda".
+ */
+export function proximaAbertura(clinica: DadosClinica, agora: Date): { texto: string; horas: number } {
+    const horaAtual = agora.getHours() + agora.getMinutes() / 60
+    const semana = clinica.horarioSemana || '08:00 às 18:00'
+    for (let d = 0; d <= 7; d++) {
+        const dia = (agora.getDay() + d) % 7
+        if (dia === 0 && !clinica.atendeDomingo) continue
+        if (dia === 6 && !clinica.atendeSabado) continue
+        const { inicio, fim } = parseHorario((dia === 0 && clinica.horarioDomingo) || (dia === 6 && clinica.horarioSabado) || semana)
+        if (fim <= inicio || (d === 0 && inicio <= horaAtual)) continue
+        const hora = `${String(Math.floor(inicio)).padStart(2, '0')}:${String(Math.round((inicio % 1) * 60)).padStart(2, '0')}`
+        const horas = d * 24 + inicio - horaAtual
+        if (d <= 1) return { texto: hora, horas }
+        const idioma = normalizarIdioma(clinica.idioma)
+        if (idioma === 'en-US') return { texto: `${hora} on ${DIAS_DA_SEMANA.en[dia]}`, horas }
+        if (idioma === 'es') return { texto: `${hora} del ${DIAS_DA_SEMANA.es[dia]}`, horas }
+        return { texto: `${hora} de ${DIAS_DA_SEMANA.pt[dia]}`, horas }
+    }
+    const { inicio } = parseHorario(semana)
+    return { texto: `${String(Math.floor(inicio)).padStart(2, '0')}:${String(Math.round((inicio % 1) * 60)).padStart(2, '0')}`, horas: 0 }
+}
+
 export function checkBusinessHours(clinica: DadosClinica): HorarioCheck {
     const tz = clinica.timezone || 'America/Sao_Paulo'
     const agora = new Date(new Date().toLocaleString("en-US", { timeZone: tz }))
@@ -997,7 +1032,7 @@ export function checkBusinessHours(clinica: DadosClinica): HorarioCheck {
         if (!clinica.atendeDomingo) {
             return {
                 aberto: false,
-                msgFechado: buildMsgFechado(clinica, 'segunda'),
+                msgFechado: buildMsgFechado(clinica, proximaAbertura(clinica, agora).texto),
                 debugInfo: `Dom ${horaAtual.toFixed(1)} - não atende dom`
             }
         }
@@ -1006,7 +1041,7 @@ export function checkBusinessHours(clinica: DadosClinica): HorarioCheck {
         if (!clinica.atendeSabado) {
             return {
                 aberto: false,
-                msgFechado: buildMsgFechado(clinica, 'segunda'),
+                msgFechado: buildMsgFechado(clinica, proximaAbertura(clinica, agora).texto),
                 debugInfo: `Sab ${horaAtual.toFixed(1)} - não atende sab`
             }
         }
@@ -1017,10 +1052,9 @@ export function checkBusinessHours(clinica: DadosClinica): HorarioCheck {
     const { inicio, fim } = parseHorario(horarioTexto)
 
     if (horaAtual < inicio || horaAtual >= fim) {
-        const horaFormatada = `${String(Math.floor(inicio)).padStart(2, '0')}:${String(Math.round((inicio % 1) * 60)).padStart(2, '0')}`
         return {
             aberto: false,
-            msgFechado: buildMsgFechado(clinica, horaFormatada),
+            msgFechado: buildMsgFechado(clinica, proximaAbertura(clinica, agora).texto),
             debugInfo: `${horaAtual.toFixed(1)} fora de ${inicio}-${fim}`
         }
     }
@@ -1055,7 +1089,7 @@ function buildMsgFechado(clinica: DadosClinica, voltaQuando: string): string {
 /**
  * Fora do turno da IARA: registra e não responde.
  *
- * Substitui o handleForaDoHorario, que mandava "estamos fechados". A
+ * Substitui o antigo handleForaDoHorario, que mandava "estamos fechados". A
  * paciente não recebe nada — parece alguém que ainda não viu a mensagem —
  * mas a clínica encontra o contato no CRM e na fila de recontato.
  */
@@ -1070,22 +1104,50 @@ async function registrarForaDoTurno(clinica: DadosClinica, msg: MensagemRecebida
     await memory.saveToHistory(clinica.id, msg.telefone, 'user', msg.mensagem, msg.pushName)
 }
 
-async function handleForaDoHorario(clinica: DadosClinica, msg: MensagemRecebida, mensagem: string): Promise<void> {
-    const sendOpts = { instancia: msg.instancia, telefone: jaInternacional(msg.telefone), apikey: clinica.evolutionApikey || undefined }
+/** Pelo menos isto entre dois avisos; se a clínica demora mais para abrir, vale até a abertura. */
+const HORAS_ENTRE_AVISOS_DE_FECHADO = 12
+/** Quem escreve durante as férias recebe o aviso uma vez a cada 30 dias. */
+const HORAS_ENTRE_AVISOS_DE_FERIAS = 30 * 24
 
-    // Manda mensagem de fechado
-    await sender.sendText(sendOpts, mensagem)
+async function avisarClinicaFechada(clinica: DadosClinica, msg: MensagemRecebida): Promise<void> {
+    if (!clinica.mensagemForaHorario?.trim()) return
+    const expediente = checkBusinessHours(clinica)
+    if (expediente.aberto) return
+    const agora = new Date(new Date().toLocaleString('en-US', { timeZone: clinica.timezone || 'America/Sao_Paulo' }))
+    // Fim de semana inteiro fechado é um aviso só, não um por dia.
+    const horas = Math.max(HORAS_ENTRE_AVISOS_DE_FECHADO, Math.ceil(proximaAbertura(clinica, agora).horas))
 
-    // Salva na fila de recontato
-    try {
-        await prisma.$executeRaw`
-            INSERT INTO fila_recontato (telefone, instancia, nome_cliente, user_id)
-            VALUES (${msg.telefone}, ${msg.instancia}, ${msg.pushName || 'Cliente'}, ${clinica.id})
-        `
-    } catch { }
+    await avisarUmaVez({
+        clinicaId: clinica.id, telefone: msg.telefone, nome: msg.pushName,
+        tipo: 'aviso_fechado', texto: expediente.msgFechado, horas,
+        enviar: () => sender.sendText(
+            { instancia: msg.instancia, telefone: jaInternacional(msg.telefone), apikey: clinica.evolutionApikey || undefined },
+            expediente.msgFechado,
+        ),
+    })
+}
 
-    // Salva no histórico
-    await memory.saveToHistory(clinica.id, msg.telefone, 'user', msg.mensagem, msg.pushName)
+/** Guarda o que a paciente escreveu (a clínica lê na volta) e avisa das férias. */
+async function responderDeFerias(clinica: DadosClinica, msg: MensagemRecebida): Promise<void> {
+    // Foto, vídeo ou áudio sem legenda chega com texto vazio.
+    await registrarForaDoTurno(clinica, msg.mensagem?.trim() ? msg : { ...msg, mensagem: `[${msg.tipoMensagem.toUpperCase()} ENVIADO]` })
+    // Alguém da clínica está falando com ela: o aviso automático atropelaria.
+    if (await checkPausa(clinica.id, msg.telefone, true)) return
+    const escrita = (clinica.configuracoes as Record<string, unknown> | null)?.mensagemFerias
+    if (typeof escrita !== 'string' || !escrita.trim()) {
+        console.warn(`[Pipeline] 🏖️ clínica ${clinica.id} de férias SEM mensagem escrita — ${msg.telefone} ficou sem resposta`)
+        return
+    }
+    const texto = stripEmojisIfNeeded(clinica, escrita.trim())
+
+    await avisarUmaVez({
+        clinicaId: clinica.id, telefone: msg.telefone, nome: msg.pushName,
+        tipo: 'aviso_ferias', texto, horas: HORAS_ENTRE_AVISOS_DE_FERIAS,
+        enviar: () => sender.sendText(
+            { instancia: msg.instancia, telefone: jaInternacional(msg.telefone), apikey: clinica.evolutionApikey || undefined },
+            texto,
+        ),
+    })
 }
 
 // ============================================

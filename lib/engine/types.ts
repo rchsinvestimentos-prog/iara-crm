@@ -114,6 +114,8 @@ export interface DadosClinica {
     mensagemBoasVindas: string | null
     fraseDespedida: string | null
     mensagemForaHorario: string | null
+    /** Números bloqueados na tela de Atendimento, um por linha. */
+    blacklist?: string | null
     sempreLigada: boolean | null
 
     // Internacionalização

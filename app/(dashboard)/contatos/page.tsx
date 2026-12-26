@@ -125,6 +125,7 @@ export default function ContatosPage() {
     const [reengajando, setReengajando] = useState(false)
     const [sumidosConfig, setSumidosConfig] = useState({
         sumidosAtivo: true,
+        sumidosEnvioAutomatico: false,
         sumidosDias: 30,
         mensagemSumidos: 'Oi {nome}! \ud83d\ude0a Faz tempo que n\u00e3o nos vemos por aqui na {clinica}! Sentimos sua falta! \ud83d\udc9c\n\nQue tal agendar uma visita? Temos novidades te esperando! \u2728',
     })
@@ -164,6 +165,7 @@ export default function ContatosPage() {
                     setSumidosConfig(prev => ({
                         ...prev,
                         sumidosAtivo: sc.sumidosAtivo !== false,
+                        sumidosEnvioAutomatico: sc.sumidosEnvioAutomatico === true,
                         sumidosDias: sc.sumidosDias || 30,
                         mensagemSumidos: sc.mensagemSumidos || prev.mensagemSumidos,
                     }))
@@ -377,17 +379,19 @@ export default function ContatosPage() {
                                         setReengajando(true)
                                         try {
                                             // Salvar config dos sumidos
-                                            await fetch('/api/configuracoes', {
+                                            const res = await fetch('/api/configuracoes', {
                                                 method: 'PATCH',
                                                 headers: { 'Content-Type': 'application/json' },
                                                 body: JSON.stringify({
                                                     configuracoes: {
                                                         sumidosAtivo: sumidosConfig.sumidosAtivo,
+                                                        sumidosEnvioAutomatico: sumidosConfig.sumidosEnvioAutomatico,
                                                         sumidosDias: sumidosDias,
                                                         mensagemSumidos: sumidosConfig.mensagemSumidos,
                                                     }
                                                 }),
                                             })
+                                            if (!res.ok) throw new Error(`salvar sumidos: ${res.status}`)
                                             setSumidosToast('Configurações salvas! ✅')
                                             setTimeout(() => setSumidosToast(''), 3000)
                                         } catch {
@@ -405,6 +409,22 @@ export default function ContatosPage() {
                                     Salvar
                                 </button>
                             </div>
+
+                            {/* Ligar o envio: desligado até a dona escolher */}
+                            <label className="flex items-start gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={sumidosConfig.sumidosEnvioAutomatico}
+                                    onChange={e => setSumidosConfig(c => ({ ...c, sumidosEnvioAutomatico: e.target.checked }))}
+                                    className="mt-0.5 accent-amber-500"
+                                />
+                                <span className="text-[12px]" style={{ color: 'var(--text-secondary)' }}>
+                                    Enviar esta mensagem automaticamente
+                                    <span className="block text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                                        Até 10 clientes por dia, pelo WhatsApp. A mesma cliente só recebe de novo depois de 90 dias. Clique em Salvar para valer.
+                                    </span>
+                                </span>
+                            </label>
 
                             {/* Mensagem customizável */}
                             <div>

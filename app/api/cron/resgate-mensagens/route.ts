@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { processMessage } from '@/lib/engine/pipeline'
 import { resgatarAbandonados } from '@/lib/engine/agrupador'
+import { voltarTodasDasFerias } from '@/lib/ferias'
+import { convidarSumidas } from '@/lib/clientes-sumidas'
 
 const CRON_SECRET = process.env.CRON_SECRET || ''
 
@@ -31,7 +33,28 @@ export async function GET(request: NextRequest) {
                 console.error('[Resgate] Erro no pipeline:', err)
             )
         })
-        return NextResponse.json({ ok: true, conversasResgatadas: resgatadas })
+
+        // Clínicas cuja data de retorno chegou voltam a atender mesmo que
+        // ninguém abra o painel nem mande mensagem (os lembretes dependem disso).
+        let voltaramDasFerias: number | 'falhou'
+        try {
+            voltaramDasFerias = await voltarTodasDasFerias()
+        } catch (err) {
+            console.error('[Resgate] ❌ não consegui conferir as férias:', err)
+            voltaramDasFerias = 'falhou'
+        }
+        // Clientes sumidas: de 15 em 15 minutos, um convite por clínica. Espalhado
+        // no dia parece gente escrevendo; dez de uma vez derruba o número.
+        let sumidas: { enviados: number; erros: number } | 'falhou' | undefined
+        if (new Date().getMinutes() % 15 === 0) {
+            try {
+                sumidas = await convidarSumidas()
+            } catch (err) {
+                console.error('[Resgate] ❌ convite das clientes sumidas não rodou:', err)
+                sumidas = 'falhou'
+            }
+        }
+        return NextResponse.json({ ok: true, conversasResgatadas: resgatadas, voltaramDasFerias, sumidas })
     } catch (err: any) {
         console.error('[Resgate] ❌ Erro:', err)
         return NextResponse.json({ error: err.message }, { status: 500 })
