@@ -3,8 +3,10 @@ import { prisma } from '@/lib/prisma'
 import { fazerBackupNoGoogleDrive } from '@/lib/google-drive'
 import { z } from 'zod'
 import { lerCodigoDoLink, selarFicha } from '@/lib/anamnese-prova'
+import { fotoTemLuz } from '@/lib/foto-tem-luz'
 
 const JA_ASSINADA = 'Sua ficha já foi assinada e a clínica já recebeu. Se precisar mudar algo, peça um link novo.'
+const FOTO_SEM_CONFERENCIA = 'O aparelho não conseguiu conferir o rosto nesta foto. Compare com a paciente no atendimento.'
 const LINK_RUIM = {
     invalido: 'Este link não é válido.',
     vencido: 'Este link venceu.',
@@ -14,7 +16,8 @@ const SubmitAnamneseSchema = z.object({
     codigo: z.string(), // código assinado que vem no link (?c=)
     respostas: z.record(z.string(), z.any()), // {perguntaId: resposta}
     assinaturaPng: z.string(), // Base64 da assinatura
-    selfiePng: z.string().optional(), // Selfie do paciente em Base64
+    selfiePng: z.string().max(8_000_000).optional(), // Foto da paciente em Base64 (hoje JPEG, o nome ficou)
+    fotoConferida: z.boolean().optional(), // o detector do aparelho viu o rosto
     pdfBase64: z.string().optional(), // PDF em base64 opcional enviado pelo client
 })
 
@@ -89,6 +92,14 @@ export async function POST(
         const link = lerCodigoDoLink(modeloId, validated.codigo)
         if (!link.ok) return NextResponse.json({ error: LINK_RUIM[link.motivo] }, { status: 410 })
 
+        // A foto entra no selo e o link só vale uma vez: conferir ANTES de gravar,
+        // para ela poder tirar outra e enviar de novo.
+        if (!validated.selfiePng) {
+            return NextResponse.json({ error: 'Falta a sua foto. Tire a foto e envie de novo.', campo: 'selfie' }, { status: 422 })
+        }
+        const luz = await fotoTemLuz(validated.selfiePng)
+        if (!luz.ok) return NextResponse.json({ error: luz.motivo, campo: 'selfie' }, { status: 422 })
+
         // 1. Validar modelo e contato
         const modelo = await prisma.modeloAnamnese.findUnique({
             where: { id: modeloId }
@@ -123,9 +134,12 @@ export async function POST(
             clinicaId: modelo.clinicaId,
             contatoId: contato.id,
             titulo: modelo.titulo,
-            respostas: validated.respostas as any,
+            // Vai junto das respostas: aparece na ficha, no certificado e entra no selo.
+            respostas: (validated.fotoConferida === true
+                ? validated.respostas
+                : { ...validated.respostas, 'Aviso sobre a foto': FOTO_SEM_CONFERENCIA }) as any,
             assinaturaPng: validated.assinaturaPng,
-            selfiePng: validated.selfiePng || null,
+            selfiePng: validated.selfiePng,
             ipOrigem,
             userAgent,
             dataAssinatura,

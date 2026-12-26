@@ -1,0 +1,4 @@
+Detector de rosto da camera guiada (contrato e anamnese).
+@mediapipe/tasks-vision 0.10.17 e face_landmarker.task, do Google, licenca Apache 2.0.
+Roda no aparelho da pessoa: nenhuma imagem sai daqui para o Google.
+Trocou de versao? Crie a pasta v2: estes arquivos ficam 1 ano no cache do navegador.

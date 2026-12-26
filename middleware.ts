@@ -133,6 +133,7 @@ export const config = {
          *   10/11/2026: a Hotmart levava 307 para /login e nenhuma venda dela
          *   chegava na rota. A rota confere o HOTMART_HOTTOK.
          * - api/pagamentos/checkout-publico  (compra pela página de vendas)
+         * - rosto/   (o detector da câmera guiada da anamnese, em public/rosto)
          * - vozes/   (amostras de voz do catálogo, em public/vozes)
          *
          * api/cron precisa ficar fora daqui: quem chama é o cron-job.org, que
@@ -153,6 +154,6 @@ export const config = {
          * por /api/uploads, que continua protegido. Por isso a liberação é da
          * pasta e não da extensão .mp3: liberar a extensão abriria os uploads.
          */
-        '/((?!_next/static|_next/image|api/agendamento-publico|api/auth|api/webhook|api/cron/|api/pagamentos/webhook/|api/hotmart/webhook|api/pagamentos/checkout-publico|vozes/|favicon.ico|sitemap.xml|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+        '/((?!_next/static|_next/image|api/agendamento-publico|api/auth|api/webhook|api/cron/|api/pagamentos/webhook/|api/hotmart/webhook|api/pagamentos/checkout-publico|vozes/|rosto/|favicon.ico|sitemap.xml|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
     ],
 }
