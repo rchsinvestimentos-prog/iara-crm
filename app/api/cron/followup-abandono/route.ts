@@ -83,11 +83,27 @@ export async function GET(request: NextRequest) {
                             telefone: { not: '' },
                         },
                         select: { id: true, nome: true, telefone: true },
-                        take: 10, // Limite por clínica por dia
+                        take: 200,
                     })
 
+                    // Consulta marcada pelo painel não muda a etapa do contato: sem olhar a
+                    // agenda, quem já marcou recebia o convite de quem não marcou.
+                    const finalDoTelefone = (t: string) => t.replace(/\D/g, '').slice(-8)
+                    const consultas = await prisma.agendamento.findMany({
+                        where: {
+                            clinicaId: clinica.id,
+                            status: { not: 'cancelado' },
+                            data: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
+                        },
+                        select: { telefone: true },
+                    })
+                    const comConsulta = new Set(consultas.map(c => finalDoTelefone(c.telefone || '')).filter(Boolean))
+                    let nestaClinica = 0
+
                     for (const lead of leads) {
+                        if (nestaClinica >= 10) break // Limite por clínica por dia
                         if (!lead.telefone || numeroBloqueado(clinica, lead.telefone)) continue
+                        if (comConsulta.has(finalDoTelefone(lead.telefone))) continue
                         // Já enviou followup pra esse lead?
                         const followupKey = `${lead.id}_${new Date().toISOString().split('T')[0]}`
                         if (followupEnviados.includes(followupKey)) continue
@@ -100,11 +116,13 @@ export async function GET(request: NextRequest) {
                         try {
                             const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${instanceName}`, {
                                 method: 'POST',
+                                signal: AbortSignal.timeout(30_000), // WhatsApp travado não segura as outras clínicas
                                 headers: { 'Content-Type': 'application/json', 'apikey': apiKey },
                                 body: JSON.stringify({ number: lead.telefone.replace(/\D/g, ''), text: mensagem }),
                             })
                             if (res.ok) {
                                 enviados++
+                                nestaClinica++
                                 followupEnviados.push(followupKey)
 
                                 // Marcar etapa como 'followup'

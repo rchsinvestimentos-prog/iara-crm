@@ -48,3 +48,21 @@ export async function guardarEnviados(clinicaId: number, chave: string, enviados
         WHERE id = ${clinicaId}
     `
 }
+
+/**
+ * Quantos minutos faltam para a consulta, no relógio da clínica. O horário
+ * gravado ("15:00") é o da clínica; o servidor roda em UTC, e comparar direto
+ * adiantava o aviso em 3 horas no Brasil. NaN quando o horário é inválido.
+ */
+export function minutosAteConsulta(dia: Date, horario: string, timezone: string | null | undefined, agora = new Date()): number {
+    let relogio: string
+    const opcoes = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const
+    try {
+        relogio = new Intl.DateTimeFormat('sv-SE', { ...opcoes, timeZone: timezone || 'America/Sao_Paulo' }).format(agora)
+    } catch {
+        console.error(`[Envios] fuso inválido "${timezone}" — usando o de São Paulo`)
+        relogio = new Intl.DateTimeFormat('sv-SE', { ...opcoes, timeZone: 'America/Sao_Paulo' }).format(agora)
+    }
+    const consulta = Date.parse(`${dia.toISOString().slice(0, 10)}T${horario.trim().padStart(5, '0')}:00Z`)
+    return (consulta - Date.parse(`${relogio.replace(' ', 'T')}:00Z`)) / 60000
+}

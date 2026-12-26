@@ -120,12 +120,14 @@ export async function GET(request: NextRequest) {
                         try {
                             const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${instanceName}`, {
                                 method: 'POST',
+                                signal: AbortSignal.timeout(30_000), // WhatsApp travado não segura as outras clínicas
                                 headers: { 'Content-Type': 'application/json', 'apikey': apiKey },
                                 body: JSON.stringify({ number: contato.telefone.replace(/\D/g, ''), text: mensagem }),
                             })
                             if (res.ok) {
                                 enviados++
                                 pontoEnviados.push(String(contato.id))
+                                await guardarEnviados(clinica.id, pontoKey, pontoEnviados.slice(-500))
                             } else {
                                 erros++
                                 console.error(`[PONTO] clínica ${clinica.id}: WhatsApp respondeu ${res.status}`)
@@ -134,11 +136,6 @@ export async function GET(request: NextRequest) {
                             erros++
                             console.error(`[PONTO] clínica ${clinica.id}: falha no envio:`, e)
                         }
-                    }
-
-                    // Salvar quem já recebeu
-                    if (pontoEnviados.length > 0) {
-                        await guardarEnviados(clinica.id, pontoKey, pontoEnviados.slice(-500))
                     }
                 } catch (e) {
                     console.error(`[PONTO] Erro clínica ${clinica.id}:`, e)

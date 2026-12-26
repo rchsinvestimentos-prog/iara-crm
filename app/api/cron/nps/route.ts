@@ -97,6 +97,7 @@ export async function GET(request: NextRequest) {
                 try {
                     const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${clinica.evolutionInstance}`, {
                         method: 'POST',
+                        signal: AbortSignal.timeout(30_000), // WhatsApp travado não segura as outras clínicas
                         headers: {
                             'Content-Type': 'application/json',
                             'apikey': clinica.evolutionApikey || EVOLUTION_API_KEY,

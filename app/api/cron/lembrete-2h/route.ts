@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { guardarEnviados } from '@/lib/envio-automatico'
+import { guardarEnviados, minutosAteConsulta } from '@/lib/envio-automatico'
 import { idiomaDaPaciente } from '@/lib/engine/idioma'
 import { lembreteDuasHoras } from '@/lib/mensagens-paciente'
 
@@ -23,16 +23,16 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-        // Janela: agendamentos que acontecem em 1.5h a 2.5h a partir de agora
-        const daqui90min = new Date(Date.now() + 90 * 60 * 1000)
-        const daqui150min = new Date(Date.now() + 150 * 60 * 1000)
+        // De ontem a depois de amanhã em UTC: cobre o "hoje" de qualquer fuso.
+        // A janela de 1,5h a 2,5h é conferida abaixo, no relógio da clínica.
+        const hojeUtc = new Date(new Date().toISOString().split('T')[0]).getTime()
+        const umDia = 24 * 60 * 60 * 1000
 
-        // Buscar agendamentos nessa janela
         const agendamentos = await prisma.agendamento.findMany({
             where: {
                     origem: { not: 'simulador' }, // teste do simulador não recebe mensagem
                 status: { in: ['confirmado', 'pendente'] },
-                data: { gte: new Date(new Date().toISOString().split('T')[0]) }, // hoje
+                data: { gte: new Date(hojeUtc - umDia), lte: new Date(hojeUtc + 2 * umDia) },
             },
             include: {
                 clinica: {
@@ -46,6 +46,7 @@ export async function GET(request: NextRequest) {
                         funcionalidades: true,
                         configuracoes: true,
                         idioma: true,
+                        timezone: true,
                     },
                 },
             },
@@ -60,11 +61,15 @@ export async function GET(request: NextRequest) {
         const enviadosDaClinica = new Map<number, string[]>()
 
         for (const ag of agendamentos) {
-            // Montar datetime real do agendamento
-            const agDateTime = new Date(`${ag.data.toISOString().split('T')[0]}T${ag.horario}:00`)
-            
+            const faltam = minutosAteConsulta(ag.data, ag.horario, ag.clinica.timezone)
+            if (isNaN(faltam)) {
+                erros++
+                console.error(`[LEMBRETE-2H] agendamento ${ag.id} com horário inválido: "${ag.horario}"`)
+                continue
+            }
+
             // Está na janela de 2h? (1.5h a 2.5h antes)
-            if (agDateTime < daqui90min || agDateTime > daqui150min) { pulados++; continue }
+            if (faltam < 90 || faltam > 150) { pulados++; continue }
 
             // Verificar toggle lembrete_2h
             let funcs: Record<string, boolean> = {}
@@ -95,6 +100,7 @@ export async function GET(request: NextRequest) {
                 const apiKey = ag.clinica.evolutionApikey || EVOLUTION_API_KEY
                 const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${ag.clinica.evolutionInstance}`, {
                     method: 'POST',
+                    signal: AbortSignal.timeout(30_000), // WhatsApp travado não segura as outras clínicas
                     headers: { 'Content-Type': 'application/json', 'apikey': apiKey },
                     body: JSON.stringify({ number: ag.telefone.replace(/\D/g, ''), text: mensagem }),
                 })
@@ -104,8 +110,14 @@ export async function GET(request: NextRequest) {
                     lembretes2h.push(ag.id)
                     await guardarEnviados(ag.clinica.id, 'lembretes_2h', lembretes2h.slice(-500))
                 }
-                else erros++
-            } catch { erros++ }
+                else {
+                    erros++
+                    console.error(`[LEMBRETE-2H] agendamento ${ag.id}: WhatsApp respondeu ${res.status}`)
+                }
+            } catch (e) {
+                erros++
+                console.error(`[LEMBRETE-2H] Falha no agendamento ${ag.id}:`, e)
+            }
         }
 
         console.log(`[LEMBRETE-2H] ✅ ${enviados} enviados | ${pulados} pulados | ${erros} erros`)

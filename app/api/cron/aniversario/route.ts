@@ -218,6 +218,7 @@ async function enviarMsg(clinica: any, telefone: string, text: string): Promise<
         const apiKey = clinica.evolutionApikey || EVOLUTION_API_KEY
         const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${clinica.evolutionInstance}`, {
             method: 'POST',
+            signal: AbortSignal.timeout(30_000), // WhatsApp travado não segura as outras clínicas
             headers: { 'Content-Type': 'application/json', 'apikey': apiKey },
             body: JSON.stringify({ number: telefone.replace(/\D/g, ''), text }),
         })
