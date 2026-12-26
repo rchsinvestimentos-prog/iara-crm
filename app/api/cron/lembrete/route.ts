@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { guardarEnviados, podeEnviarSozinho } from '@/lib/envio-automatico'
+import { numeroBloqueado } from '@/lib/numeros-bloqueados'
+import { hojeNaClinica } from '@/lib/ferias'
 import { idiomaDaPaciente } from '@/lib/engine/idioma'
 import { lembreteVespera, diaPorExtenso, horaCurta } from '@/lib/mensagens-paciente'
 
@@ -29,10 +32,8 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-        const amanha_inicio = new Date(Date.now() + 20 * 60 * 60 * 1000)
-        const amanha_fim = new Date(Date.now() + 28 * 60 * 60 * 1000)
 
-        // Buscar clínicas ativas (sem filtro whatsappStatus — verificamos via config)
+        // Buscar clínicas ativas (se o WhatsApp está conectado, checamos uma a uma)
         const clinicas = await prisma.clinica.findMany({
             where: { status: 'ativo', evolutionInstance: { not: null } },
             select: {
@@ -45,6 +46,8 @@ export async function GET(request: NextRequest) {
                 configuracoes: true,
                 funcionalidades: true,
                 idioma: true,
+                timezone: true,
+                blacklist: true,
             },
         })
 
@@ -53,71 +56,90 @@ export async function GET(request: NextRequest) {
         let erros = 0
 
         for (const clinica of clinicas) {
-            const config = (clinica.configuracoes as any) || {}
-
-            // WhatsApp conectado? (status gravado no config pelo webhook)
-            if (config.whatsappStatus !== 'open') { pulados++; continue }
-
-            // Toggle lembrete_24h desligado? Pular
-            let funcsLembrete: Record<string, boolean> = {}
+            // Erro numa clínica não pode deixar as seguintes sem envio
             try {
-                funcsLembrete = typeof (clinica as any).funcionalidades === 'string'
-                    ? JSON.parse((clinica as any).funcionalidades)
-                    : ((clinica as any).funcionalidades || {})
-            } catch { /* default */ }
-            if (funcsLembrete.lembrete_24h === false) { pulados++; continue }
+                const config = (clinica.configuracoes as any) || {}
 
-            const lembretes: string[] = config.lembretes || []
-
-            // Agendamentos desta clínica na janela de amanhã. 'pendente' entra
-            // junto de 'confirmado': quem marcou e ainda não confirmou é
-            // justamente quem mais precisa do lembrete.
-            const agendamentos = await prisma.agendamento.findMany({
-                where: {
-                    origem: { not: 'simulador' }, // teste do simulador não recebe mensagem
-                    clinicaId: clinica.id,
-                    status: { in: ['confirmado', 'pendente'] },
-                    data: { gte: amanha_inicio, lte: amanha_fim },
-                },
-                select: { id: true, data: true, telefone: true, nomePaciente: true },
-            })
-
-            const pendentes = agendamentos.filter(ag => ag.telefone && !lembretes.includes(ag.id))
-            if (pendentes.length === 0) { pulados++; continue }
-
-            const nomeIA = clinica.nomeAssistente || 'IARA'
-            const nomeClinica = clinica.nomeClinica || 'Clínica'
-            const instanceName = clinica.evolutionInstance!
-            const apiKey = clinica.evolutionApikey || EVOLUTION_API_KEY
-            const linkMaps = clinica.linkMaps || ''
-            const novoLembretes = [...lembretes]
-
-            for (const agend of pendentes) {
-                // Idioma em que a paciente conversa (espanhol, inglês...), senão o da clínica
-                const idioma = await idiomaDaPaciente(clinica.id, agend.telefone, clinica.idioma)
-                const primeiroNome = (agend.nomePaciente || 'Cliente').split(' ')[0]
-                const dataAgend = new Date(agend.data)
-                const hora = horaCurta(dataAgend, idioma)
-                const dia = diaPorExtenso(dataAgend, idioma)
-
-                const mensagem = lembreteVespera({ idioma, nome: primeiroNome, nomeIA, nomeClinica, dia, hora, linkMaps })
-
+                // Toggle lembrete_24h desligado? Pular
+                let funcsLembrete: Record<string, boolean> = {}
                 try {
-                    const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${instanceName}`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'apikey': apiKey },
-                        body: JSON.stringify({ number: agend.telefone.replace(/\D/g, ''), text: mensagem }),
-                    })
-                    if (res.ok) { enviados++; novoLembretes.push(agend.id) }
-                    else erros++
-                } catch { erros++ }
-            }
+                    funcsLembrete = typeof (clinica as any).funcionalidades === 'string'
+                        ? JSON.parse((clinica as any).funcionalidades)
+                        : ((clinica as any).funcionalidades || {})
+                } catch { /* default */ }
+                if (funcsLembrete.lembrete_24h === false) { pulados++; continue }
 
-            if (novoLembretes.length > lembretes.length) {
-                await prisma.clinica.update({
-                    where: { id: clinica.id },
-                    data: { configuracoes: { ...config, lembretes: novoLembretes.slice(-1000) } },
+                const lembretes: string[] = config.lembretes || []
+
+                // O agendamento guarda o dia à meia-noite e a hora em outro campo.
+                // Procurar "daqui a 20–28h" nunca achava a consulta de amanhã.
+                const hoje = hojeNaClinica(clinica.timezone)
+                const amanhaInicio = new Date(new Date(`${hoje}T00:00:00Z`).getTime() + 24 * 60 * 60 * 1000)
+                const amanhaFim = new Date(amanhaInicio.getTime() + 24 * 60 * 60 * 1000)
+                const amanha = amanhaInicio.toISOString().slice(0, 10)
+
+                // Agendamentos desta clínica na janela de amanhã. 'pendente' entra
+                // junto de 'confirmado': quem marcou e ainda não confirmou é
+                // justamente quem mais precisa do lembrete.
+                const agendamentos = await prisma.agendamento.findMany({
+                    where: {
+                        origem: { not: 'simulador' }, // teste do simulador não recebe mensagem
+                        clinicaId: clinica.id,
+                        status: { in: ['confirmado', 'pendente'] },
+                        data: { gte: amanhaInicio, lt: amanhaFim },
+                    },
+                    select: { id: true, horario: true, telefone: true, nomePaciente: true },
                 })
+
+                const pendentes = agendamentos.filter(ag => ag.telefone && !lembretes.includes(ag.id) && !numeroBloqueado(clinica, ag.telefone))
+                if (pendentes.length === 0) { pulados++; continue }
+                if (!(await podeEnviarSozinho('LEMBRETE', clinica.id, clinica.evolutionInstance))) { pulados++; continue }
+
+                const nomeIA = clinica.nomeAssistente || 'IARA'
+                const nomeClinica = clinica.nomeClinica || 'Clínica'
+                const instanceName = clinica.evolutionInstance!
+                const apiKey = clinica.evolutionApikey || EVOLUTION_API_KEY
+                const linkMaps = clinica.linkMaps || ''
+                const novoLembretes = [...lembretes]
+
+                for (const agend of pendentes) {
+                    // Idioma em que a paciente conversa (espanhol, inglês...), senão o da clínica
+                    const idioma = await idiomaDaPaciente(clinica.id, agend.telefone, clinica.idioma)
+                    const primeiroNome = (agend.nomePaciente || 'Cliente').split(' ')[0]
+                    const dataAgend = new Date(`${amanha}T${agend.horario.trim().padStart(5, '0')}:00`)
+                    if (isNaN(dataAgend.getTime())) {
+                        erros++
+                        console.error(`[LEMBRETE] agendamento ${agend.id} com horário inválido: "${agend.horario}"`)
+                        continue
+                    }
+                    const hora = horaCurta(dataAgend, idioma)
+                    const dia = diaPorExtenso(dataAgend, idioma)
+
+                    const mensagem = lembreteVespera({ idioma, nome: primeiroNome, nomeIA, nomeClinica, dia, hora, linkMaps })
+
+                    try {
+                        const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${instanceName}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'apikey': apiKey },
+                            body: JSON.stringify({ number: agend.telefone.replace(/\D/g, ''), text: mensagem }),
+                        })
+                        if (!res.ok) {
+                            erros++
+                            console.error(`[LEMBRETE] agendamento ${agend.id}: WhatsApp respondeu ${res.status}`)
+                            continue
+                        }
+                        enviados++
+                        novoLembretes.push(agend.id)
+                        await guardarEnviados(clinica.id, 'lembretes', novoLembretes.slice(-1000))
+                    } catch (e) {
+                        erros++
+                        console.error(`[LEMBRETE] Falha no agendamento ${agend.id}:`, e)
+                    }
+                }
+
+            } catch (e) {
+                erros++
+                console.error(`[LEMBRETE] Erro na clínica ${clinica.id}:`, e)
             }
         }
 

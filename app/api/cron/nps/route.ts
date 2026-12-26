@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { guardarEnviados, podeEnviarSozinho } from '@/lib/envio-automatico'
+import { numeroBloqueado } from '@/lib/numeros-bloqueados'
 import { idiomaDaPaciente } from '@/lib/engine/idioma'
 import { pesquisaNps } from '@/lib/mensagens-paciente'
 
@@ -47,9 +49,11 @@ export async function GET(request: NextRequest) {
                         nomeClinica: true,
                         nomeAssistente: true,
                         evolutionInstance: true,
+                        evolutionApikey: true,
                         status: true,
                         configuracoes: true,
                         idioma: true,
+                        blacklist: true,
                         // Link Google Maps/Review — salvo em configuracoes
                     },
                 },
@@ -60,56 +64,65 @@ export async function GET(request: NextRequest) {
         let pulados = 0
         let erros = 0
 
+        // Uma lista por clínica: cada agendamento traz a sua cópia de
+        // configuracoes, e gravar a partir dela apagava os anteriores.
+        const enviadosDaClinica = new Map<number, string[]>()
+        const ligadas = new Map<number, boolean>()
+
         for (const agend of agendamentos) {
-            const clinica = agend.clinica
-            if (!clinica || clinica.status !== 'ativo') { pulados++; continue }
-            const cfgClinica = (clinica.configuracoes as any) || {}
-            if (!clinica.evolutionInstance || cfgClinica.whatsappStatus !== 'open') { pulados++; continue }
-            if (!agend.telefone) { pulados++; continue }
-
-            // Verificar se NPS já foi enviado (guarda em configuracoes.npsEnviados[])
-            const config = (clinica.configuracoes as any) || {}
-            const npsEnviados: string[] = config.npsEnviados || []
-            if (npsEnviados.includes(agend.id)) { pulados++; continue }
-
-            const nomeIA = clinica.nomeAssistente || 'IARA'
-            const nomeClinica = clinica.nomeClinica || 'Clínica'
-            const primeiroNome = (agend.nomePaciente || 'Cliente').split(' ')[0]
-            const linkGoogle = config.linkGoogleReview || ''
-
-            const idioma = await idiomaDaPaciente(clinica.id, agend.telefone, clinica.idioma)
-            const mensagem = pesquisaNps({ idioma, nome: primeiroNome, nomeIA, nomeClinica, linkGoogle })
-
+            // Erro numa clínica não pode deixar as seguintes sem envio
             try {
-                const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${clinica.evolutionInstance}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'apikey': EVOLUTION_API_KEY,
-                    },
-                    body: JSON.stringify({
-                        number: agend.telefone.replace(/\D/g, ''),
-                        text: mensagem,
-                    }),
-                })
+                const clinica = agend.clinica
+                if (!clinica || clinica.status !== 'ativo') { pulados++; continue }
+                if (!agend.telefone || numeroBloqueado(clinica, agend.telefone)) { pulados++; continue }
 
-                if (res.ok) {
-                    enviados++
-                    // Marcar NPS como enviado nas configurações da clínica
-                    npsEnviados.push(agend.id)
-                    await prisma.clinica.update({
-                        where: { id: clinica.id },
-                        data: {
-                            configuracoes: { ...config, npsEnviados: npsEnviados.slice(-500) },
+                // Verificar se NPS já foi enviado (guarda em configuracoes.npsEnviados[])
+                const config = (clinica.configuracoes as any) || {}
+                if (config.satisfacaoAtiva === false) { pulados++; continue }   // desligada na tela Satisfação
+                const npsEnviados = enviadosDaClinica.get(clinica.id) || [...(config.npsEnviados || [])] as string[]
+                enviadosDaClinica.set(clinica.id, npsEnviados)
+                if (npsEnviados.includes(agend.id)) { pulados++; continue }
+
+                if (!ligadas.has(clinica.id)) ligadas.set(clinica.id, await podeEnviarSozinho('NPS', clinica.id, clinica.evolutionInstance))
+                if (!ligadas.get(clinica.id)) { pulados++; continue }
+
+                const nomeIA = clinica.nomeAssistente || 'IARA'
+                const nomeClinica = clinica.nomeClinica || 'Clínica'
+                const primeiroNome = (agend.nomePaciente || 'Cliente').split(' ')[0]
+                const linkGoogle = config.linkGoogleReview || ''
+
+                const idioma = await idiomaDaPaciente(clinica.id, agend.telefone, clinica.idioma)
+                const mensagem = pesquisaNps({ idioma, nome: primeiroNome, nomeIA, nomeClinica, linkGoogle })
+
+                try {
+                    const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${clinica.evolutionInstance}`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': clinica.evolutionApikey || EVOLUTION_API_KEY,
                         },
+                        body: JSON.stringify({
+                            number: agend.telefone.replace(/\D/g, ''),
+                            text: mensagem,
+                        }),
                     })
-                } else {
+
+                    if (res.ok) {
+                        enviados++
+                        // Marcar NPS como enviado nas configurações da clínica
+                        npsEnviados.push(agend.id)
+                        await guardarEnviados(clinica.id, 'npsEnviados', npsEnviados.slice(-500))
+                    } else {
+                        erros++
+                        console.warn(`[NPS] Erro envio ${agend.telefone}:`, await res.text())
+                    }
+                } catch (e) {
                     erros++
-                    console.warn(`[NPS] Erro envio ${agend.telefone}:`, await res.text())
+                    console.error(`[NPS] Falha ${agend.id}:`, e)
                 }
             } catch (e) {
                 erros++
-                console.error(`[NPS] Falha ${agend.id}:`, e)
+                console.error(`[NPS] Erro na clínica ${agend.clinicaId}:`, e)
             }
         }
 

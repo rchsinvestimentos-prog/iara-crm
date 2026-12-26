@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { whatsappConectado } from '@/lib/envio-automatico'
 import { sendText } from '@/lib/engine/sender'
 import { avisarUmaVez } from '@/lib/engine/aviso-unico'
 import { agoraNaClinica } from '@/lib/engine/horarios'
@@ -44,19 +45,6 @@ export function montarConvite(mensagem: string, nome: string | null, nomeClinica
         .trim()
 }
 
-/**
- * O WhatsApp da clínica está conectado? Quem grava isso é o aviso de conexão,
- * em instancias_clinica. Clínica do fluxo antigo não tem linha lá: a própria
- * tela de Conexões trata como conectada, aqui também.
- */
-async function conectado(clinicaId: number, instancia: string): Promise<boolean> {
-    const linhas = await prisma.$queryRaw<{ status_conexao: string | null }[]>`
-        SELECT status_conexao FROM instancias_clinica
-        WHERE user_id = ${clinicaId} AND evolution_instance = ${instancia} LIMIT 1
-    `
-    return linhas.length === 0 || linhas[0].status_conexao === 'conectado'
-}
-
 /** Uma rodada: no máximo UM convite por clínica. Chamado a cada 15 minutos. */
 export async function convidarSumidas(): Promise<{ enviados: number; erros: number }> {
     const clinicas = await prisma.clinica.findMany({
@@ -83,7 +71,7 @@ export async function convidarSumidas(): Promise<{ enviados: number; erros: numb
         if (hora < 9 || hora >= 20) continue
 
         try {
-            if (!(await conectado(clinica.id, instancia))) {
+            if (!(await whatsappConectado(clinica.id, instancia))) {
                 console.warn(`[Sumidas] clínica ${clinica.id} ligou o convite, mas o WhatsApp está desconectado`)
                 continue
             }

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { guardarEnviados, podeEnviarSozinho } from '@/lib/envio-automatico'
+import { numeroBloqueado } from '@/lib/numeros-bloqueados'
 import { momentoDoPonto } from '@/lib/engine/horarios'
 import type { DadosClinica } from '@/lib/engine/types'
 
@@ -42,6 +44,7 @@ export async function GET(request: NextRequest) {
                 evolutionApikey: true,
                 funcionalidades: true,
                 configuracoes: true,
+                blacklist: true,
                 // Tudo que momentoDoPonto precisa para acertar o horário desta
                 // clínica: o expediente de cada tipo de dia e o fuso dela.
                 horarioSemana: true,
@@ -60,81 +63,90 @@ export async function GET(request: NextRequest) {
         let erros = 0
 
         for (const clinica of clinicas) {
-            // Verificar toggle horario_ponto (default OFF)
-            let funcs: Record<string, boolean> = {}
+            // Erro numa clínica não pode deixar as seguintes sem envio
             try {
-                funcs = typeof clinica.funcionalidades === 'string'
-                    ? JSON.parse(clinica.funcionalidades)
-                    : (clinica.funcionalidades || {})
-            } catch { /* default */ }
-            // Este toggle é OFF por padrão
-            if (funcs.horario_ponto !== true) { pulados++; continue }
+                // Verificar toggle horario_ponto (default OFF)
+                let funcs: Record<string, boolean> = {}
+                try {
+                    funcs = typeof clinica.funcionalidades === 'string'
+                        ? JSON.parse(clinica.funcionalidades)
+                        : (clinica.funcionalidades || {})
+                } catch { /* default */ }
+                // Este toggle é OFF por padrão
+                if (funcs.horario_ponto !== true) { pulados++; continue }
 
-            // Qual mensagem cabe nesta clínica agora
-            const tipo = tipoForcado || momentoDoPonto(clinica as unknown as DadosClinica)
-            if (!tipo) { pulados++; continue }   // não é hora de abrir nem de fechar aqui
-            if (tipo === 'entrada') entradas++; else saidas++
+                // Qual mensagem cabe nesta clínica agora
+                const tipo = tipoForcado || momentoDoPonto(clinica as unknown as DadosClinica)
+                if (!tipo) { pulados++; continue }   // não é hora de abrir nem de fechar aqui
+                if (tipo === 'entrada') entradas++; else saidas++
 
-            const config = (clinica.configuracoes as any) || {}
-            if (config.whatsappStatus !== 'open') { pulados++; continue }
+                const config = (clinica.configuracoes as any) || {}
+                if (!(await podeEnviarSozinho('PONTO', clinica.id, clinica.evolutionInstance))) { pulados++; continue }
 
-            const nomeIA = clinica.nomeAssistente || 'IARA'
-            const nomeClinica = clinica.nomeClinica || 'Clínica'
-            const instanceName = clinica.evolutionInstance!
-            const apiKey = clinica.evolutionApikey || EVOLUTION_API_KEY
+                const nomeIA = clinica.nomeAssistente || 'IARA'
+                const nomeClinica = clinica.nomeClinica || 'Clínica'
+                const instanceName = clinica.evolutionInstance!
+                const apiKey = clinica.evolutionApikey || EVOLUTION_API_KEY
 
-            // Rastrear quem já recebeu ponto hoje
-            const pontoKey = `ponto_${tipo}_${new Date().toISOString().split('T')[0]}`
-            const pontoEnviados: string[] = config[pontoKey] || []
+                // Rastrear quem já recebeu ponto hoje
+                const pontoKey = `ponto_${tipo}_${new Date().toISOString().split('T')[0]}`
+                const pontoEnviados: string[] = config[pontoKey] || []
 
-            // Buscar contatos que conversaram nas últimas 48h (leads quentes)
-            const h48atras = new Date(Date.now() - 48 * 60 * 60 * 1000)
+                // Buscar contatos que conversaram nas últimas 48h (leads quentes)
+                const h48atras = new Date(Date.now() - 48 * 60 * 60 * 1000)
 
-            try {
-                const contatos = await prisma.contato.findMany({
-                    where: {
-                        clinicaId: clinica.id,
-                        updatedAt: { gte: h48atras },
-                        etapa: { notIn: ['bloqueado', 'atendida'] },
-                        telefone: { not: '' },
-                    },
-                    select: { id: true, nome: true, telefone: true },
-                    take: 15, // Limite por clínica
-                })
-
-                for (const contato of contatos) {
-                    if (!contato.telefone) continue
-                    if (pontoEnviados.includes(String(contato.id))) continue
-
-                    const primeiroNome = (contato.nome || '').split(' ')[0] || 'querida'
-
-                    const mensagem = tipo === 'entrada'
-                        ? `Bom dia, ${primeiroNome}! ☀️ Aqui é a ${nomeIA}. A ${nomeClinica} já está aberta e pronta pra te atender! Se quiser agendar algo pra hoje, é só me falar 😊💛`
-                        : `Oi ${primeiroNome}! 🌙 A ${nomeClinica} está encerrando o expediente por hoje. Se precisar de algo amanhã, já pode me mandar mensagem que eu respondo assim que abrirmos! Boa noite 💛✨`
-
-                    try {
-                        const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${instanceName}`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json', 'apikey': apiKey },
-                            body: JSON.stringify({ number: contato.telefone.replace(/\D/g, ''), text: mensagem }),
-                        })
-                        if (res.ok) {
-                            enviados++
-                            pontoEnviados.push(String(contato.id))
-                        } else erros++
-                    } catch { erros++ }
-                }
-
-                // Salvar quem já recebeu
-                if (pontoEnviados.length > 0) {
-                    await prisma.clinica.update({
-                        where: { id: clinica.id },
-                        data: { configuracoes: { ...config, [pontoKey]: pontoEnviados.slice(-500) } },
+                try {
+                    const contatos = await prisma.contato.findMany({
+                        where: {
+                            clinicaId: clinica.id,
+                            ultimoContato: { gte: h48atras },
+                            etapa: { notIn: ['bloqueado', 'atendida'] },
+                            telefone: { not: '' },
+                        },
+                        select: { id: true, nome: true, telefone: true },
+                        take: 15, // Limite por clínica
                     })
+
+                    for (const contato of contatos) {
+                        if (!contato.telefone || numeroBloqueado(clinica, contato.telefone)) continue
+                        if (pontoEnviados.includes(String(contato.id))) continue
+
+                        const primeiroNome = (contato.nome || '').split(' ')[0] || 'querida'
+
+                        const mensagem = tipo === 'entrada'
+                            ? `Bom dia, ${primeiroNome}! ☀️ Aqui é a ${nomeIA}. A ${nomeClinica} já está aberta e pronta pra te atender! Se quiser agendar algo pra hoje, é só me falar 😊💛`
+                            : `Oi ${primeiroNome}! 🌙 A ${nomeClinica} está encerrando o expediente por hoje. Se precisar de algo amanhã, já pode me mandar mensagem que eu respondo assim que abrirmos! Boa noite 💛✨`
+
+                        try {
+                            const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${instanceName}`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'apikey': apiKey },
+                                body: JSON.stringify({ number: contato.telefone.replace(/\D/g, ''), text: mensagem }),
+                            })
+                            if (res.ok) {
+                                enviados++
+                                pontoEnviados.push(String(contato.id))
+                            } else {
+                                erros++
+                                console.error(`[PONTO] clínica ${clinica.id}: WhatsApp respondeu ${res.status}`)
+                            }
+                        } catch (e) {
+                            erros++
+                            console.error(`[PONTO] clínica ${clinica.id}: falha no envio:`, e)
+                        }
+                    }
+
+                    // Salvar quem já recebeu
+                    if (pontoEnviados.length > 0) {
+                        await guardarEnviados(clinica.id, pontoKey, pontoEnviados.slice(-500))
+                    }
+                } catch (e) {
+                    console.error(`[PONTO] Erro clínica ${clinica.id}:`, e)
+                    erros++
                 }
             } catch (e) {
-                console.error(`[PONTO] Erro clínica ${clinica.id}:`, e)
                 erros++
+                console.error(`[PONTO] Erro na clínica ${clinica.id}:`, e)
             }
         }
 

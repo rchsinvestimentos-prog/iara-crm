@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { guardarEnviados } from '@/lib/envio-automatico'
 import { idiomaDaPaciente } from '@/lib/engine/idioma'
 import { lembreteDuasHoras } from '@/lib/mensagens-paciente'
 
@@ -54,6 +55,10 @@ export async function GET(request: NextRequest) {
         let pulados = 0
         let erros = 0
 
+        // Uma lista por clínica: gravar a partir da cópia de cada agendamento
+        // apagava o anterior, que recebia o lembrete de novo 30 min depois.
+        const enviadosDaClinica = new Map<number, string[]>()
+
         for (const ag of agendamentos) {
             // Montar datetime real do agendamento
             const agDateTime = new Date(`${ag.data.toISOString().split('T')[0]}T${ag.horario}:00`)
@@ -72,7 +77,8 @@ export async function GET(request: NextRequest) {
 
             // Verificar se já enviou lembrete 2h (via campo no agendamento)
             const config = (ag.clinica.configuracoes as any) || {}
-            const lembretes2h: string[] = config.lembretes_2h || []
+            const lembretes2h = enviadosDaClinica.get(ag.clinica.id) || [...(config.lembretes_2h || [])] as string[]
+            enviadosDaClinica.set(ag.clinica.id, lembretes2h)
             if (lembretes2h.includes(ag.id)) { pulados++; continue }
 
             if (!ag.clinica.evolutionInstance || !ag.telefone) { pulados++; continue }
@@ -95,11 +101,8 @@ export async function GET(request: NextRequest) {
                 if (res.ok) {
                     enviados++
                     // Marcar como enviado
-                    const novoLembretes = [...lembretes2h, ag.id].slice(-500)
-                    await prisma.clinica.update({
-                        where: { id: ag.clinica.id },
-                        data: { configuracoes: { ...config, lembretes_2h: novoLembretes } },
-                    })
+                    lembretes2h.push(ag.id)
+                    await guardarEnviados(ag.clinica.id, 'lembretes_2h', lembretes2h.slice(-500))
                 }
                 else erros++
             } catch { erros++ }

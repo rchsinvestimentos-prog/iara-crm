@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { criarLinkDaAnamnese } from '@/lib/anamnese-prova'
 import { prisma } from '@/lib/prisma'
+import { guardarEnviados } from '@/lib/envio-automatico'
 import { sendText } from '@/lib/engine/sender'
 
 const CRON_SECRET = process.env.CRON_SECRET || ''
@@ -69,7 +70,7 @@ export async function GET(request: NextRequest) {
                 for (const ag of agendamentosAmanha) {
                     // Verificar se já enviamos lembrete no log (salvamos no Json configuracoes da clínica)
                     const configClinica = (clinica.configuracoes as any) || {}
-                    const lembretesEnviados = configClinica.lembretesAnamnese || []
+                    const lembretesEnviados = (configClinica.lembretesAnamnese ??= [])
                     if (lembretesEnviados.includes(ag.id)) continue
 
                     // Buscar se o procedimento tem alguma ficha de anamnese vinculada
@@ -109,15 +110,8 @@ export async function GET(request: NextRequest) {
                         // Gravar no histórico de conversas
                         await registrarHistoricoConversa(cid, ag.telefone, msg, clinica.nomeClinica || clinica.nome || 'IARA')
                         // Logar envio de lembrete
-                        await prisma.clinica.update({
-                            where: { id: cid },
-                            data: {
-                                configuracoes: {
-                                    ...configClinica,
-                                    lembretesAnamnese: [...lembretesEnviados, ag.id]
-                                }
-                            }
-                        })
+                        lembretesEnviados.push(ag.id)
+                        await guardarEnviados(cid, 'lembretesAnamnese', lembretesEnviados)
                     } else {
                         totalErros++
                     }
@@ -143,7 +137,7 @@ export async function GET(request: NextRequest) {
 
                 for (const ag of agendamentosHoje) {
                     const configClinica = (clinica.configuracoes as any) || {}
-                    const lembretesDia = configClinica.lembretesDia || []
+                    const lembretesDia = (configClinica.lembretesDia ??= [])
                     if (lembretesDia.includes(ag.id)) continue
 
                     let msg = configLembreteDia.mensagem
@@ -156,15 +150,8 @@ export async function GET(request: NextRequest) {
                     if (sent) {
                         totalEnviados++
                         await registrarHistoricoConversa(cid, ag.telefone, msg, clinica.nomeClinica || clinica.nome || 'IARA')
-                        await prisma.clinica.update({
-                            where: { id: cid },
-                            data: {
-                                configuracoes: {
-                                    ...configClinica,
-                                    lembretesDia: [...lembretesDia, ag.id]
-                                }
-                            }
-                        })
+                        lembretesDia.push(ag.id)
+                        await guardarEnviados(cid, 'lembretesDia', lembretesDia)
                     } else {
                         totalErros++
                     }
@@ -190,7 +177,7 @@ export async function GET(request: NextRequest) {
 
                 for (const ag of agendamentosOntem) {
                     const configClinica = (clinica.configuracoes as any) || {}
-                    const lembretesPos = configClinica.lembretesPos || []
+                    const lembretesPos = (configClinica.lembretesPos ??= [])
                     if (lembretesPos.includes(ag.id)) continue
 
                     let msg = configPos24.mensagem
@@ -201,15 +188,8 @@ export async function GET(request: NextRequest) {
                     if (sent) {
                         totalEnviados++
                         await registrarHistoricoConversa(cid, ag.telefone, msg, clinica.nomeClinica || clinica.nome || 'IARA')
-                        await prisma.clinica.update({
-                            where: { id: cid },
-                            data: {
-                                configuracoes: {
-                                    ...configClinica,
-                                    lembretesPos: [...lembretesPos, ag.id]
-                                }
-                            }
-                        })
+                        lembretesPos.push(ag.id)
+                        await guardarEnviados(cid, 'lembretesPos', lembretesPos)
                     } else {
                         totalErros++
                     }
@@ -239,8 +219,8 @@ export async function GET(request: NextRequest) {
 
                 for (const ag of agendamentosPassados) {
                     const configClinica = (clinica.configuracoes as any) || {}
-                    const retornosEnviados = configClinica.retornosEnviados || {}
-                    const chavesEnviadas = retornosEnviados[tipo] || []
+                    const retornosEnviados = (configClinica.retornosEnviados ??= {})
+                    const chavesEnviadas = (retornosEnviados[tipo] ??= [])
                     if (chavesEnviadas.includes(ag.id)) continue
 
                     // Para retorno_30d, filtrar apenas se o procedimento do agendamento estiver na lista selecionada
@@ -263,19 +243,8 @@ export async function GET(request: NextRequest) {
                         await registrarHistoricoConversa(cid, ag.telefone, msg, clinica.nomeClinica || clinica.nome || 'IARA')
                         
                         // Atualizar a lista de enviados
-                        const novaLista = [...chavesEnviadas, ag.id]
-                        await prisma.clinica.update({
-                            where: { id: cid },
-                            data: {
-                                configuracoes: {
-                                    ...configClinica,
-                                    retornosEnviados: {
-                                        ...retornosEnviados,
-                                        [tipo]: novaLista
-                                    }
-                                }
-                            }
-                        })
+                        chavesEnviadas.push(ag.id)
+                        await guardarEnviados(cid, 'retornosEnviados', retornosEnviados)
                     } else {
                         totalErros++
                     }
