@@ -1,7 +1,8 @@
 'use client'
 
 import React from 'react'
-import { X, ShieldCheck, Printer, FileText, CheckCircle2 } from 'lucide-react'
+import { X, ShieldCheck, Printer, FileText } from 'lucide-react'
+import ConferenciaDaFicha from './ConferenciaDaFicha'
 import { horaNoFuso, useFusoClinica } from '@/lib/fuso-clinica'
 
 interface FichaData {
@@ -107,15 +108,13 @@ export default function CertificadoAssinatura({ ficha, onClose }: CertificadoAss
                                     ) : (
                                         <div className="h-20 flex items-center justify-center text-gray-400 italic text-xs">Sem rubrica</div>
                                     )}
-                                    <div className="mt-2 flex items-center gap-1 text-[9px] font-bold text-green-600 uppercase tracking-widest bg-green-50 dark:bg-green-500/10 print:bg-white px-2.5 py-0.5 rounded-full border border-green-200 dark:border-green-500/30">
-                                        <CheckCircle2 size={10} /> Autenticado
-                                    </div>
+                                    <div className="mt-2 max-w-[170px]"><ConferenciaDaFicha fichaId={ficha.id} /></div>
                                 </div>
                             </div>
                         </div>
                         
                         <p className="text-[9px] text-gray-400 dark:text-gray-500 print:text-gray-500 mt-6 text-center leading-relaxed">
-                            Este documento foi assinado eletronicamente. As evidências técnicas coletadas (IP, Data, Geometria da Assinatura, Selfie de Validação e Criptografia Hash) garantem sua integridade e autoria, possuindo validade jurídica conforme a legislação vigente sobre assinaturas eletrônicas.
+                            Este documento foi assinado eletronicamente. As evidências técnicas coletadas (IP, Data, Geometria da Assinatura, Selfie de Validação e Criptografia Hash) servem como prova da assinatura. O resultado da conferência acima mostra se o conteúdo continua o mesmo.
                         </p>
                     </div>
                 </div>

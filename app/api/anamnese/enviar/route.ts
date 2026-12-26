@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { criarLinkDaAnamnese } from '@/lib/anamnese-prova'
 
 export async function POST(request: NextRequest) {
     try {
@@ -69,8 +70,7 @@ export async function POST(request: NextRequest) {
         }
 
         // 4. Gerar o link de anamnese seguro
-        const baseUrl = process.env.NEXTAUTH_URL || 'https://app.iara.click'
-        const linkAnamnese = `${baseUrl}/anamnese/${modeloId}?contatoId=${contato.id}`
+        const linkAnamnese = criarLinkDaAnamnese(modelo.id, contato.id)
 
         // 5. Preparar mensagem
         let textoMensagem = mensagemCustomizada || modelo.mensagemEnvio || 'Olá! Por favor, preencha sua Ficha de Anamnese pelo link seguro: {link_anamnese}'

@@ -1,6 +1,7 @@
 'use client'
 
 import { horaNoFuso } from '@/lib/fuso-clinica'
+import QrCode from '@/components/QrCode'
 import { useEffect, useState, useRef } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
 import { ShieldCheck, FileText, CheckCircle2, ChevronRight, AlertCircle, RefreshCw, Sparkles, Send, Camera, Smartphone, X, Printer } from 'lucide-react'
@@ -29,8 +30,7 @@ export default function PublicAnamnesePage() {
     const params = useParams()
     const searchParams = useSearchParams()
     const modeloId = params?.id as string
-    const contatoIdStr = searchParams?.get('contatoId')
-    const contatoId = contatoIdStr ? Number(contatoIdStr) : null
+    const codigo = searchParams?.get('c') || ''
 
     const [modelo, setModelo] = useState<ModeloAnamnese | null>(null)
     const [clinica, setClinica] = useState<ClinicaInfo | null>(null)
@@ -151,9 +151,10 @@ export default function PublicAnamnesePage() {
 
         const fetchQuestions = async () => {
             try {
-                const res = await fetch(`/api/anamnese/publico/${modeloId}`)
+                const res = await fetch(`/api/anamnese/publico/${modeloId}?c=${encodeURIComponent(codigo)}`)
                 if (!res.ok) {
-                    throw new Error('Ficha de anamnese não encontrada ou inativa.')
+                    const falha = await res.json().catch(() => null)
+                    throw new Error(falha?.error || 'Ficha de anamnese não encontrada ou inativa.')
                 }
                 const data = await res.json()
                 setModelo(data.modelo)
@@ -179,7 +180,7 @@ export default function PublicAnamnesePage() {
         }
 
         fetchQuestions()
-    }, [modeloId])
+    }, [modeloId, codigo])
 
     // Ajustar tamanho do canvas de assinatura para alta resolução
     useEffect(() => {
@@ -306,11 +307,6 @@ export default function PublicAnamnesePage() {
     // Enviar formulário
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!contatoId) {
-            alert('Identificação do contato ausente na URL (?contatoId=...)')
-            return
-        }
-
         // Validar campos obrigatórios
         const errors: Record<string, string> = {}
         modelo?.perguntas.forEach(q => {
@@ -358,7 +354,7 @@ export default function PublicAnamnesePage() {
             const assinaturaPng = canvas ? canvas.toDataURL('image/png') : ''
 
             const body = {
-                contatoId,
+                codigo,
                 respostas,
                 assinaturaPng,
                 selfiePng,
@@ -805,14 +801,10 @@ export default function PublicAnamnesePage() {
                                         
                                         {currentUrl ? (
                                             <div className="bg-white p-2.5 rounded-xl border dark:border-white/10 shadow-sm flex items-center justify-center">
-                                                <img
-                                                    src={`https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(currentUrl)}`}
-                                                    alt="Escanear Prontuário no Celular"
-                                                    className="w-[110px] h-[110px]"
-                                                />
+                                                <QrCode texto={currentUrl} titulo="QR code para abrir a ficha no celular" className="w-[180px] h-[180px]" />
                                             </div>
                                         ) : (
-                                            <div className="w-[110px] h-[110px] bg-slate-100 dark:bg-black/20 rounded-xl animate-pulse" />
+                                            <div className="w-[180px] h-[180px] bg-slate-100 dark:bg-black/20 rounded-xl animate-pulse" />
                                         )}
                                         <span className="text-[9px] text-[#D99773] font-semibold">Aponte a câmera do seu celular</span>
                                     </div>

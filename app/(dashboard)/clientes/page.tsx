@@ -790,11 +790,37 @@ export default function ClientesPage() {
         }
     }
 
-    const handleGenerateAnamneseLink = (modeloId: string) => {
+    const handleGenerateAnamneseLink = async (modeloId: string) => {
         if (!activeContato) return
-        const link = `${window.location.origin}/anamnese/${modeloId}?contatoId=${activeContato.id}`
-        navigator.clipboard.writeText(link)
-        alert('Link da Ficha copiado para a Área de Transferência! Compartilhe pelo WhatsApp com a paciente.')
+        const pedido: Promise<string> = fetch('/api/anamnese/link', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ modeloId, contatoId: activeContato.id }),
+        }).then(async r => {
+            const d = await r.json().catch(() => ({}))
+            if (!r.ok || !d.link) throw new Error(d.error || 'Não consegui criar o link agora. Tente de novo.')
+            return d.link
+        })
+        try {
+            // O Safari só deixa copiar se a cópia começar no próprio clique,
+            // por isso ela recebe o pedido em andamento.
+            if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+                await navigator.clipboard.write([new ClipboardItem({
+                    'text/plain': pedido.then(l => new Blob([l], { type: 'text/plain' })),
+                })])
+            } else {
+                await navigator.clipboard.writeText(await pedido)
+            }
+            alert('Link copiado! Ele é só desta paciente, vale 30 dias e serve para uma assinatura.')
+        } catch (errCopia) {
+            try {
+                const link = await pedido
+                console.warn('[Anamnese] Cópia automática falhou:', errCopia)
+                window.prompt('Copie o link da ficha:', link)
+            } catch (err) {
+                alert(err instanceof Error ? err.message : 'Não consegui criar o link agora. Tente de novo.')
+            }
+        }
     }
 
     const handleSaveMedia = async (base64Image: string, mediaTitle?: string, mediaNotes?: string) => {

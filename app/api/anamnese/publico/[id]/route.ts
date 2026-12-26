@@ -2,10 +2,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { fazerBackupNoGoogleDrive } from '@/lib/google-drive'
 import { z } from 'zod'
-import crypto from 'crypto'
+import { lerCodigoDoLink, selarFicha } from '@/lib/anamnese-prova'
+
+const JA_ASSINADA = 'Sua ficha já foi assinada e a clínica já recebeu. Se precisar mudar algo, peça um link novo.'
+const LINK_RUIM = {
+    invalido: 'Este link não é válido.',
+    vencido: 'Este link venceu.',
+}
 
 const SubmitAnamneseSchema = z.object({
-    contatoId: z.number().int(),
+    codigo: z.string(), // código assinado que vem no link (?c=)
     respostas: z.record(z.string(), z.any()), // {perguntaId: resposta}
     assinaturaPng: z.string(), // Base64 da assinatura
     selfiePng: z.string().optional(), // Selfie do paciente em Base64
@@ -20,6 +26,8 @@ export async function GET(
 ) {
     try {
         const { id } = await context.params
+        const link = lerCodigoDoLink(id, request.nextUrl.searchParams.get('c'))
+        if (!link.ok) return NextResponse.json({ error: LINK_RUIM[link.motivo] }, { status: 410 })
 
         const modelo = await prisma.modeloAnamnese.findUnique({
             where: { id },
@@ -35,6 +43,10 @@ export async function GET(
         if (!modelo || !modelo.ativo) {
             return NextResponse.json({ error: 'Ficha de anamnese não encontrada ou inativa' }, { status: 404 })
         }
+
+        // Avisa antes de ela responder tudo de novo
+        const jaAssinada = await prisma.fichaPreenchida.findUnique({ where: { id: link.fichaId }, select: { id: true } })
+        if (jaAssinada) return NextResponse.json({ error: JA_ASSINADA }, { status: 410 })
 
         // Buscar dados básicos da clínica para exibir na página (ex: Logo, nome)
         const clinica = await prisma.clinica.findUnique({
@@ -74,6 +86,9 @@ export async function POST(
         const body = await request.json()
         const validated = SubmitAnamneseSchema.parse(body)
 
+        const link = lerCodigoDoLink(modeloId, validated.codigo)
+        if (!link.ok) return NextResponse.json({ error: LINK_RUIM[link.motivo] }, { status: 410 })
+
         // 1. Validar modelo e contato
         const modelo = await prisma.modeloAnamnese.findUnique({
             where: { id: modeloId }
@@ -82,10 +97,9 @@ export async function POST(
             return NextResponse.json({ error: 'Modelo de anamnese não encontrado' }, { status: 404 })
         }
 
-        // O contato precisa ser da clínica dona do modelo: antes dava para
-        // assinar uma ficha em nome de paciente de outra clínica.
+        // A paciente vem do link assinado, nunca do que o navegador diz.
         const contato = await prisma.contato.findFirst({
-            where: { id: validated.contatoId, clinicaId: modelo.clinicaId }
+            where: { id: link.contatoId, clinicaId: modelo.clinicaId }
         })
         if (!contato) {
             return NextResponse.json({ error: 'Paciente não encontrado no CRM' }, { status: 404 })
@@ -102,33 +116,30 @@ export async function POST(
         const userAgent = (request.headers.get('user-agent') || 'Desconhecido').substring(0, 500)
         const dataAssinatura = new Date()
 
-        // 3. Gerar Hash de Integridade Criptográfica (SHA-256)
-        const payloadString = JSON.stringify({
-            contatoId: validated.contatoId,
-            respostas: validated.respostas,
+        // 3. Selar e gravar. O número da ficha sai do link: se o mesmo link for
+        // enviado duas vezes, o banco recusa a segunda.
+        const dados = {
+            id: link.fichaId,
+            clinicaId: modelo.clinicaId,
+            contatoId: contato.id,
+            titulo: modelo.titulo,
+            respostas: validated.respostas as any,
             assinaturaPng: validated.assinaturaPng,
-            selfiePng: validated.selfiePng || '',
+            selfiePng: validated.selfiePng || null,
             ipOrigem,
             userAgent,
-            dataAssinatura: dataAssinatura.toISOString(),
-        })
-        const hashIntegridade = crypto.createHash('sha256').update(payloadString).digest('hex')
-
-        // 4. Salvar ficha preenchida na base local
-        const ficha = await prisma.fichaPreenchida.create({
-            data: {
-                clinicaId: modelo.clinicaId,
-                contatoId: validated.contatoId,
-                titulo: modelo.titulo,
-                respostas: validated.respostas as any,
-                assinaturaPng: validated.assinaturaPng,
-                selfiePng: validated.selfiePng || null,
-                ipOrigem,
-                userAgent,
-                hashIntegridade,
-                dataAssinatura,
+            dataAssinatura,
+        }
+        const hashIntegridade = selarFicha(dados)
+        let ficha
+        try {
+            ficha = await prisma.fichaPreenchida.create({ data: { ...dados, hashIntegridade } })
+        } catch (err) {
+            if ((err as { code?: string })?.code === 'P2002') {
+                return NextResponse.json({ error: JA_ASSINADA }, { status: 409 })
             }
-        })
+            throw err
+        }
 
         // 5. Iniciar upload de backup em PDF no Google Drive em segundo plano (se houver PDF em base64 fornecido pelo client)
         if (validated.pdfBase64) {

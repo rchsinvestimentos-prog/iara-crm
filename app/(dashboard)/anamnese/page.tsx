@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import SomentePro from '@/components/SomentePro'
+import ConferenciaDaFicha from '@/components/ConferenciaDaFicha'
 import { horaNoFuso, useFusoClinica } from '@/lib/fuso-clinica'
 import { 
     Stethoscope, Plus, ClipboardList, Eye, Trash2, Edit2, 
@@ -913,6 +914,7 @@ export default function AnamnesePage() {
                                     Evidências Legais de Integridade
                                 </h3>
                                 <div className="p-4 rounded-2xl space-y-2" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px dashed var(--border-hover)' }}>
+                                    <ConferenciaDaFicha fichaId={viewFicha.id} />
                                     <div className="grid grid-cols-2 gap-2 text-[10px]">
                                         <p style={{ color: 'var(--text-muted)' }}>Endereço IP de origem:</p>
                                         <p className="font-semibold text-right" style={{ color: 'var(--text-primary)' }}>{viewFicha.ipOrigem}</p>

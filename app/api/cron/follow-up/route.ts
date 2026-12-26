@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { criarLinkDaAnamnese } from '@/lib/anamnese-prova'
 import { prisma } from '@/lib/prisma'
 import { sendText } from '@/lib/engine/sender'
 
@@ -86,8 +87,14 @@ export async function GET(request: NextRequest) {
 
                     if (!modeloVinculado) continue
 
-                    // Gerar o link seguro
-                    const linkAnamnese = `${process.env.NEXTAUTH_URL || 'http://localhost:3333'}/anamnese/${modeloVinculado.id}?contatoId=${ag.contatoId}`
+                    // O link é de uma paciente só. Agendamento sem paciente ligada
+                    // não tem para quem criar.
+                    if (!ag.contatoId) {
+                        console.warn(`[Cron Follow-up] Agendamento ${ag.id} (clínica ${cid}) sem paciente ligada: ficha de anamnese não enviada`)
+                        totalErros++
+                        continue
+                    }
+                    const linkAnamnese = criarLinkDaAnamnese(modeloVinculado.id, ag.contatoId)
 
                     // Format message
                     const primeiroNome = ag.nomePaciente.split(' ')[0]
