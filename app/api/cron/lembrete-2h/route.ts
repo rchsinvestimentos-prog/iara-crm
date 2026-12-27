@@ -1,3 +1,4 @@
+import { configDoAplicativo } from '@/lib/aplicativo'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { guardarEnviados, minutosAteConsulta } from '@/lib/envio-automatico'
@@ -86,6 +87,9 @@ export async function GET(request: NextRequest) {
             enviadosDaClinica.set(ag.clinica.id, lembretes2h)
             if (lembretes2h.includes(ag.id)) { pulados++; continue }
 
+            // Pedido do aplicativo que a clínica ainda não aprovou não é consulta marcada.
+            if (ag.origem === 'link_publico' && ag.status === 'pendente' && configDoAplicativo(ag.clinica.configuracoes).aprovar) { pulados++; continue }
+
             if (!ag.clinica.evolutionInstance || !ag.telefone) { pulados++; continue }
 
             const nomeIA = ag.clinica.nomeAssistente || 'IARA'
@@ -94,7 +98,7 @@ export async function GET(request: NextRequest) {
             const primeiroNome = (ag.nomePaciente || 'Cliente').split(' ')[0]
             const hora = ag.horario
 
-            const mensagem = lembreteDuasHoras({ idioma, nome: primeiroNome, nomeIA, nomeClinica, hora, linkMaps: ag.clinica.linkMaps })
+            const mensagem = lembreteDuasHoras({ idioma, nome: primeiroNome, nomeIA, nomeClinica, hora, linkMaps: ag.clinica.linkMaps, semApresentar: ag.origem === 'link_publico' })
 
             try {
                 const apiKey = ag.clinica.evolutionApikey || EVOLUTION_API_KEY

@@ -246,6 +246,11 @@ model Profissional {
   chavePix        String? @map("chave_pix") @db.VarChar(200)
   linkPagamento   String? @map("link_pagamento") @db.VarChar(500)
 
+  // Aplicativo da paciente (lib/aplicativo.ts). Gravados só por /api/aplicativo.
+  noAplicativo Boolean @default(true) @map("no_aplicativo")
+  experiencia  String? @db.VarChar(120) // "9 anos cuidando de pele"
+  atendimento  String? @db.Text // como é o atendimento dela
+
   // Controle
   isDono    Boolean  @default(false) @map("is_dono")
   ativo     Boolean  @default(true)
@@ -310,6 +315,10 @@ model Procedimento {
   // Lido e gravado só por /api/procedimentos/[id]/anexos, para o PUT do
   // procedimento não apagar os anexos.
   anexos          Json?     @default("[]") @map("anexos") @db.JsonB
+  // Aplicativo da paciente (lib/aplicativo.ts). Gravados só por /api/aplicativo.
+  noAplicativo    Boolean   @default(true) @map("no_aplicativo")
+  cuidadosAntes   String?   @map("cuidados_antes") @db.Text // vai na confirmação do horário
+  trabalhos       Json?     @default("[]") @map("trabalhos") @db.JsonB // antes e depois, fotos e vídeos do resultado
   ativo           Boolean?  @default(true)
   createdAt       DateTime? @default(now()) @map("created_at")
 

@@ -27,8 +27,16 @@ export function horaCurta(data: Date, idioma: string | null | undefined): string
     return data.toLocaleTimeString(localeDoIdioma(idioma), { hour: '2-digit', minute: '2-digit' })
 }
 
-export function lembreteVespera(p: Base & { dia: string; hora: string; linkMaps: string }): string {
+/** Quem marcou sozinha pelo aplicativo pode nunca ter falado com a IARA: a mensagem é da clínica, sem apresentação. */
+type Apresentacao = { semApresentar?: boolean }
+
+export function lembreteVespera(p: Base & Apresentacao & { dia: string; hora: string; linkMaps: string }): string {
     const maps = p.linkMaps ? `\n📍 ${p.linkMaps}` : ''
+    if (p.semApresentar) switch (linguaDoIdioma(p.idioma)) {
+        case 'es': return `¡Hola, ${p.nome}! 😊 Te recordamos tu cita de mañana en ${p.nomeClinica} 📅\n\n🗓 *${p.dia}* a las *${p.hora}*${maps}\n\nSi necesitas cambiarla o tienes cualquier duda, responde por aquí 💛`
+        case 'en': return `Hi ${p.nome}! 😊 A quick reminder about your appointment tomorrow at ${p.nomeClinica} 📅\n\n🗓 *${p.dia}* at *${p.hora}*${maps}\n\nIf you need to reschedule or have any questions, just reply here 💛`
+        default: return `Oi ${p.nome}! 😊 Passando para lembrar do seu horário de amanhã na ${p.nomeClinica} 📅\n\n🗓 *${p.dia}* às *${p.hora}*${maps}\n\nSe precisar remarcar ou tiver alguma dúvida, é só responder aqui 💛`
+    }
     switch (linguaDoIdioma(p.idioma)) {
         case 'es': return `¡Hola, ${p.nome}! 😊 Soy ${p.nomeIA}, de ${p.nomeClinica}.
 
@@ -54,8 +62,13 @@ Se precisar remarcar ou tiver alguma dúvida, é só falar aqui! 💛`
     }
 }
 
-export function lembreteDuasHoras(p: Base & { hora: string; linkMaps: string | null }): string {
+export function lembreteDuasHoras(p: Base & Apresentacao & { hora: string; linkMaps: string | null }): string {
     const maps = p.linkMaps ? `📍 ${p.linkMaps}\n` : ''
+    if (p.semApresentar) switch (linguaDoIdioma(p.idioma)) {
+        case 'es': return `¡Hola, ${p.nome}! 😊 Tu cita en ${p.nomeClinica} es *dentro de 2 horas* (a las *${p.hora}*) ⏰\n\n${maps}Si necesitas algo, responde por aquí 💛`
+        case 'en': return `Hi ${p.nome}! 😊 Your appointment at ${p.nomeClinica} is *in 2 hours* (at *${p.hora}*) ⏰\n\n${maps}If you need anything, just reply here 💛`
+        default: return `Oi ${p.nome}! 😊 Seu horário na ${p.nomeClinica} é *daqui a 2 horas* (às *${p.hora}*) ⏰\n\n${maps}Se precisar de algo, é só responder aqui 💛`
+    }
     switch (linguaDoIdioma(p.idioma)) {
         case 'es': return `¡Hola, ${p.nome}! 😊 Soy ${p.nomeIA}, de ${p.nomeClinica}.
 

@@ -219,33 +219,26 @@ Não invente nada além disso e não use marcadores entre colchetes.`
             // grava no banco, move o contato no CRM e devolve o link .ics.
             const comMarcador = `${resposta.texto}\n[AGENDAR: ${procedimento} | ${data} | ${hora} | ${minutos}${profissionalId ? ` | ${profissionalId}` : ''}]`
 
-            const textoFinal = await calendar.processarAgendamentos(
+            const { texto: textoFinal, criados, recusas } = await calendar.marcarDaResposta(
                 clinica.id,
                 comMarcador,
                 clinica as unknown as DadosClinica,
                 contato.nome || 'Paciente',
-                contato.telefone
+                contato.telefone,
+                { porta: 'painel' }, // quem escolheu o horário foi a doutora
             )
 
-            // Se o marcador continuou lá, o agendamento não foi criado — não
-            // adianta mandar "está confirmado" pra cliente.
-            if (textoFinal.includes('[AGENDAR:')) {
+            // Não gravou: não adianta mandar "está confirmado" para a cliente.
+            if (recusas.length || !criados.length) {
+                const ocupado = recusas[0]?.motivo === 'ocupado'
                 return NextResponse.json(
-                    { error: 'Não consegui criar o agendamento. Confira se existe profissional cadastrado.' },
-                    { status: 500 }
+                    { error: ocupado ? 'Já existe outra consulta neste horário. Escolha outro.' : 'Não consegui criar o agendamento. Confira a data, o horário e se existe profissional cadastrada.' },
+                    { status: ocupado ? 409 : 500 }
                 )
             }
 
             // O sinal já foi pago — é por isso que a doutora aprovou.
-            await prisma.agendamento.updateMany({
-                where: {
-                    clinicaId: clinica.id,
-                    telefone: contato.telefone,
-                    data: new Date(ano, mes - 1, dia),
-                    horario: hora,
-                },
-                data: { pixPago: true },
-            })
+            await prisma.agendamento.updateMany({ where: { id: { in: criados.map(c => c.id) } }, data: { pixPago: true } })
 
             const enviado = await sender.sendText({
                 instancia: clinica.evolutionInstance,

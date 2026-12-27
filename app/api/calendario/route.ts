@@ -2,11 +2,22 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import {
-    createCalendarEventForProfissional,
-    updateCalendarEventForProfissional,
-    deleteCalendarEventForProfissional,
-} from '@/lib/google-calendar'
+import type { Prisma } from '@prisma/client'
+import { avisarRespostaDaClinica, diaDo, espelharLaFora } from '@/lib/agenda/depois'
+import { anotar, quemE } from '@/lib/agenda/pendencias'
+import { marcar, remarcar, type Recusa } from '@/lib/agenda/reserva'
+
+const NAO_ESPELHOU = 'Salvei aqui, mas não consegui atualizar o Google/Apple Agenda. Confira por lá.'
+const NAO_AVISOU = 'Salvei, mas não consegui avisar a paciente pelo WhatsApp. Avise você, por favor.'
+const BLOQUEADA = 'Salvei. Esta paciente está na sua lista de números bloqueados, então não mandei mensagem para ela.'
+const profissionalResumo = { select: { id: true, nome: true, especialidade: true } }
+const STATUS = ['pendente', 'confirmado', 'realizado', 'cancelado', 'reagendado', 'noshow']
+
+function recusou(r: Recusa) {
+    const error = r.motivo === 'ocupado' ? 'Já existe outra consulta neste horário'
+        : r.motivo === 'profissional' ? 'Profissional não encontrada ou desligada' : 'Confira a data e o horário'
+    return NextResponse.json({ error, motivo: r.motivo, sugestoes: r.sugestoes }, { status: 409 })
+}
 
 // GET /api/calendario — Lista agendamentos com filtros
 export async function GET(request: Request) {
@@ -60,235 +71,135 @@ export async function GET(request: Request) {
     }
 }
 
-// POST /api/calendario — Criar agendamento (+ sync Google Calendar)
+// POST /api/calendario — a clínica marca pelo painel
 export async function POST(request: Request) {
     try {
         const session = await getServerSession(authOptions)
         if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-
         const clinicaId = await getClinicaId(session)
         if (!clinicaId) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
 
-        const body = await request.json()
-        const { profissionalId, nomePaciente, telefone, procedimento, data, horario, duracao, valor, observacao, contatoId } = body
-
+        const { profissionalId, nomePaciente, telefone, procedimento, data, horario, duracao, valor, observacao, contatoId } = await request.json()
         if (!profissionalId || !nomePaciente || !telefone || !procedimento || !data || !horario) {
-            return NextResponse.json({ error: 'Campos obrigatórios: profissionalId, nomePaciente, telefone, procedimento, data, horario' }, { status: 400 })
+            return NextResponse.json({ error: 'Preencha profissional, nome, telefone, procedimento, data e horário' }, { status: 400 })
+        }
+        const daqui = await prisma.profissional.findFirst({ where: { id: profissionalId, clinicaId }, select: { id: true } })
+        if (!daqui) return NextResponse.json({ error: 'Profissional não encontrada' }, { status: 404 })
+
+        if (contatoId && !(await prisma.contato.findFirst({ where: { id: Number(contatoId), clinicaId }, select: { id: true } }))) {
+            return NextResponse.json({ error: 'Contato não encontrado' }, { status: 404 })
         }
 
-        // Verifica conflito de horário
-        const conflito = await prisma.agendamento.findFirst({
-            where: {
-                profissionalId,
-                data: new Date(data),
-                horario,
-                status: { notIn: ['cancelado', 'reagendado'] }
-            }
+        const r = await marcar({
+            porta: 'painel', profissionalId, nomePaciente, telefone, procedimento, data: String(data).slice(0, 10), horario,
+            duracao: Number(duracao) || 30, valor: valor || null, observacao: observacao || null, contatoId: contatoId || null,
+            origem: 'painel', status: 'pendente',
         })
-
-        if (conflito) {
-            return NextResponse.json({ error: 'Horário já ocupado por outro agendamento' }, { status: 409 })
-        }
-
-        // =========================================
-        // 1. Sync: Criar evento no Google Calendar
-        // =========================================
-        let googleEventId: string | null = null
-        try {
-            const duracaoMin = duracao || 30
-            const startDateTime = `${data}T${horario}:00`
-            const endDate = new Date(`${data}T${horario}:00`)
-            endDate.setMinutes(endDate.getMinutes() + duracaoMin)
-            const endDateTime = endDate.toISOString().split('.')[0]
-
-            const evento = await createCalendarEventForProfissional(profissionalId, {
-                summary: `${procedimento} — ${nomePaciente}`,
-                description: `Agendado pelo painel IARA.\nCliente: ${nomePaciente}\nTelefone: ${telefone}\nProcedimento: ${procedimento}\nDuração: ${duracaoMin}min`,
-                startDateTime,
-                endDateTime,
-            })
-
-            if (evento?.id) {
-                googleEventId = evento.id
-                console.log(`[Calendario API] ✅ Google Calendar sync: ${googleEventId}`)
-            }
-        } catch (err) {
-            console.error('[Calendario API] ⚠️ Google Calendar sync falhou (continuando):', err)
-        }
-
-        // =========================================
-        // 2. Criar agendamento interno
-        // =========================================
-        const agendamento = await prisma.agendamento.create({
-            data: {
-                clinicaId,
-                profissionalId,
-                nomePaciente,
-                telefone,
-                procedimento,
-                data: new Date(data),
-                horario,
-                duracao: duracao || 30,
-                valor: valor || null,
-                observacao: observacao || null,
-                contatoId: contatoId || null,
-                origem: 'painel',
-                status: 'pendente',
-                googleEventId,
-            },
-            include: {
-                profissional: {
-                    select: { id: true, nome: true, especialidade: true }
-                }
-            }
-        })
-
-        return NextResponse.json(agendamento, { status: 201 })
+        if (!r.ok) return recusou(r)
+        const fora = r.repetido ? 'ok' : await espelharLaFora(r.agendamento)
+        if (fora === 'falhou') await anotar(quemE(r.agendamento), ['naoGravei'])
+        const agendamento = await prisma.agendamento.findUniqueOrThrow({ where: { id: r.agendamento.id }, include: { profissional: profissionalResumo } })
+        return NextResponse.json({ ...agendamento, ...(fora === 'falhou' ? { aviso: NAO_ESPELHOU } : {}) }, { status: 201 })
     } catch (error) {
         console.error('Erro em POST /api/calendario:', error)
         return NextResponse.json({ error: 'Erro ao criar agendamento' }, { status: 500 })
     }
 }
 
-// PATCH /api/calendario — Atualizar agendamento (+ sync Google Calendar)
+const MUDOU = 'Este agendamento mudou com a tela aberta. Atualizei a lista: confira antes de responder.'
+
+// PATCH /api/calendario — a clínica muda, aprova ou desmarca
 export async function PATCH(request: Request) {
     try {
         const session = await getServerSession(authOptions)
         if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-
         const clinicaId = await getClinicaId(session)
         if (!clinicaId) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
 
-        const body = await request.json()
-        const { id, status, data, horario, observacao, nomePaciente, telefone, procedimento, duracao } = body
-
+        const { id, status, data, horario, observacao, nomePaciente, telefone, procedimento, duracao, resposta, visto } = await request.json()
         if (!id) return NextResponse.json({ error: 'ID obrigatório' }, { status: 400 })
+        if (status && !STATUS.includes(status)) return NextResponse.json({ error: 'Situação desconhecida' }, { status: 400 })
 
-        // Verifica se pertence à clínica
-        const existente = await prisma.agendamento.findFirst({
-            where: { id, clinicaId }
-        })
-
+        const existente = await prisma.agendamento.findFirst({ where: { id, clinicaId } })
         if (!existente) return NextResponse.json({ error: 'Agendamento não encontrado' }, { status: 404 })
 
-        // Monta update dinâmico
-        const updateData: Record<string, unknown> = {}
-        if (status) updateData.status = status
-        if (data) updateData.data = new Date(data)
-        if (horario) updateData.horario = horario
-        if (observacao !== undefined) updateData.observacao = observacao
-        if (nomePaciente) updateData.nomePaciente = nomePaciente
-        if (telefone) updateData.telefone = telefone
-        if (procedimento) updateData.procedimento = procedimento
-        if (duracao) updateData.duracao = duracao
+        // `visto` = o que estava na tela dela. Se a paciente mudou ou desmarcou nesse meio
+        // tempo, a clínica olha de novo antes: senão confirma um horário que nunca viu.
+        const mudou = () => NextResponse.json({ error: MUDOU }, { status: 409 })
+        if (visto && (visto.status !== existente.status || visto.data !== diaDo(existente) || visto.horario !== existente.horario)) return mudou()
 
-        // Se mudou data/horario, verifica conflito
-        if ((data || horario) && status !== 'cancelado') {
-            const novaData = data ? new Date(data) : existente.data
-            const novoHorario = horario || existente.horario
+        const outros: Prisma.AgendamentoUncheckedUpdateInput = { updatedAt: new Date() }
+        if (status) outros.status = status
+        if (observacao !== undefined) outros.observacao = observacao
+        if (nomePaciente) outros.nomePaciente = nomePaciente
+        if (telefone) outros.telefone = telefone
+        if (procedimento) outros.procedimento = procedimento
 
-            const conflito = await prisma.agendamento.findFirst({
-                where: {
-                    profissionalId: existente.profissionalId,
-                    data: novaData,
-                    horario: novoHorario,
-                    id: { not: id },
-                    status: { notIn: ['cancelado', 'reagendado'] }
-                }
-            })
-
-            if (conflito) {
-                return NextResponse.json({ error: 'Horário já ocupado' }, { status: 409 })
-            }
+        // Aprovar ou recusar vale só enquanto o pedido espera: a paciente pode ter
+        // desmarcado, ou outra pessoa da clínica ter respondido, com a lista aberta.
+        if (resposta) {
+            if (!['confirmado', 'cancelado'].includes(status)) return NextResponse.json({ error: 'Situação desconhecida' }, { status: 400 })
+            const { count } = await prisma.agendamento.updateMany({ where: { id, clinicaId, status: 'pendente', data: existente.data, horario: existente.horario }, data: { status, updatedAt: new Date() } })
+            if (!count) return mudou()
         }
 
-        const atualizado = await prisma.agendamento.update({
-            where: { id },
-            data: updateData,
-            include: {
-                profissional: {
-                    select: { id: true, nome: true, especialidade: true }
-                }
-            }
-        })
-
-        // =========================================
-        // Sync Google Calendar
-        // =========================================
-        try {
-            if (existente.googleEventId) {
-                if (status === 'cancelado') {
-                    // Cancelado → deletar do Google Calendar
-                    await deleteCalendarEventForProfissional(existente.profissionalId, existente.googleEventId)
-                    console.log(`[Calendario API] 🗑️ Google Calendar: evento deletado (cancelado)`)
-                } else if (data || horario || procedimento || nomePaciente) {
-                    // Mudou dados → atualizar no Google Calendar
-                    const novaData = data || existente.data.toISOString().split('T')[0]
-                    const novoHorario = horario || existente.horario
-                    const novaDuracao = duracao || existente.duracao
-                    const startDateTime = `${typeof novaData === 'string' ? novaData : novaData.toISOString().split('T')[0]}T${novoHorario}:00`
-                    const endDate = new Date(startDateTime)
-                    endDate.setMinutes(endDate.getMinutes() + novaDuracao)
-
-                    await updateCalendarEventForProfissional(
-                        existente.profissionalId,
-                        existente.googleEventId,
-                        {
-                            summary: `${procedimento || existente.procedimento} — ${nomePaciente || existente.nomePaciente}`,
-                            startDateTime,
-                            endDateTime: endDate.toISOString().split('.')[0],
-                        }
-                    )
-                    console.log(`[Calendario API] ✏️ Google Calendar: evento atualizado`)
-                }
-            }
-        } catch (err) {
-            console.error('[Calendario API] ⚠️ Google Calendar sync falhou (continuando):', err)
+        const vivos = ['pendente', 'confirmado']
+        const novoStatus = status || existente.status
+        const mudouHora = !!(data || horario || duracao)
+        // Consulta desmarcada que volta para a agenda também precisa achar o horário vazio.
+        const voltou = !resposta && vivos.includes(novoStatus) && !vivos.includes(existente.status)
+        if (resposta) {
+            // Já gravado acima.
+        } else if (vivos.includes(novoStatus) && (mudouHora || voltou)) {
+            const r = await remarcar('painel', id, {
+                data: data ? String(data).slice(0, 10) : diaDo(existente), horario: horario || existente.horario, duracao: Number(duracao) || undefined,
+            }, outros)
+            if (!r.ok) return recusou(r)
+        } else {
+            if (data) outros.data = new Date(`${String(data).slice(0, 10)}T00:00:00Z`)
+            if (horario) outros.horario = horario
+            if (duracao) outros.duracao = Number(duracao)
+            const { count } = await prisma.agendamento.updateMany({ where: { id, status: existente.status, data: existente.data, horario: existente.horario }, data: outros })
+            if (!count) return mudou()
         }
 
-        return NextResponse.json(atualizado)
+        const salvo = await prisma.agendamento.findUniqueOrThrow({ where: { id } })
+        const avisos: string[] = []
+        if (mudouHora || voltou || nomePaciente || procedimento || ['cancelado', 'reagendado'].includes(novoStatus)) {
+            // Já está gravado: erro no Google/Apple vira aviso, não "não consegui".
+            const fora = await espelharLaFora(salvo).catch(err => { console.error(`[Agenda] agendamento ${id} não chegou no Google/Apple:`, err); return 'falhou' as const })
+            if (fora === 'falhou') { avisos.push(NAO_ESPELHOU); await anotar(quemE(salvo), ['naoGravei']) }
+        }
+        // Pedido que veio do aplicativo: a paciente está esperando a resposta da clínica.
+        if (existente.origem === 'link_publico' && existente.status === 'pendente' && ['confirmado', 'cancelado'].includes(novoStatus)) {
+            const avisou = await avisarRespostaDaClinica(novoStatus === 'confirmado', salvo)
+            if (avisou === 'bloqueada') avisos.push(BLOQUEADA)
+            if (avisou === 'falhou') { avisos.push(NAO_AVISOU); await anotar(quemE(salvo), ['naoAvisei']) }
+        }
+
+        const atualizado = await prisma.agendamento.findUniqueOrThrow({ where: { id }, include: { profissional: profissionalResumo } })
+        return NextResponse.json({ ...atualizado, ...(avisos.length ? { aviso: avisos.join(' ') } : {}) })
     } catch (error) {
         console.error('Erro em PATCH /api/calendario:', error)
         return NextResponse.json({ error: 'Erro ao atualizar agendamento' }, { status: 500 })
     }
 }
 
-// DELETE /api/calendario — Remover agendamento (+ sync Google Calendar)
+// DELETE /api/calendario — apagar da agenda (e do Google/Apple)
 export async function DELETE(request: Request) {
     try {
         const session = await getServerSession(authOptions)
         if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-
         const clinicaId = await getClinicaId(session)
         if (!clinicaId) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
-
-        const { searchParams } = new URL(request.url)
-        const id = searchParams.get('id')
-
+        const id = new URL(request.url).searchParams.get('id')
         if (!id) return NextResponse.json({ error: 'ID obrigatório' }, { status: 400 })
-
-        // Verifica se pertence à clínica
-        const existente = await prisma.agendamento.findFirst({
-            where: { id, clinicaId }
-        })
-
+        const existente = await prisma.agendamento.findFirst({ where: { id, clinicaId } })
         if (!existente) return NextResponse.json({ error: 'Agendamento não encontrado' }, { status: 404 })
 
-        // =========================================
-        // Sync: Deletar do Google Calendar
-        // =========================================
-        if (existente.googleEventId) {
-            try {
-                await deleteCalendarEventForProfissional(existente.profissionalId, existente.googleEventId)
-                console.log(`[Calendario API] 🗑️ Google Calendar: evento deletado`)
-            } catch (err) {
-                console.error('[Calendario API] ⚠️ Google Calendar delete falhou (continuando):', err)
-            }
-        }
-
+        const fora = await espelharLaFora({ ...existente, status: 'cancelado' })
         await prisma.agendamento.delete({ where: { id } })
-
-        return NextResponse.json({ ok: true })
+        return NextResponse.json({ ok: true, ...(fora === 'falhou' ? { aviso: 'Apaguei daqui, mas o compromisso continua no Google/Apple Agenda. Apague por lá.' } : {}) })
     } catch (error) {
         console.error('Erro em DELETE /api/calendario:', error)
         return NextResponse.json({ error: 'Erro ao remover agendamento' }, { status: 500 })

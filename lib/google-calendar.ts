@@ -248,6 +248,30 @@ async function getEventsWithTokens(tokens: CalendarTokens, timeMin: string, time
     return data.items || []
 }
 
+/**
+ * Igual à de cima, mas FALHA quando o Google não responde. A de cima devolve
+ * lista vazia, e lista vazia na hora de marcar quer dizer "agenda livre".
+ * null = esta profissional não tem Google Agenda conectado.
+ */
+export async function lerAgendaGoogle(profissionalId: string, timeMin: string, timeMax: string): Promise<any[] | null> {
+    const tokens = await getCalendarTokensForProfissional(profissionalId)
+    if (!tokens) return null
+    const eventos: any[] = []
+    let pagina = ''
+    do {
+        const params = new URLSearchParams({ timeMin, timeMax, singleEvents: 'true', orderBy: 'startTime', maxResults: '250' })
+        if (pagina) params.set('pageToken', pagina)
+        const res = await gcalFetch(tokens, `/calendars/${encodeURIComponent(tokens.calendarId)}/events?${params}`, {
+            signal: AbortSignal.timeout(8000),
+        })
+        if (!res || !res.ok) throw new Error(`Google Agenda respondeu ${res?.status ?? 'nada'}`)
+        const corpo = await res.json()
+        eventos.push(...(corpo.items || []))
+        pagina = corpo.nextPageToken || ''
+    } while (pagina)
+    return eventos
+}
+
 // ============================================
 // CRIAR EVENTO
 // ============================================

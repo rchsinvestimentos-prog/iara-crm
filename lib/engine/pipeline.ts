@@ -25,6 +25,8 @@ import * as audio from './audio'
 import * as memory from './memory'
 import * as quota from './quota'
 import * as calendar from './calendar'
+import type { Agendamento } from '@prisma/client'
+import { anotar, quemE } from '@/lib/agenda/pendencias'
 import * as aiEngine from './ai-engine'
 import * as sender from './sender'
 import * as anexos from './anexos'
@@ -462,7 +464,7 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
     }
 
     // Buscar agenda (com profissionais se multi-prof)
-    const agendaContext = await calendar.getAgendaContext(clinica.id, clinica, profissionaisRaw.length > 1 ? profissionaisRaw : undefined)
+    const agendaContext = await calendar.getAgendaContext(clinica.id, clinica, profissionaisRaw.length > 1 ? profissionaisRaw : undefined, msg.telefone)
 
     // ================================================
     // 10. MONTAR PROMPT + CHAMAR IA
@@ -562,7 +564,7 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
     // ================================================
     // 11.5 PROCESSAR AGENDAMENTOS (se houver marcadores [AGENDAR:...])
     // ================================================
-    const respostaFinal = await calendar.processarAgendamentos(
+    const { texto: respostaFinal, criados: marcados } = await calendar.marcarDaResposta(
         clinica.id,
         resposta.texto,
         clinica,
@@ -573,7 +575,7 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
     // ================================================
     // 12-15. FINALIZAR (enviar, salvar, descontar)
     // ================================================
-    await finalizarResposta(clinica, msg, respostaFinal, textoMensagem, tipoEntrada, startTime, false, incomingAudioUrl)
+    await finalizarResposta(clinica, msg, respostaFinal, textoMensagem, tipoEntrada, startTime, false, incomingAudioUrl, marcados)
     await logPipeline('SENT', `resposta enviada para ${msg.telefone}`)
     } catch (err: any) {
         await logPipeline('ERROR', `FALHA NO PIPELINE: ${err.message || err}\n${(err.stack || '').slice(0,200)}`)
@@ -594,7 +596,8 @@ async function finalizarResposta(
     tipoEntrada: 'text' | 'audio',
     startTime: number,
     fromCache: boolean,
-    incomingAudioUrl?: string | null
+    incomingAudioUrl?: string | null,
+    marcados: Agendamento[] = [],
 ) {
     // Materiais do procedimento: o marcador [ANEXO:...] sai do texto antes da
     // voz e do envio. Vale também para resposta vinda do cache.
@@ -652,6 +655,8 @@ async function finalizarResposta(
         respostaSaiu = await sender.sendText(sendOpts, stripEmojisIfNeeded(clinica, respostaTexto))
     }
     if (!respostaSaiu) {
+        // O horário ficou marcado e ela não sabe: a clínica precisa avisar.
+        for (const ag of marcados) await anotar(quemE(ag), ['naoAvisei'])
         console.error(`[Pipeline] ❌ Resposta para ${msg.telefone} (clínica ${clinica.id}, ${msg.instancia}) não foi enviada — sem crédito descontado`)
         await memory.saveToHistory(clinica.id, msg.telefone, 'user', textoMensagemOriginal, msg.pushName, incomingAudioUrl || undefined)
         return

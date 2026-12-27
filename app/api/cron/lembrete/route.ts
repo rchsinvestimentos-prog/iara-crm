@@ -1,3 +1,4 @@
+import { configDoAplicativo } from '@/lib/aplicativo'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { guardarEnviados, podeEnviarSozinho } from '@/lib/envio-automatico'
@@ -88,10 +89,12 @@ export async function GET(request: NextRequest) {
                         status: { in: ['confirmado', 'pendente'] },
                         data: { gte: amanhaInicio, lt: amanhaFim },
                     },
-                    select: { id: true, horario: true, telefone: true, nomePaciente: true },
+                    select: { id: true, horario: true, telefone: true, nomePaciente: true, origem: true, status: true },
                 })
 
-                const pendentes = agendamentos.filter(ag => ag.telefone && !lembretes.includes(ag.id) && !numeroBloqueado(clinica, ag.telefone))
+                // Pedido do aplicativo que a clínica ainda não aprovou não é consulta marcada.
+                const aprova = configDoAplicativo(clinica.configuracoes).aprovar
+                const pendentes = agendamentos.filter(ag => ag.telefone && !(aprova && ag.origem === 'link_publico' && ag.status === 'pendente') && !lembretes.includes(ag.id) && !numeroBloqueado(clinica, ag.telefone))
                 if (pendentes.length === 0) { pulados++; continue }
                 if (!(await podeEnviarSozinho('LEMBRETE', clinica.id, clinica.evolutionInstance))) { pulados++; continue }
 
@@ -115,7 +118,7 @@ export async function GET(request: NextRequest) {
                     const hora = horaCurta(dataAgend, idioma)
                     const dia = diaPorExtenso(dataAgend, idioma)
 
-                    const mensagem = lembreteVespera({ idioma, nome: primeiroNome, nomeIA, nomeClinica, dia, hora, linkMaps })
+                    const mensagem = lembreteVespera({ idioma, nome: primeiroNome, nomeIA, nomeClinica, dia, hora, linkMaps, semApresentar: agend.origem === 'link_publico' })
 
                     try {
                         const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${instanceName}`, {

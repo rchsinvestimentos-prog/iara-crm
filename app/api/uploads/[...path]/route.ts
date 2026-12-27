@@ -26,6 +26,8 @@ const MIME: Record<string, string> = {
  *
  *   avatars/          pública — foto de perfil da clínica (página de agendamento)
  *   <id>/foto/        pública — fotos dos profissionais, mostradas em /a/[slug]
+ *   <id>/aplicativo/  pública — fotos e vídeos que a clínica escolheu mostrar no
+ *                     aplicativo da paciente (com a autorização de quem aparece)
  *   <id>/<resto>/     só a própria clínica (dona ou equipe) ou admin:
  *                     media/ (fotos, PDFs e vídeos da paciente), audio/ (voz
  *                     da doutora para clonagem), video/
@@ -45,7 +47,7 @@ function regraDaPasta(partes: string[]): Regra | null {
     if (primeira === 'avatars') return { tipo: 'publica' }
     if (primeira === 'audios') return { tipo: 'logado' }
     if (/^\d+$/.test(primeira)) {
-        if (segunda === 'foto' && partes.length >= 3) return { tipo: 'publica' }
+        if ((segunda === 'foto' || segunda === 'aplicativo') && partes.length >= 3) return { tipo: 'publica' }
         return { tipo: 'clinica', clinicaId: Number(primeira) }
     }
     return null
@@ -68,7 +70,7 @@ async function ehDaClinica(session: any, clinicaId: number): Promise<boolean> {
     return !isProfissional(session) && Number(session.user.id) === clinicaId
 }
 
-export async function GET(_: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
     try {
         const { path } = await params
         const alvo = localizar(path)
@@ -95,9 +97,23 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ path: 
             'Content-Type': MIME[ext] || 'application/octet-stream',
             // Arquivo protegido não pode ficar guardado em cache compartilhado.
             'Cache-Control': regra.tipo === 'publica' ? 'public, max-age=3600' : 'private, max-age=3600',
+            'Accept-Ranges': 'bytes',
+            'X-Content-Type-Options': 'nosniff',
         }
         // SVG aberto direto no navegador executa script no domínio do painel.
         if (ext === '.svg') headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+
+        // O iPhone só toca vídeo se o servidor souber mandar um pedaço de cada vez.
+        const pedaco = req.headers.get('range')?.match(/^bytes=(\d*)-(\d*)$/)
+        if (pedaco && (pedaco[1] || pedaco[2])) {
+            const total = buffer.length
+            const inicio = pedaco[1] ? Number(pedaco[1]) : Math.max(0, total - Number(pedaco[2]))
+            const fim = pedaco[1] && pedaco[2] ? Math.min(Number(pedaco[2]), total - 1) : total - 1
+            if (inicio > fim) return new NextResponse(null, { status: 416, headers: { 'Content-Range': `bytes */${total}` } })
+            return new NextResponse(new Uint8Array(buffer.subarray(inicio, fim + 1)), {
+                status: 206, headers: { ...headers, 'Content-Range': `bytes ${inicio}-${fim}/${total}` },
+            })
+        }
 
         return new NextResponse(buffer, { headers })
     } catch {

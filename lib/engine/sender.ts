@@ -25,16 +25,19 @@ const ENVIADAS_PELA_IARA: Map<string, number> =
     ((globalThis as any).__iaraEnviadas ??= new Map<string, number>())
 const VALIDADE_ENVIADA_MS = 10 * 60 * 1000
 
-async function lembrarEnvio(res: Response): Promise<void> {
+async function lembrarEnvio(res: Response): Promise<string | undefined> {
     try {
         const corpo: any = await res.json()
+        const jid = String(corpo?.key?.remoteJid || '')
+        const destino = jid.endsWith('@s.whatsapp.net') ? jid.split('@')[0].split(':')[0] : undefined
         const id = corpo?.key?.id
-        if (typeof id !== 'string' || !id) return
+        if (typeof id !== 'string' || !id) return destino
         const agora = Date.now()
         ENVIADAS_PELA_IARA.set(id, agora)
         if (ENVIADAS_PELA_IARA.size > 5000) {
             for (const [k, t] of ENVIADAS_PELA_IARA) if (agora - t > VALIDADE_ENVIADA_MS) ENVIADAS_PELA_IARA.delete(k)
         }
+        return destino
     } catch {
         // Resposta sem JSON: o envio deu certo, só não dá para reconhecer o eco.
     }
@@ -105,18 +108,23 @@ function normalizarTelefone(tel: string): string {
 /**
  * Envia texto pelo WhatsApp.
  */
-export async function sendText(
-    opts: SendOptions,
-    texto: string
-): Promise<boolean> {
+export async function sendText(opts: SendOptions, texto: string): Promise<boolean> {
+    return (await sendTextComDestino(opts, texto)).ok
+}
+
+/**
+ * Igual ao sendText, e devolve o número como o WhatsApp conhece (contas antigas
+ * do Brasil ficam sem o nono dígito). É com ele que a resposta da paciente chega.
+ */
+export async function sendTextComDestino(opts: SendOptions, texto: string): Promise<{ ok: boolean; destino?: string }> {
     const { instancia, telefone, apikey } = opts
 
     if (!instancia || !telefone || !texto) {
         console.error('[Sender] Dados incompletos para enviar texto')
-        return false
+        return { ok: false }
     }
     const meta = await pelaMeta(opts, 'Texto', conta => oficial.enviarTexto(conta, telefone, texto))
-    if (meta !== null) return meta
+    if (meta !== null) return { ok: meta }
 
     try {
         const numero = normalizarTelefone(telefone)
@@ -135,17 +143,17 @@ export async function sendText(
         })
 
         if (res.ok) {
-            await lembrarEnvio(res)
+            const destino = await lembrarEnvio(res)
             console.log(`[Sender] ✅ Texto enviado para ${numero} via ${instancia}`)
-            return true
+            return { ok: true, destino }
         } else {
             const err = await res.text()
             console.error(`[Sender] ❌ Erro ao enviar texto: ${err}`)
-            return false
+            return { ok: false }
         }
     } catch (err) {
         console.error('[Sender] Erro:', err)
-        return false
+        return { ok: false }
     }
 }
 

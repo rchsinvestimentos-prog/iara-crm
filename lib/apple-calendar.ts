@@ -27,6 +27,7 @@ export interface CalendarEventData {
     location?: string
     startDate: string // YYYY-MM-DD
     startTime: string // HH:MM
+    endDate?: string  // YYYY-MM-DD, quando termina depois da meia-noite
     endTime: string   // HH:MM
     timezone: string
     organizer?: string
@@ -188,6 +189,36 @@ export async function getAppleCalendarEvents(
     }
 }
 
+/**
+ * Os arquivos crus da agenda no período, com repetições incluídas. FALHA quando
+ * a Apple não responde: lista vazia aqui viraria "agenda livre".
+ */
+export async function lerAgendaApple(credentials: AppleCalendarCredentials, inicio: Date, fim: Date): Promise<string[]> {
+    const ler = async () => {
+        const client = await createDAVClient({
+            serverUrl: ICLOUD_CALDAV_URL,
+            credentials: { username: credentials.email, password: credentials.appPassword },
+            authMethod: 'Basic',
+            defaultAccountType: 'caldav',
+        })
+        const calendars = await client.fetchCalendars()
+        const calendar = credentials.calendarUrl
+            ? calendars.find(c => c.url === credentials.calendarUrl) || calendars[0]
+            : calendars[0]
+        if (!calendar) throw new Error('nenhum calendário na conta da Apple')
+        const objetos = await client.fetchCalendarObjects({
+            calendar,
+            timeRange: { start: inicio.toISOString(), end: fim.toISOString() },
+        })
+        return objetos.map(o => o.data).filter((d): d is string => typeof d === 'string')
+    }
+    let relogio: ReturnType<typeof setTimeout> | undefined
+    const prazo = new Promise<never>((_, falhar) => {
+        relogio = setTimeout(() => falhar(new Error('Agenda da Apple não respondeu em 10 s')), 10_000)
+    })
+    return Promise.race([ler(), prazo]).finally(() => clearTimeout(relogio))
+}
+
 // ============================================
 // DELETAR EVENTO
 // ============================================
@@ -254,9 +285,11 @@ function buildICS(event: CalendarEventData): string {
     const [endH, endM] = event.endTime.split(':').map(Number)
     const [year, month, day] = event.startDate.split('-').map(Number)
 
+    const [fimAno, fimMes, fimDia] = (event.endDate || event.startDate).split('-').map(Number)
+
     const pad = (n: number) => String(n).padStart(2, '0')
     const dtStart = `${year}${pad(month)}${pad(day)}T${pad(startH)}${pad(startM)}00`
-    const dtEnd = `${year}${pad(month)}${pad(day)}T${pad(endH)}${pad(endM)}00`
+    const dtEnd = `${fimAno}${pad(fimMes)}${pad(fimDia)}T${pad(endH)}${pad(endM)}00`
 
     const now = new Date()
     const dtstamp = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}Z`
@@ -304,7 +337,9 @@ function escapeICS(text: string): string {
 
 function formatDateUTC(date: Date): string {
     const pad = (n: number) => String(n).padStart(2, '0')
-    return `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}T000000Z`
+    // A biblioteca só aceita a data com traços; sem eles recusava e a agenda
+    // da Apple voltava sempre vazia.
+    return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}T00:00:00Z`
 }
 
 /**

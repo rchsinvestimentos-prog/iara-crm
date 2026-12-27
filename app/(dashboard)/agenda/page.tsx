@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Loader2, ChevronLeft, ChevronRight, Clock, Phone, Settings, CalendarDays, Link2, ExternalLink, CheckCircle2, XCircle, Plus, User, X, Filter } from 'lucide-react'
 import { useT } from '@/components/IdiomaProvider'
+import PendenciasDaAgenda from '@/components/PendenciasDaAgenda'
 
 interface ProcedimentoProf {
     id: number
@@ -77,6 +78,9 @@ const STATUS_LABELS: Record<string, string> = {
 
 const cardStyle = { backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }
 
+/** AAAA-MM-DD no relógio do navegador (toISOString viraria o dia depois das 21h). */
+const chaveDoDia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
 export default function AgendaPage() {
     const { t, locale } = useT()
     const [agendamentos, setAgendamentos] = useState<Agendamento[]>([])
@@ -105,6 +109,7 @@ export default function AgendaPage() {
         googleCalendarId: null,
     })
     const [savingConfig, setSavingConfig] = useState(false)
+    const [aviso, setAviso] = useState('')
 
     // Fetch profissionais (rota correta com procedimentos inclusos)
     useEffect(() => {
@@ -122,19 +127,16 @@ export default function AgendaPage() {
         // Busca o mês inteiro
         const inicio = new Date(mesAtual.getFullYear(), mesAtual.getMonth(), 1)
         const fim = new Date(mesAtual.getFullYear(), mesAtual.getMonth() + 1, 0)
-        params.set('dataInicio', inicio.toISOString())
-        params.set('dataFim', fim.toISOString())
+        params.set('dataInicio', chaveDoDia(inicio))
+        params.set('dataFim', chaveDoDia(fim))
 
         fetch(`/api/calendario?${params}`)
             .then(r => r.json())
             .then(data => {
-                if (Array.isArray(data)) {
-                    setAgendamentos(data)
-                } else {
-                    setAgendamentos([])
-                }
+                if (!Array.isArray(data)) throw new Error('resposta inesperada')
+                setAgendamentos(data)
             })
-            .catch(() => setAgendamentos([]))
+            .catch(() => { setAgendamentos([]); setAviso('Não consegui carregar a agenda. Atualize a página.') })
             .finally(() => setLoading(false))
     }, [mesAtual, filtroProf])
 
@@ -173,7 +175,7 @@ export default function AgendaPage() {
     const salvarConfig = async () => {
         setSavingConfig(true)
         try {
-            await fetch('/api/clinica', {
+            const res = await fetch('/api/clinica', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -191,23 +193,24 @@ export default function AgendaPage() {
                     intervaloAtendimento: config.intervaloAtendimento,
                 }),
             })
-        } catch { }
+            setAviso(res.ok ? '' : 'Não consegui salvar o horário de atendimento. Tente de novo.')
+        } catch { setAviso('Erro de conexão') }
         setSavingConfig(false)
     }
 
     // Mudar status do agendamento
-    const mudarStatus = async (id: string, novoStatus: string) => {
+    const mudarStatus = async (ag: Agendamento, novoStatus: string) => {
         try {
             const res = await fetch('/api/calendario', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id, status: novoStatus })
+                body: JSON.stringify({ id: ag.id, status: novoStatus, visto: { status: ag.status, data: String(ag.data).slice(0, 10), horario: ag.horario } })
             })
-            if (res.ok) {
-                const atualizado = await res.json()
-                setAgendamentos(prev => prev.map(a => a.id === id ? atualizado : a))
-            }
-        } catch { }
+            const dados = await res.json()
+            if (!res.ok) { if (res.status === 409) fetchAgendamentos(); setAviso(dados.error || 'Não consegui mudar o agendamento. Tente de novo.'); return }
+            setAgendamentos(prev => prev.map(a => a.id === ag.id ? dados : a))
+            setAviso(dados.aviso || '')
+        } catch { setAviso('Erro de conexão') }
     }
 
     // Calendar helpers
@@ -279,6 +282,13 @@ export default function AgendaPage() {
 
     return (
         <div className="max-w-5xl animate-fade-in">
+            {aviso && (
+                <div role="alert" className="mb-4 flex items-start justify-between gap-3 rounded-xl px-4 py-3 text-[12px]" style={{ backgroundColor: '#F59E0B1A', color: 'var(--text-primary)', border: '1px solid #F59E0B55' }}>
+                    <span>{t(aviso)}</span>
+                    <button onClick={() => setAviso('')} aria-label={t('Fechar')}><X size={14} /></button>
+                </div>
+            )}
+            <PendenciasDaAgenda />
             {/* Header */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-3">
                 <div>
@@ -610,7 +620,7 @@ export default function AgendaPage() {
                     profissionais={profissionais}
                     diaSelecionado={diaSelecionado}
                     onClose={() => setModalAberto(false)}
-                    onCriado={() => { setModalAberto(false); fetchAgendamentos() }}
+                    onCriado={avisoDoServidor => { setModalAberto(false); setAviso(avisoDoServidor); fetchAgendamentos() }}
                 />
             )}
         </div>
@@ -620,7 +630,7 @@ export default function AgendaPage() {
 // ==========================================
 // Card de agendamento com botões de status
 // ==========================================
-function AgendamentoCard({ ag, onStatus }: { ag: Agendamento; onStatus: (id: string, status: string) => void }) {
+function AgendamentoCard({ ag, onStatus }: { ag: Agendamento; onStatus: (ag: Agendamento, status: string) => void }) {
     const { t } = useT()
     const [menuAberto, setMenuAberto] = useState(false)
 
@@ -629,7 +639,7 @@ function AgendamentoCard({ ag, onStatus }: { ag: Agendamento; onStatus: (id: str
             <div className="w-1 h-12 rounded-full" style={{ backgroundColor: STATUS_CORES[ag.status] || '#D99773' }} />
             <div className="flex-1 min-w-0">
                 <p className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>{ag.nomePaciente}</p>
-                <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{ag.procedimento || t('Consulta')}</p>
+                <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{ag.procedimento || t('Consulta')}{ag.origem === 'link_publico' && ` · ${t('pelo aplicativo')}`}</p>
                 {ag.profissional && (
                     <div className="flex items-center gap-1 mt-0.5">
                         <User size={9} style={{ color: '#D99773' }} />
@@ -663,7 +673,7 @@ function AgendamentoCard({ ag, onStatus }: { ag: Agendamento; onStatus: (id: str
                         {Object.entries(STATUS_LABELS).filter(([k]) => k !== ag.status).map(([key, label]) => (
                             <button
                                 key={key}
-                                onClick={() => { onStatus(ag.id, key); setMenuAberto(false) }}
+                                onClick={() => { onStatus(ag, key); setMenuAberto(false) }}
                                 className="w-full text-left px-3 py-1.5 text-[11px] hover:opacity-70 transition-all flex items-center gap-2"
                                 style={{ color: 'var(--text-primary)' }}
                             >
@@ -685,7 +695,7 @@ function NovoAgendamentoModal({ profissionais, diaSelecionado, onClose, onCriado
     profissionais: Profissional[]
     diaSelecionado: Date
     onClose: () => void
-    onCriado: () => void
+    onCriado: (aviso: string) => void
 }) {
     const { t } = useT()
     const [form, setForm] = useState({
@@ -693,13 +703,14 @@ function NovoAgendamentoModal({ profissionais, diaSelecionado, onClose, onCriado
         nomePaciente: '',
         telefone: '',
         procedimento: '',
-        data: diaSelecionado.toISOString().split('T')[0],
+        data: chaveDoDia(diaSelecionado),
         horario: '09:00',
         duracao: 30,
         observacao: '',
     })
     const [salvando, setSalvando] = useState(false)
     const [erro, setErro] = useState('')
+    const [sugestoes, setSugestoes] = useState<{ data: string; horarios: string[] }[]>([])
 
     const salvar = async () => {
         if (!form.nomePaciente || !form.telefone || !form.procedimento) {
@@ -708,18 +719,16 @@ function NovoAgendamentoModal({ profissionais, diaSelecionado, onClose, onCriado
         }
         setSalvando(true)
         setErro('')
+        setSugestoes([])
         try {
             const res = await fetch('/api/calendario', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(form)
             })
-            if (res.ok) {
-                onCriado()
-            } else {
-                const data = await res.json()
-                setErro(data.error || 'Erro ao criar')
-            }
+            const data = await res.json()
+            if (res.ok) onCriado(data.aviso || '')
+            else { setErro(data.error || 'Erro ao criar'); setSugestoes(data.sugestoes || []) }
         } catch {
             setErro('Erro de conexão')
         }
@@ -812,6 +821,17 @@ function NovoAgendamentoModal({ profissionais, diaSelecionado, onClose, onCriado
                     </div>
 
                     {erro && <p className="text-[11px] text-red-400">{t(erro)}</p>}
+                    {sugestoes.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('Livres mais perto:')}</span>
+                            {sugestoes.flatMap(d => d.horarios.map(h => (
+                                <button key={d.data + h} type="button" onClick={() => { setForm(p => ({ ...p, data: d.data, horario: h })); setErro(''); setSugestoes([]) }}
+                                    className="px-2.5 py-1 rounded-full text-[11px] font-medium" style={{ backgroundColor: '#D9977320', color: '#D99773' }}>
+                                    {d.data.slice(8)}/{d.data.slice(5, 7)} {h}
+                                </button>
+                            )))}
+                        </div>
+                    )}
 
                     <button onClick={salvar} disabled={salvando}
                         className="w-full py-2.5 rounded-xl text-[13px] font-semibold transition-all hover:opacity-80 disabled:opacity-50"

@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { buildSystemPrompt, callAI } from '@/lib/engine/ai-engine'
-import { getAgendaContext, processarAgendamentos } from '@/lib/engine/calendar'
+import { getAgendaContext, marcarDaResposta } from '@/lib/engine/calendar'
 import { determineOutputType, generateTTS } from '@/lib/engine/audio'
 import type { FeedbackDra, DadosClinica } from '@/lib/engine/types'
 import { extrairMarcadoresAnexo, normalizarAnexos, MAX_ANEXOS_POR_RESPOSTA } from '@/lib/anexos-procedimento'
@@ -96,15 +96,15 @@ export async function POST(req: NextRequest) {
         // Agendamento: igual ao WhatsApp, o [AGENDAR] vira horário na agenda da
         // clínica — marcado como teste ("Teste (simulador)", origem simulador)
         // para a clínica reconhecer e apagar depois.
-        const textoComAgenda = await processarAgendamentos(
+        const { texto: textoComAgenda, criados } = await marcarDaResposta(
             clinicaId,
             result.texto,
             clinica as unknown as DadosClinica,
             'Teste (simulador)',
             'simulador',
-            'simulador',
+            { origem: 'simulador' },
         )
-        const agendou = textoComAgenda !== result.texto && /\[AGENDAR:/.test(result.texto)
+        const agendou = criados.length > 0
 
         // Anexos: no WhatsApp o arquivo sai logo depois da mensagem. Aqui o
         // marcador sai do texto e o simulador mostra o arquivo que seria enviado.

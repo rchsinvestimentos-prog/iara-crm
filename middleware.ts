@@ -41,7 +41,10 @@ export async function middleware(request: NextRequest) {
     const ehPublica = publicPaths.some(p =>
         p.endsWith('/') ? pathname.startsWith(p) : pathname === p || pathname.startsWith(`${p}/`)
     )
-    if (ehPublica) {
+    // Fotos e vídeos que a clínica mostra no aplicativo da paciente. Só esta
+    // pasta: o resto de /api/uploads continua atrás do login.
+    const ehDoAplicativo = /^\/api\/uploads\/\d+\/aplicativo\/[a-z0-9]+\.[a-z0-9]+$/.test(pathname)
+    if (ehPublica || ehDoAplicativo) {
         if (pathname === '/login' && token) {
             // Admin logado no subdomain admin → vai pro /admin
             const dest = isAdmin ? '/admin' : '/dashboard'

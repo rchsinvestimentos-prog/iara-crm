@@ -52,3 +52,25 @@ export function jaInternacional(tel: string | null | undefined): string {
     const digitos = String(tel || '').replace(/\D/g, '')
     return digitos ? `+${digitos}` : ''
 }
+
+/**
+ * Todas as formas em que este número pode estar gravado: com e sem "+", com e
+ * sem o 55, com e sem o nono dígito (contas antigas do WhatsApp chegam sem).
+ */
+export function variantesDoNumero(tel: string | null | undefined): string[] {
+    const n = numeroParaWhatsapp(tel)
+    if (!n) return []
+    const base = [n]
+    if (n.startsWith('55') && n.length === 13 && n[4] === '9') base.push(n.slice(0, 4) + n.slice(5))
+    if (n.startsWith('55') && n.length === 12 && /[6-9]/.test(n[4])) base.push(n.slice(0, 4) + '9' + n.slice(4))
+    const saida = new Set(base.flatMap(b => b.startsWith('55') && b.length >= 12 ? [b, b.slice(2), `+${b}`] : [b, `+${b}`]))
+    saida.add(String(tel).trim())
+    return [...saida]
+}
+
+/** É a mesma pessoa? Usado para conferir quem muda ou desmarca. */
+export function mesmoNumero(a: string | null | undefined, b: string | null | undefined): boolean {
+    const digitos = (t: string) => t.replace(/\D/g, '')
+    const va = new Set(variantesDoNumero(a).map(digitos))
+    return variantesDoNumero(b).some(v => va.has(digitos(v)))
+}

@@ -1,232 +1,79 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { enviarNotificacaoWhatsApp } from '@/lib/notificacao'
-import { createCalendarEventForProfissional } from '@/lib/google-calendar'
-import { numeroParaWhatsapp } from '@/lib/telefone'
+import { acharProcedimento, fazEsteProcedimento, valorDoSinal } from '@/lib/aplicativo'
+import { acharContato, depoisDaPaciente, detalhesDoAgendamento, podeMandar } from '@/lib/agenda/depois'
+import { marcar } from '@/lib/agenda/reserva'
+import { dataExiste } from '@/lib/agenda/calculo'
+import { depoisDaResposta, erro, ipDo, MUITAS, passou, profissionalAberta, recusaHttp, STATUS_VIVO } from '@/lib/agenda/publico'
+import { numeroBloqueado } from '@/lib/numeros-bloqueados'
+import { numeroParaWhatsapp, variantesDoNumero } from '@/lib/telefone'
 
+/** Por telefone. Mais que isso é engano ou alguém enchendo a agenda. */
+const MAX_FUTUROS = 3
+
+// POST /api/agendamento-publico/reservar — a paciente marca sozinha
 export async function POST(req: Request) {
-  try {
-    const body = await req.json()
-    const {
-      clinicaId,
-      profissionalId,
-      nomePaciente,
-      telefone,
-      procedimento,
-      data, // "2025-10-25"
-      horario, // "14:30"
-      duracao,
-      valor
-    } = body
+    try {
+        const body = await req.json().catch(() => null)
+        const texto = (v: unknown, max: number) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : ''
+        const profissionalId = texto(body?.profissionalId, 60), nome = texto(body?.nomePaciente, 100)
+        const data = texto(body?.data, 10), horario = texto(body?.horario, 5)
+        const telefone = numeroParaWhatsapp(texto(body?.telefone, 30))
 
-    if (!clinicaId || !profissionalId || !nomePaciente || !telefone || !procedimento || !data || !horario) {
-      return NextResponse.json({ error: 'Faltam campos obrigatórios' }, { status: 400 })
+        if (!profissionalId || !dataExiste(data) || !horario) return erro('Faltam campos obrigatórios', 400)
+        if (nome.length < 2) return erro('Escreva o seu nome', 400)
+        if (telefone.length < 10 || telefone.length > 15) return erro('Confira o número do seu WhatsApp', 400)
+        if (!passou('reservar-ip', ipDo(req), 10, 600_000) || !passou('reservar-tel', telefone, 6, 600_000)) return MUITAS()
+
+        const prof = await profissionalAberta(profissionalId)
+        if (!prof || !prof.cfg.mostrar.marcar) return erro('Esta agenda não está aberta', 404)
+        const idioma = prof.clinica.idioma
+        const proc = await acharProcedimento(prof.clinicaId, { id: Number(body.procedimentoId) || null, nome: texto(body.procedimento, 200) })
+        if (!proc || !proc.nome || proc.noAplicativo === false || !fazEsteProcedimento(proc, prof.id)) return erro('Este procedimento não está disponível', 404)
+        if (numeroBloqueado(prof.clinica, telefone)) return erro('Fale com a clínica para marcar o seu horário', 403)
+        if (data > prof.ultimoDia) return recusaHttp({ ok: false, motivo: 'fora_expediente', sugestoes: [] }, idioma)
+
+        const futuros = await prisma.agendamento.findMany({
+            where: {
+                clinicaId: prof.clinicaId, origem: 'link_publico', status: { in: STATUS_VIVO },
+                telefone: { in: variantesDoNumero(telefone) }, data: { gte: new Date(`${prof.hoje}T00:00:00Z`) },
+            },
+            select: { data: true, horario: true, profissionalId: true },
+        })
+        // Dois toques no botão não contam como mais um.
+        const mesmo = futuros.some(f => f.profissionalId === prof.id && f.horario === horario && f.data.toISOString().startsWith(data))
+        if (futuros.length >= MAX_FUTUROS && !mesmo) return erro(`Você já tem ${futuros.length} horários marcados. Fale com a clínica para marcar mais.`, 409)
+
+        const sinal = valorDoSinal(proc, prof.clinica)
+        const contato = await acharContato(prof.clinicaId, telefone)
+        const r = await marcar({
+            porta: 'pagina', profissionalId: prof.id, data, horario, duracao: proc.duracao || 30,
+            nomePaciente: nome, telefone, procedimento: proc.nome, origem: 'link_publico', contatoId: contato?.id ?? null,
+            valor: Number(proc.valor) > 0 ? Number(proc.valor) : null,
+            // Com sinal ou com aprovação da clínica, o horário fica guardado mas não confirmado.
+            status: prof.cfg.aprovar || sinal ? 'pendente' : 'confirmado',
+        })
+        if (!r.ok) return recusaHttp(r, idioma)
+
+        const ag = r.agendamento
+        if (!r.repetido) {
+            depoisDaResposta('Reservar', () => depoisDaPaciente(prof.cfg.aprovar ? 'pedido' : 'confirmado', ag, { naoLeuAgendaDeFora: r.agendaDeForaFalhou }))
+        }
+        // Já está gravado: falha ao montar a tela não pode virar "não consegui marcar".
+        const extra = await (async () => {
+            const d = await detalhesDoAgendamento(ag)
+            return { profissional: d.nomeProfissional, comoPagar: d.comoPagar, avisa: await podeMandar(d) }
+        })().catch(err => { console.error(`[Reservar] ${ag.id} gravado, detalhes da tela falharam:`, err); return { profissional: '', comoPagar: '', avisa: false } })
+        return NextResponse.json({
+            success: true, repetido: r.repetido,
+            agendamento: {
+                id: ag.id, data, horario: ag.horario, duracao: ag.duracao, status: ag.status, procedimento: ag.procedimento,
+                profissional: extra.profissional, aprovar: prof.cfg.aprovar, sinal: prof.cfg.aprovar ? 0 : sinal,
+                comoPagar: sinal && !prof.cfg.aprovar ? extra.comoPagar : '', cuidados: proc.cuidadosAntes || '', avisa: extra.avisa,
+            },
+        })
+    } catch (err) {
+        console.error('[Reservar] erro:', err)
+        return erro('Não consegui marcar agora. Tente de novo em instantes.', 500)
     }
-
-    // Parsear data local (evitar rollback UTC→BRT)
-    // new Date(`${data}T00:00:00Z`) criaria meia-noite UTC = 21h do dia ANTERIOR em BRT
-    const [year, month, day] = data.split('-').map(Number)
-    const dateObj = new Date(year, month - 1, day) // meia-noite local
-    const duracaoMin = Number(duracao || 30)
-
-    // =========================================
-    // 1. Criar agendamento interno
-    // =========================================
-    const novo = await prisma.agendamento.create({
-      data: {
-        clinicaId: Number(clinicaId),
-        profissionalId: String(profissionalId),
-        nomePaciente,
-        telefone,
-        procedimento,
-        data: dateObj,
-        horario,
-        duracao: duracaoMin,
-        valor: valor ? Number(valor) : null,
-        status: 'pendente',
-        origem: 'link_publico',
-      }
-    })
-
-    console.log(`[Reservar] ✅ Agendamento criado: ${novo.id}`)
-
-    // =========================================
-    // 2. Automações em background (não bloqueia a resposta)
-    // =========================================
-    const dataBR = data.split('-').reverse().join('/')
-
-    dispararAutomacoesAsync({
-      clinicaId: Number(clinicaId),
-      profissionalId: String(profissionalId),
-      nomePaciente,
-      telefone,
-      procedimento,
-      dataBR,
-      horario,
-      data,
-      duracaoMin,
-      agendamentoId: novo.id,
-    }).catch(err => console.error('[Reservar] Erro nas automações:', err))
-
-    return NextResponse.json({ success: true, agendamento: novo })
-
-  } catch (err: any) {
-    console.error('Erro /api/agendamento-publico/reservar:', err)
-    return NextResponse.json({ error: 'Erro ao criar agendamento' }, { status: 500 })
-  }
-}
-
-// =========================================
-// AUTOMAÇÕES PÓS-AGENDAMENTO
-// =========================================
-
-interface AutomacaoParams {
-  clinicaId: number
-  profissionalId: string
-  nomePaciente: string
-  telefone: string
-  procedimento: string
-  dataBR: string
-  horario: string
-  data: string // YYYY-MM-DD
-  duracaoMin: number
-  agendamentoId: string
-}
-
-async function dispararAutomacoesAsync(params: AutomacaoParams) {
-  const {
-    clinicaId, profissionalId, nomePaciente, telefone,
-    procedimento, dataBR, horario, data, duracaoMin, agendamentoId
-  } = params
-
-  // Buscar dados da clínica
-  const clinica = await prisma.clinica.findUnique({
-    where: { id: clinicaId },
-    select: {
-      evolutionInstance: true,
-      whatsappClinica: true,
-      whatsappDoutora: true,
-      nomeClinica: true,
-      nomeAssistente: true,
-      timezone: true,
-      evolutionApikey: true,
-    }
-  })
-
-  // Buscar dados da profissional
-  const profissional = await prisma.profissional.findUnique({
-    where: { id: profissionalId },
-  }) as any
-
-  const instanceName = clinica?.evolutionInstance
-  const nomeProfissional = profissional
-    ? (profissional.tratamento ? `${profissional.tratamento} ${profissional.nome}` : profissional.nome)
-    : 'Profissional'
-  const tz = clinica?.timezone || 'America/Sao_Paulo'
-  const profSlug = (profissional?.linkConfig as any)?.slug || null
-  const baseUrl = process.env.NEXTAUTH_URL || 'https://app.iara.click'
-
-  const normalizar = (tel: string) => numeroParaWhatsapp(tel)
-
-  // ─── A) Notificação WhatsApp para a CLÍNICA ───
-  if (instanceName && clinica?.whatsappClinica) {
-    const msgClinica = [
-      `📅 *Novo Agendamento pelo Link!*`,
-      ``,
-      `👤 *Paciente:* ${nomePaciente}`,
-      `📱 *Telefone:* ${telefone}`,
-      `💉 *Procedimento:* ${procedimento}`,
-      `🗓 *Data:* ${dataBR} às ${horario}`,
-      `👩‍⚕️ *Profissional:* ${nomeProfissional}`,
-      ``,
-      profSlug ? `🔗 *Link de gerenciamento:* ${baseUrl}/a/${profSlug}/agendamento/${agendamentoId}` : '',
-      ``,
-      `_Agendamento feito pelo link público da ${clinica.nomeAssistente || 'IARA'}._`,
-    ].join('\n')
-
-    await enviarNotificacaoWhatsApp(instanceName, clinica.whatsappClinica, msgClinica, clinica.evolutionApikey || undefined)
-    console.log(`[Reservar] 📩 Notificação enviada para CLÍNICA (${clinica.whatsappClinica})`)
-  }
-
-  // ─── B) Notificação WhatsApp para a PROFISSIONAL ───
-  if (instanceName && profissional?.whatsapp) {
-    const whatsappProf = profissional.whatsapp
-
-    // Evitar envio duplicado se o número da profissional = número da clínica
-    const numClinica = normalizar(clinica?.whatsappClinica || '')
-    const numProf = normalizar(whatsappProf)
-
-    if (numProf !== numClinica) {
-      const msgProf = [
-        `📅 *Novo Agendamento!*`,
-        ``,
-        `👤 *Paciente:* ${nomePaciente}`,
-        `📱 *Telefone:* ${telefone}`,
-        `💉 *Procedimento:* ${procedimento}`,
-        `🗓 *Data:* ${dataBR} às ${horario}`,
-        ``,
-        profSlug ? `🔗 *Remarcar/Cancelar:* ${baseUrl}/a/${profSlug}/agendamento/${agendamentoId}` : '',
-        ``,
-        `_Agendamento feito pelo seu link público._`,
-      ].join('\n')
-
-      await enviarNotificacaoWhatsApp(instanceName, whatsappProf, msgProf, clinica?.evolutionApikey || undefined)
-      console.log(`[Reservar] 📩 Notificação enviada para PROFISSIONAL (${whatsappProf})`)
-    }
-  }
-
-  // ─── C) Google Calendar ───
-  try {
-    const startDateTime = `${data}T${horario}:00`
-    const endDate = new Date(`${data}T${horario}:00`)
-    endDate.setMinutes(endDate.getMinutes() + duracaoMin)
-    const endHH = String(endDate.getHours()).padStart(2, '0')
-    const endMM = String(endDate.getMinutes()).padStart(2, '0')
-    const endDateTime = `${data}T${endHH}:${endMM}:00`
-
-    const evento = await createCalendarEventForProfissional(profissionalId, {
-      summary: `${procedimento} — ${nomePaciente}`,
-      description: [
-        `Agendado pelo link público.`,
-        `Paciente: ${nomePaciente}`,
-        `Telefone: ${telefone}`,
-        `Procedimento: ${procedimento}`,
-        `Duração: ${duracaoMin}min`,
-      ].join('\n'),
-      startDateTime,
-      endDateTime,
-      timeZone: tz,
-    })
-
-    if (evento?.id) {
-      // Salvar googleEventId no agendamento
-      await prisma.agendamento.update({
-        where: { id: agendamentoId },
-        data: { googleEventId: evento.id },
-      })
-      console.log(`[Reservar] 📆 Google Calendar: evento criado (${evento.id})`)
-    } else {
-      console.log(`[Reservar] ⚠️ Google Calendar: sem token ou falha (continuando sem)`)
-    }
-  } catch (err) {
-    console.error('[Reservar] Erro ao criar evento no Google Calendar:', err)
-  }
-
-  // ─── D) CRM: mover contato para "agendada" ───
-  try {
-    await prisma.contato.updateMany({
-      where: {
-        clinicaId,
-        telefone: telefone.replace(/\D/g, ''),
-      },
-      data: {
-        etapa: 'agendada',
-        updatedAt: new Date(),
-      },
-    })
-    console.log(`[Reservar] 📋 CRM: contato ${telefone} → agendada`)
-  } catch (err) {
-    // Pode falhar se o contato não existe no CRM — isso é ok
-    console.log(`[Reservar] CRM: contato não encontrado (ok, paciente novo)`)
-  }
 }

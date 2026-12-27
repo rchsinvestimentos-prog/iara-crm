@@ -1,60 +1,41 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { acharProcedimento, configDoAplicativo, corDoAplicativo } from '@/lib/aplicativo'
+import { numeroParaWhatsapp } from '@/lib/telefone'
+import { diaDo } from '@/lib/agenda/depois'
+import { erro, ipDo, motivoParaNaoMexer, MUITAS, passou, profissionalAberta, STATUS_VIVO } from '@/lib/agenda/publico'
 
+// GET /api/agendamento-publico/detalhe?id — para a tela "meu horário".
+// O telefone não vai: ele é a senha para mudar ou desmarcar.
 export async function GET(req: Request) {
-  try {
-    const { searchParams } = new URL(req.url)
-    const id = searchParams.get('id')
-
-    if (!id) {
-      return NextResponse.json({ error: 'ID obrigatório' }, { status: 400 })
+    try {
+        if (!passou('detalhe', ipDo(req), 60, 60_000)) return MUITAS()
+        const id = new URL(req.url).searchParams.get('id')
+        if (!id) return erro('Falta o agendamento', 400)
+        const ag = await prisma.agendamento.findUnique({
+            where: { id },
+            include: {
+                profissional: { select: { nome: true, tratamento: true, whatsapp: true, linkConfig: true } },
+                clinica: { select: { nomeClinica: true, nome: true, timezone: true, configuracoes: true, idioma: true, whatsappClinica: true, endereco: true } },
+            },
+        })
+        if (!ag || ag.origem === 'simulador') return erro('Agendamento não encontrado', 404)
+        const [proc, prof] = await Promise.all([acharProcedimento(ag.clinicaId, { nome: ag.procedimento }), profissionalAberta(ag.profissionalId)])
+        const cuidados = configDoAplicativo(ag.clinica.configuracoes).mostrar.cuidados
+        const vivo = STATUS_VIVO.includes(ag.status)
+        return NextResponse.json({
+            id: ag.id, nomePaciente: ag.nomePaciente.trim().split(/\s+/)[0], procedimento: ag.procedimento, procedimentoId: proc?.id ?? null,
+            data: diaDo(ag), horario: ag.horario, status: ag.status, duracao: ag.duracao, profissionalId: ag.profissionalId,
+            nomeProfissional: [ag.profissional?.tratamento, ag.profissional?.nome].filter(Boolean).join(' '),
+            nomeClinica: ag.clinica.nomeClinica || ag.clinica.nome || '',
+            naoPodeMexer: vivo ? motivoParaNaoMexer(ag) : null,
+            cuidadosAntes: cuidados ? proc?.cuidadosAntes || '' : '', cuidadosDepois: cuidados ? proc?.posProcedimento || '' : '',
+            idioma: ag.clinica.idioma || 'pt-BR', cor: corDoAplicativo(ag.profissional?.linkConfig),
+            whatsapp: numeroParaWhatsapp(ag.clinica.whatsappClinica || ag.profissional?.whatsapp), endereco: ag.clinica.endereco || '',
+            hoje: prof?.hoje || null, ultimoDia: prof?.ultimoDia || null,
+        })
+    } catch (err) {
+        console.error('[Detalhe] erro:', err)
+        return erro('Não consegui abrir o agendamento agora', 500)
     }
-
-    const agendamento = await prisma.agendamento.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        nomePaciente: true,
-        telefone: true,
-        procedimento: true,
-        data: true,
-        horario: true,
-        status: true,
-        duracao: true,
-        observacao: true,
-        clinicaId: true,
-        profissionalId: true,
-      },
-    })
-
-    if (!agendamento) {
-      return NextResponse.json({ error: 'Agendamento não encontrado' }, { status: 404 })
-    }
-
-    // Buscar nome do profissional
-    const profissional = await prisma.profissional.findUnique({
-      where: { id: agendamento.profissionalId },
-      select: { nome: true, tratamento: true },
-    })
-
-    // Buscar horários disponíveis (para reagendamento)
-    const clinica = await prisma.clinica.findUnique({
-      where: { id: agendamento.clinicaId },
-      select: { nomeClinica: true },
-    })
-
-    const nomeProfissional = profissional
-      ? (profissional.tratamento ? `${profissional.tratamento} ${profissional.nome}` : profissional.nome)
-      : 'Profissional'
-
-    return NextResponse.json({
-      ...agendamento,
-      data: agendamento.data.toISOString().split('T')[0],
-      nomeProfissional,
-      nomeClinica: clinica?.nomeClinica || '',
-    })
-  } catch (err: any) {
-    console.error('Erro /api/agendamento-publico/detalhe:', err)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
-  }
 }

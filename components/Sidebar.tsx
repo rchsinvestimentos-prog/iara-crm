@@ -365,6 +365,10 @@ export default function Sidebar() {
                   <UsersRound size={17} strokeWidth={1.8} />
                   <span>{t('Equipe')}</span>
                 </Link>
+                {!isProfissional && <Link href="/aplicativo" className={linkClass('/aplicativo')}>
+                  <Link2 size={17} strokeWidth={1.8} />
+                  <span>{t('Aplicativo')}</span>
+                </Link>}
                 <Link href="/configuracoes" className={linkClass('/configuracoes')}>
                   <Settings size={17} strokeWidth={1.8} />
                   <span>{t('Configurar IARA')}</span>
