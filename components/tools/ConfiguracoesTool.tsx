@@ -9,6 +9,9 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import AnexosProcedimento from './AnexosProcedimento'
 import { useT } from '@/components/IdiomaProvider'
+import { comCampo, doCampo, TextoEmIdiomas, soOCampo, velhasDoCampo } from '@/components/IdiomaDaPaciente'
+import { traducoesDe, type Traducoes } from '@/lib/lingua'
+import { pontasDaFaixa } from '@/lib/agenda/calculo'
 import { Building2, Phone, Award, Save, Plus, Trash2, Edit3, QrCode, RefreshCw, Wifi, WifiOff, Loader2, Check, Clock, GraduationCap, Calendar, Tag, Package, MapPin, CreditCard, MessageSquare, Instagram, ShieldCheck, Heart, MessageSquareText, Bot } from 'lucide-react'
 
 // ==================== Interfaces ====================
@@ -30,6 +33,7 @@ interface Procedimento {
     // Só na tela: como o preço é mostrado. Vem de valor/valorMin/valorMax.
     tipoValor?: TipoValor
     valorAte?: number | string | null
+    traducoes?: Traducoes
 }
 
 
@@ -136,6 +140,8 @@ interface ClinicaData {
 // ==================== Helpers de Horário ====================
 function splitTime(value: string): [string, string] {
     if (!value) return ['', '']
+    const pontas = pontasDaFaixa(value) // também lê o jeito antigo: "9h às 18h"
+    if (pontas) return [pontas.de, pontas.ate]
     const m = value.match(/(\d{2}:\d{2})\s*(?:às|até|ate|as|-|a)\s*(\d{2}:\d{2})/i)
     if (m) return [m[1], m[2]]
     // fallback: se só tem um horário, coloca no início
@@ -155,6 +161,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [saved, setSaved] = useState(false)
+    const [erroSalvar, setErroSalvar] = useState('')
     const [savingBloco, setSavingBloco] = useState<string | null>(null)
     const [savedBloco, setSavedBloco] = useState<string | null>(null)
     const [clinica, setClinica] = useState<ClinicaData | null>(null)
@@ -203,7 +210,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     const [procedimentos, setProcedimentos] = useState<Procedimento[]>([])
     const [editandoProc, setEditandoProc] = useState<string | null>(null)
     const [novoProc, setNovoProc] = useState(false)
-    const [formProc, setFormProc] = useState<Procedimento>({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '', tipoValor: 'fixo', valorAte: '' })
+    const [formProc, setFormProc] = useState<Procedimento>({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '', tipoValor: 'fixo', valorAte: '', traducoes: {} })
     const [savingProc, setSavingProc] = useState(false)
     const [profissionais, setProfissionais] = useState<Profissional[]>([])
 
@@ -258,6 +265,9 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     // Orientação cujo produto espera o "Li e autorizo" do termo.
     const [disclaimerPosIdx, setDisclaimerPosIdx] = useState<number | null>(null)
     const [politicaCancelamento, setPoliticaCancelamento] = useState('')
+    // Idioma gravado na clínica: a aba dele mostra o texto de sempre; as outras, a tradução.
+    const [idiomaClinica, setIdiomaClinica] = useState<string | null>(null)
+    const [politicaTraduzida, setPoliticaTraduzida] = useState<Traducoes>({})
     const [autorizouCuidadosPos, setAutorizouCuidadosPos] = useState<string | null>(null)
     const [formasPagamento, setFormasPagamento] = useState<FormasPagamento>({ pix: false, chavePix: '', cartao: false, dinheiro: false, observacoes: '' })
     // Cobrança antes de agendar (sinal). A cliente paga, manda o comprovante,
@@ -355,6 +365,8 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 setCuidadosPos(lerOrientacoes(data.cuidadosPos, data.autorizouCuidadosPos))
                 if (data.autorizouCuidadosPos) setAutorizouCuidadosPos(data.autorizouCuidadosPos)
                 setPoliticaCancelamento(data.politicaCancelamento || '')
+                setIdiomaClinica(data.idioma || null)
+                setPoliticaTraduzida(soOCampo(traducoesDe(data.configuracoes, 'clinica'), 'politicaCancelamento'))
 
                 setFeedbacks(data.feedbacks || '')
                 // Parse feedbacks string into CRUD list (each line is an item)
@@ -446,6 +458,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             } else if (bloco === 'vip') {
                 payload = {
                     politicaCancelamento: politicaCancelamento || null,
+                    traducoes: politicaTraduzida,
                     formasPagamento,
                     cobrarParaAgendar,
                     valorSinalPadrao: valorSinalPadrao.trim() ? Number(valorSinalPadrao) : null,
@@ -482,6 +495,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             }
         } catch (err) {
             console.error('Erro ao salvar bloco:', err)
+            alert(t('Não foi possível salvar. Confira a internet e tente de novo.'))
         } finally {
             setSavingBloco(null)
         }
@@ -492,6 +506,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     const salvarClinica = async () => {
         setSaving(true)
         setSaved(false)
+        setErroSalvar('')
         try {
             const res = await fetch('/api/clinica', {
                 method: 'PUT',
@@ -527,6 +542,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     cuidadosPos: JSON.stringify(cuidadosPos),
                     autorizouCuidadosPos: autorizouCuidadosPos || null,
                     politicaCancelamento: politicaCancelamento || null,
+                    traducoes: politicaTraduzida,
                     formasPagamento,
                     cobrarParaAgendar,
                     valorSinalPadrao: valorSinalPadrao.trim() ? Number(valorSinalPadrao) : null,
@@ -542,9 +558,13 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 await fetch('/api/clinica/profissionais/sync-titular', { method: 'POST' }).catch(() => {})
                 setSaved(true)
                 setTimeout(() => setSaved(false), 3000)
+            } else {
+                const erro = await res.json().catch(() => ({}))
+                setErroSalvar(t('Não foi possível salvar: {erro}', { erro: erro?.error || res.statusText }))
             }
         } catch (err) {
             console.error('Erro ao salvar:', err)
+            setErroSalvar(t('Erro de conexão'))
         } finally {
             setSaving(false)
         }
@@ -572,6 +592,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 parcelas: formProc.parcelas ? Number(formProc.parcelas) : null,
                 duracao: formProc.duracao ? Number(formProc.duracao) : 0,
                 descricao: formProc.descricao || null,
+                traducoes: formProc.traducoes || {},
                 profissionalIds: formProc.profissionalIds || [],
                 exigeSinal: !!formProc.exigeSinal,
                 valorSinal: formProc.exigeSinal && String(formProc.valorSinal ?? '').trim()
@@ -592,7 +613,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 if (procRes.ok) setProcedimentos(await procRes.json())
                 setEditandoProc(null)
                 setNovoProc(false)
-                setFormProc({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '', tipoValor: 'fixo', valorAte: '' })
+                setFormProc({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '', tipoValor: 'fixo', valorAte: '', traducoes: {} })
             } else {
                 const errData = await res.json().catch(() => ({}))
                 console.error('[salvarProc] Erro API:', res.status, errData)
@@ -621,6 +642,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
         setFormProc({
             ...p, parcelas: p.parcelas || '', duracao: p.duracao || '', descricao: p.descricao || '',
             profissionalIds: p.profissionalIds || [], exigeSinal: !!p.exigeSinal, valorSinal: p.valorSinal ?? '',
+            traducoes: p.traducoes || {},
             tipoValor: tipo,
             // "A partir de" e faixa mostram o valor inicial no campo principal.
             valor: valorInicialDoForm(p),
@@ -1158,7 +1180,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>💉 {t('Procedimentos ({n})', { n: procedimentos.length })}</h3>
                     <button
-                        onClick={() => { setNovoProc(true); setEditandoProc(null); setFormProc({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '', tipoValor: 'fixo', valorAte: '' }) }}
+                        onClick={() => { setNovoProc(true); setEditandoProc(null); setFormProc({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '', tipoValor: 'fixo', valorAte: '', traducoes: {} }) }}
                         className="text-[11px] font-medium px-3 py-1.5 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1.5"
                     >
                         <Plus size={12} /> {t('Adicionar')}
@@ -1173,7 +1195,10 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="col-span-2">
                                     <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Nome')}</label>
-                                    <input className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={formProc.nome} onChange={(e) => setFormProc({ ...formProc, nome: e.target.value })} placeholder={t('Ex: Micropigmentação Sobrancelhas')} />
+                                    <TextoEmIdiomas idiomaClinica={idiomaClinica} original={formProc.nome} className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle}
+                                        traducoes={doCampo(formProc.traducoes, 'nome')} velhas={velhasDoCampo(formProc.traducoes, 'nome', formProc.nome)} onMudar={(l, texto) => setFormProc(p => ({ ...p, traducoes: comCampo(p.traducoes, l, 'nome', texto, p.nome) }))}>
+                                        <input className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={formProc.nome} onChange={(e) => setFormProc({ ...formProc, nome: e.target.value })} placeholder={t('Ex: Micropigmentação Sobrancelhas')} />
+                                    </TextoEmIdiomas>
                                 </div>
                                 <div>
                                     <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Valor')} ({moeda})</label>
@@ -1220,13 +1245,16 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                             </div>
                             <div className="col-span-2">
                                 <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>📋 {t('Mais Informações')} <span className="text-[9px]" style={{ color: 'var(--text-muted)', opacity: 0.7 }}>{t('(opcional — ajuda a IARA falar com mais propriedade)')}</span></label>
-                                <textarea
-                                    className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none transition-colors resize-none h-16"
-                                    style={innerInputStyle}
-                                    value={formProc.descricao || ''}
-                                    onChange={(e) => setFormProc({ ...formProc, descricao: e.target.value })}
-                                    placeholder={t('Ex: Técnica fio a fio com pigmentos importados. Resultado natural que dura até 18 meses. Ideal para quem tem falhas ou quer redesenhar...')}
-                                />
+                                <TextoEmIdiomas idiomaClinica={idiomaClinica} original={formProc.descricao || ''} linhas={2} className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none resize-none" style={innerInputStyle}
+                                    traducoes={doCampo(formProc.traducoes, 'descricao')} velhas={velhasDoCampo(formProc.traducoes, 'descricao', formProc.descricao || '')} onMudar={(l, texto) => setFormProc(p => ({ ...p, traducoes: comCampo(p.traducoes, l, 'descricao', texto, p.descricao || '') }))}>
+                                    <textarea
+                                        className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none transition-colors resize-none h-16"
+                                        style={innerInputStyle}
+                                        value={formProc.descricao || ''}
+                                        onChange={(e) => setFormProc({ ...formProc, descricao: e.target.value })}
+                                        placeholder={t('Ex: Técnica fio a fio com pigmentos importados. Resultado natural que dura até 18 meses. Ideal para quem tem falhas ou quer redesenhar...')}
+                                    />
+                                </TextoEmIdiomas>
                             </div>
                             <div className="col-span-2">
                                 <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>👩‍⚕️ {t('Quem realiza este procedimento?')}</label>
@@ -2066,7 +2094,10 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                             <ShieldCheck size={13} className="text-[#D99773]" />
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Política de Cancelamento')}</p>
                         </div>
-                        <textarea className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none resize-none h-20" style={innerInputStyle} value={politicaCancelamento} onChange={e => setPoliticaCancelamento(e.target.value)} placeholder={t('Ex: Cancelamentos devem ser feitos com 24h de antecedência. Reagendamentos sem custo. No-show será cobrado 50% do valor...')} />
+                        <TextoEmIdiomas idiomaClinica={idiomaClinica} original={politicaCancelamento} linhas={3} className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none resize-none" style={innerInputStyle}
+                            traducoes={doCampo(politicaTraduzida, 'politicaCancelamento')} velhas={velhasDoCampo(politicaTraduzida, 'politicaCancelamento', politicaCancelamento)} onMudar={(l, texto) => setPoliticaTraduzida(p => comCampo(p, l, 'politicaCancelamento', texto, politicaCancelamento))}>
+                            <textarea className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none resize-none h-20" style={innerInputStyle} value={politicaCancelamento} onChange={e => setPoliticaCancelamento(e.target.value)} placeholder={t('Ex: Cancelamentos devem ser feitos com 24h de antecedência. Reagendamentos sem custo. No-show será cobrado 50% do valor...')} />
+                        </TextoEmIdiomas>
                     </div>
 
 
@@ -2091,6 +2122,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             </button>
 
             {/* ============ BOTÃO SALVAR TUDO ============ */}
+            {erroSalvar && <p role="alert" className="text-[12px] text-red-500 text-center">{erroSalvar}</p>}
             < button
                 onClick={handleSalvarComDisclaimer}
                 disabled={saving}

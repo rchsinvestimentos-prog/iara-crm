@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import bcrypt from 'bcryptjs'
@@ -11,10 +11,13 @@ export async function GET() {
         const session = await getServerSession(authOptions)
         if (!(session?.user as any)?.id) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
-        const userId = Number((session!.user as any).id)
+        // Profissional entra com id "prof_123" (não é número) e só vê a clínica em que trabalha.
+        const ehProfissional = (session!.user as any).userType === 'profissional'
+        const userId = ehProfissional ? await getClinicaId(session) : Number((session!.user as any).id)
+        if (!userId) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
         const clinicas = await prisma.clinica.findMany({
-            where: {
+            where: ehProfissional ? { id: userId } : {
                 OR: [
                     { id: userId },
                     { parentId: userId },
@@ -32,7 +35,8 @@ export async function GET() {
         })
 
         return NextResponse.json(clinicas)
-    } catch {
+    } catch (err) {
+        console.error('[GET /api/clinicas] Erro:', err)
         return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
     }
 }
@@ -49,6 +53,9 @@ export async function POST(request: NextRequest) {
         const session = await getServerSession(authOptions)
         if (!(session?.user as any)?.id) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
+        if ((session!.user as any).userType === 'profissional') {
+            return NextResponse.json({ error: 'Só a clínica pode criar outra unidade' }, { status: 403 })
+        }
         const userId = Number((session!.user as any).id)
 
         // Buscar dados do parent pra herdar plano, email, senha

@@ -2,6 +2,7 @@
 import type { Dicionario } from '@/components/IdiomaProvider'
 
 export const es: Dicionario = {
+    'Idioma do link': 'Idioma del enlace',
     'Carregando': 'Cargando',
     'Aplicativo': 'Aplicación',
     'Aplicativo da paciente': 'Aplicación de la paciente',
@@ -126,6 +127,7 @@ export const es: Dicionario = {
 }
 
 export const en: Dicionario = {
+    'Idioma do link': 'Link language',
     'Carregando': 'Loading',
     'Aplicativo': 'App',
     'Aplicativo da paciente': 'Patient app',

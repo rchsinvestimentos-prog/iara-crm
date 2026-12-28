@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, ChevronRight, ExternalLink, FileText, Heart, Home, MessageCircle, Play } from 'lucide-react'
 import type { TipoTrabalho } from '@/lib/aplicativo-trabalhos'
+import { linkNaLingua, type Lingua } from '@/lib/lingua'
 import { tradutor } from '../textos'
 import {
     AntesDepois, Bilhete, BlocoData, CampoTelefone, coresDaMarca, dataPor, diaPorExtenso, duracaoCurta, EscolherHora, Foto, linkDoWhatsapp, pedir, Sugestoes, telefoneCompleto, Voltar,
@@ -13,10 +14,10 @@ type Trabalho = { id: string; tipo: TipoTrabalho; legenda: string; profissionalI
 type Procedimento = { id: number; nome: string; descricao: string; duracao: number; trabalhos: Trabalho[]; foto: string | null; preco: string; desconto: string; sinal: string; profissionais: string[] }
 type Profissional = { id: string; nome: string; sobre: string; bio: string; atendimento: string; foto: string | null }
 type Marcado = { id: string; procedimento: string; data: string; horario: string; status: string; nomeProfissional: string; cuidadosAntes: string; cuidadosDepois: string }
-type Feito = { id: string; data: string; horario: string; duracao: number; procedimento: string; profissional: string; aprovar: boolean; comoPagar: string; cuidados: string; avisa: boolean }
+type Feito = { id: string; data: string; horario: string; duracao: number; procedimento: string; procedimentoId: number; profissional: string; aprovar: boolean; status: string; sinal: number; comoPagar: string; cuidados: string; avisa: boolean }
 
 export interface DadosDoAplicativo {
-    slug: string; clinicaId: number; idioma: string; pais: string; cor: string; hoje: string; ultimoDia: string
+    slug: string; clinicaId: number; idioma: string; lingua: Lingua | null; pais: string; cor: string; hoje: string; ultimoDia: string
     nome: string; frase: string; capa: string | null; logo: string | null; whatsapp: string; endereco: string; redes: { nome: string; url: string }[]
     marcar: boolean; cuidados: boolean
     equipe: Profissional[]; procedimentos: Procedimento[]
@@ -56,22 +57,29 @@ export default function Aplicativo(d: DadosDoAplicativo) {
     const voltar = () => history.back()
     const trocar = (nova: Tela) => { history.replaceState(nova, ''); setTela(nova); window.scrollTo(0, 0) }
     useEffect(() => {
-        history.replaceState({ t: 'inicio' }, '')
-        const aoVoltar = (e: PopStateEvent) => {
-            const s = e.state as Tela | null
-            setTela(s?.t && s.t in ABAS && s.t !== 'pronto' ? s : { t: 'inicio' }); setAviso(''); setSugestoes([])
+        const abrir = (estado: unknown): Tela => {
+            const s = estado as Tela | null
+            const nova: Tela = s?.t && s.t in ABAS && s.t !== 'pronto' && (s.t !== 'dados' || s.escolha?.horario) ? s : { t: 'inicio' }
+            setTela(nova)
+            if (nova.t === 'dados') setEscolha(nova.escolha)
+            return nova
         }
+        // Voltou de outra página ou recarregou: continua de onde estava, em vez de recomeçar.
+        // O estado do Next fica junto: sem ele, voltar até aqui recarregava a página.
+        const antes = history.state
+        history.replaceState({ ...antes, ...abrir(antes) }, '')
+        const aoVoltar = (e: PopStateEvent) => { abrir(e.state); setAviso(''); setSugestoes([]) }
         addEventListener('popstate', aoVoltar)
         return () => removeEventListener('popstate', aoVoltar)
     }, [])
 
     const carregarMeus = useCallback(async () => {
         const ids = (lerGuardado(chave).horarios || []).slice(-6)
-        const r = await Promise.all(ids.map(id => pedir(`/api/agendamento-publico/detalhe?id=${encodeURIComponent(id)}`)))
+        const r = await Promise.all(ids.map(id => pedir(linkNaLingua(`/api/agendamento-publico/detalhe?id=${encodeURIComponent(id)}`, d.lingua))))
         setMeusFalhou(r.some(x => !x.ok && x.status !== 404))
         setMeus(r.filter(x => x.ok).map(x => x.dados as Marcado).sort((a, b) => (a.data + a.horario).localeCompare(b.data + b.horario)))
         guardar(chave, { horarios: ids.filter((_, i) => r[i].status !== 404) })
-    }, [chave])
+    }, [chave, d.lingua])
     useEffect(() => {
         const g = lerGuardado(chave)
         if (g.nome) setNome(g.nome)
@@ -95,11 +103,13 @@ export default function Aplicativo(d: DadosDoAplicativo) {
         if (nome.trim().length < 2) return setAviso('Escreva o seu nome')
         if (!telefone) return setAviso('Confira o número do seu WhatsApp')
         setEnviando(true); setAviso('')
-        const r = await pedir('/api/agendamento-publico/reservar', { method: 'POST', body: { profissionalId: x.quem, procedimentoId: x.proc, nomePaciente: nome.trim(), telefone, data: x.escolha.data, horario: x.escolha.horario } })
+        const r = await pedir('/api/agendamento-publico/reservar', { method: 'POST', body: { profissionalId: x.quem, procedimentoId: x.proc, nomePaciente: nome.trim(), telefone, data: x.escolha.data, horario: x.escolha.horario, idioma: d.lingua } })
         setEnviando(false)
         if (r.ok && r.dados.agendamento) {
             setFeito(r.dados.agendamento)
             guardar(chave, { nome: nome.trim(), telefone: tel, pais, horarios: [...new Set([...(lerGuardado(chave).horarios || []), r.dados.agendamento.id as string])] })
+            // Já é dela: voltando para a escolha, o mesmo horário não fica marcado.
+            setEscolha(null); setVersao(v => v + 1)
             carregarMeus(); trocar({ t: 'pronto' }); return
         }
         setAviso(r.dados.error || 'Não consegui marcar agora. Tente de novo em instantes.')
@@ -131,7 +141,7 @@ export default function Aplicativo(d: DadosDoAplicativo) {
                 : zap && <a className="apl-cta" href={zap} target="_blank" rel="noopener noreferrer">{t('Falar com a clínica')}</a>}
         </div>
         {meusFalhou && <p className="apl-aviso" role="status">{t('Não consegui carregar os seus horários agora.')}</p>}
-        {proximo && <a className="apl-proximo" href={`/a/${d.slug}/agendamento/${proximo.id}`}>
+        {proximo && <a className="apl-proximo" href={linkNaLingua(`/a/${d.slug}/agendamento/${proximo.id}`, d.lingua)}>
             <BlocoData data={proximo.data} idioma={d.idioma} />
             <span><small>{t('Seu próximo horário')}</small><b>{proximo.procedimento}, {proximo.horario}</b><small>{proximo.status === 'confirmado' ? t('Confirmado') : t('Esperando confirmação ou sinal')}</small></span>
             <ChevronRight size={19} aria-hidden />
@@ -199,15 +209,17 @@ export default function Aplicativo(d: DadosDoAplicativo) {
         </form>
         barra = <div className="apl-barra"><button type="submit" form="apl-dados" className="apl-cta" disabled={enviando}>{enviando ? t('Confirmando') : t('Confirmar')}</button></div>
     } else if (tela.t === 'pronto' && feito) {
-        const p = d.procedimentos.find(y => y.nome === feito.procedimento)
+        const p = proc(feito.procedimentoId)
+        const faltaSinal = feito.status === 'pendente' && !feito.aprovar && feito.sinal > 0
         miolo = <>
-            <Bilhete foto={p?.foto || d.capa} titulo={t(feito.aprovar ? 'Pedido enviado' : 'Horário reservado')} data={feito.data} horario={feito.horario} idioma={d.idioma}
-                linhas={[[t('Procedimento'), feito.procedimento], [t('Com'), feito.profissional], [t('Duração'), duracaoCurta(feito.duracao)], [t('Onde'), d.endereco]]}>
-                <p className="apl-fraco">{!feito.avisa ? t('Guarde o dia e a hora. A mensagem no WhatsApp pode não chegar agora; se precisar, fale com a clínica.') : feito.aprovar ? t('A clínica vai confirmar pelo seu WhatsApp.') : p?.sinal ? t('Falta o sinal de {v}. O link está indo para o seu WhatsApp.', { v: p.sinal }) : t('A confirmação está indo para o seu WhatsApp.')}</p>
+            <Bilhete foto={p?.foto || d.capa} titulo={t(feito.aprovar ? 'Pedido enviado' : faltaSinal ? 'Falta pagar o sinal' : 'Horário reservado')} data={feito.data} horario={feito.horario} idioma={d.idioma}
+                linhas={[[t('Procedimento'), p?.nome || feito.procedimento], [t('Com'), feito.profissional], [t('Duração'), duracaoCurta(feito.duracao)], [t('Onde'), d.endereco]]}>
+                <p className="apl-fraco">{!feito.avisa ? t('Guarde o dia e a hora. A mensagem no WhatsApp pode não chegar agora; se precisar, fale com a clínica.') : feito.aprovar ? t('A clínica vai confirmar pelo seu WhatsApp.') : faltaSinal && p?.sinal ? t('Falta o sinal de {v}. O link está indo para o seu WhatsApp.', { v: p.sinal }) : t('A confirmação está indo para o seu WhatsApp.')}</p>
             </Bilhete>
+            {faltaSinal && <p className="apl-fraco">{t('O horário está guardado para você, mas só fica confirmado depois do sinal.')}</p>}
             {feito.comoPagar && <section className="apl-caixa"><span className="apl-etq">{t('Como pagar o sinal')}</span><p className="apl-texto">{feito.comoPagar}</p></section>}
             {d.cuidados && feito.cuidados && <section className="apl-caixa"><span className="apl-etq">{t('Antes de vir')}</span><p className="apl-texto">{feito.cuidados}</p></section>}
-            <div className="apl-pilha"><a className="apl-cta" href={`/a/${d.slug}/agendamento/${feito.id}`}>{t('Ver o meu horário')}</a><button type="button" className="apl-lk" onClick={() => ir({ t: 'inicio' })}>{t('Voltar ao início')}</button></div>
+            <div className="apl-pilha"><a className="apl-cta" href={linkNaLingua(`/a/${d.slug}/agendamento/${feito.id}`, d.lingua)}>{t('Ver o meu horário')}</a><button type="button" className="apl-lk" onClick={() => ir({ t: 'inicio' })}>{t('Voltar ao início')}</button></div>
         </>
     } else if (tela.t === 'cuidados') {
         const com = meus.filter(m => m.status !== 'cancelado' && (m.cuidadosAntes || m.cuidadosDepois)).reverse()

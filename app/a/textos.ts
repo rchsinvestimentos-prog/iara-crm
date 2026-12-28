@@ -12,6 +12,7 @@ const es: Record<string, string> = {
     'Para garantir o horário, você paga {v} de sinal. O link chega no WhatsApp.': 'Para asegurar la hora, pagas {v} de señal. El enlace llega por WhatsApp.',
     'Continuar': 'Continuar', 'Confirmar': 'Confirmar', 'Confirmando': 'Confirmando', 'Seus dados': 'Tus datos', 'Seu nome': 'Tu nombre', 'Seu WhatsApp': 'Tu WhatsApp', 'País': 'País',
     'A confirmação chega neste número.': 'La confirmación llega a este número.', 'Escreva o seu nome': 'Escribe tu nombre', 'Confira o número do seu WhatsApp': 'Revisa tu número de WhatsApp',
+    'Falta pagar o sinal': 'Falta pagar la señal', 'O horário está guardado para você, mas só fica confirmado depois do sinal.': 'Te guardamos la hora, pero solo queda confirmada después de la señal.',
     'Horário reservado': 'Cita reservada', 'Pedido enviado': 'Solicitud enviada', 'Procedimento': 'Tratamiento', 'Com': 'Con', 'Duração': 'Duración', 'Onde': 'Dónde',
     'A confirmação está indo para o seu WhatsApp.': 'La confirmación va de camino a tu WhatsApp.',
     'Guarde o dia e a hora. A mensagem no WhatsApp pode não chegar agora; se precisar, fale com a clínica.': 'Guarda el día y la hora. Puede que el mensaje de WhatsApp no llegue ahora; si lo necesitas, habla con la clínica.',
@@ -48,6 +49,7 @@ const en: Record<string, string> = {
     'Para garantir o horário, você paga {v} de sinal. O link chega no WhatsApp.': 'To hold your time, you pay a {v} deposit. The link arrives on WhatsApp.',
     'Continuar': 'Continue', 'Confirmar': 'Confirm', 'Confirmando': 'Confirming', 'Seus dados': 'Your details', 'Seu nome': 'Your name', 'Seu WhatsApp': 'Your WhatsApp', 'País': 'Country',
     'A confirmação chega neste número.': 'We will send the confirmation to this number.', 'Escreva o seu nome': 'Please enter your name', 'Confira o número do seu WhatsApp': 'Please check your WhatsApp number',
+    'Falta pagar o sinal': 'Deposit due', 'O horário está guardado para você, mas só fica confirmado depois do sinal.': 'Your time is on hold for you, but it is only confirmed once the deposit is paid.',
     'Horário reservado': 'Appointment booked', 'Pedido enviado': 'Request sent', 'Procedimento': 'Treatment', 'Com': 'With', 'Duração': 'Duration', 'Onde': 'Where',
     'A confirmação está indo para o seu WhatsApp.': 'The confirmation is on its way to your WhatsApp.',
     'Guarde o dia e a hora. A mensagem no WhatsApp pode não chegar agora; se precisar, fale com a clínica.': 'Please save the date and time. The WhatsApp message may not arrive right now; contact the clinic if you need to.',
@@ -73,7 +75,9 @@ const en: Record<string, string> = {
 
 export type Traduz = (texto: string, valores?: Record<string, string>) => string
 
-export function tradutor(idioma: string | null | undefined): Traduz {
-    const dic = idioma?.startsWith('es') ? es : idioma?.startsWith('en') ? en : null
+export const tradutorCom = (dicionarios: { es: Record<string, string>; en: Record<string, string> }) => (idioma: string | null | undefined): Traduz => {
+    const dic = idioma?.startsWith('es') ? dicionarios.es : idioma?.startsWith('en') ? dicionarios.en : null
     return (texto, valores) => Object.entries(valores || {}).reduce((s, [k, v]) => s.replace(`{${k}}`, v), dic?.[texto] ?? texto)
 }
+
+export const tradutor = tradutorCom({ es, en })

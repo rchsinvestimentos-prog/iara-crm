@@ -3,6 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as c from '../../lib/agenda/calculo'
 import { ocupacoesDoIcs } from '../../lib/agenda/ics'
+import { parseHorario } from '../../lib/engine/horarios'
+import { numeroParaGravar } from '../../lib/telefone'
 
 const SP = 'America/Sao_Paulo', MAD = 'Europe/Madrid'
 const base: c.RegrasDaAgenda = {
@@ -86,4 +88,49 @@ test('Apple: compromisso repetido aparece no dia certo', () => {
     assert.equal(em(toda('FREQ=WEEKLY', 'EXDATE;TZID=America/Sao_Paulo:20270111T140000')), 0)
     assert.equal(em(toda('FREQ=MONTHLY;BYDAY=2MO')), 1); assert.equal(em(toda('FREQ=MONTHLY;BYDAY=1MO')), 0)
     assert.equal(em(toda('FREQ=DAILY;COUNT=5')), 0)
+})
+test('só grava horário inteiro e na ordem; o texto antigo continua lido', () => {
+    for (const t of ['08:00 às 18:00', '13:00 às 00:00']) assert.equal(c.faixaCerta(t), true, t)
+    for (const t of ['', null, '8h às 18h', '08:00 às ', ' às 18:00', '18:00 às 08:00', '08:00 às 25:00', 'manhã', '08:00 às 12:00 e 14:00 às 18:00']) assert.equal(c.faixaCerta(t), false, String(t))
+    assert.deepEqual(c.pontasDaFaixa('9h às 18h'), { de: '09:00', ate: '18:00' })
+    assert.deepEqual(c.pontasDaFaixa('13:00 às 00:00'), { de: '13:00', ate: '00:00' })
+    // Não cabe em dois campos: a tela mostra o texto antigo com o aviso, sem inventar.
+    for (const t of ['9h às 12h e 14h às 18h', '20:00 às 02:00', 'só com hora marcada', '']) assert.equal(c.pontasDaFaixa(t), null, t)
+})
+test('servidor recusa horário que não entende, e não trava quem salva outra coisa', () => {
+    const gravados = { horarioSemana: 'de manhã', almocoSemana: '12h às 13h' }
+    assert.equal(c.horarioQueNaoEntendi({ horarioSemana: '08:00 às 18:00', almocoSemana: '' }, gravados), null)
+    assert.equal(c.horarioQueNaoEntendi({ ...gravados, bio: 'x' }, gravados), null)
+    assert.match(c.horarioQueNaoEntendi({ horarioSabado: 'até meio-dia' }, gravados)!, /sábado/)
+    assert.match(c.horarioQueNaoEntendi({ almocoSemana: '12:00 às ' }, gravados)!, /almoço de segunda a sexta/)
+    assert.ok(c.horarioQueNaoEntendi({ horarioDomingo: 9 }, null))
+})
+test('a IARA lê o horário igual à agenda', () => {
+    assert.deepEqual(parseHorario('9h às 18h30'), { inicio: 9, fim: 18.5 })
+    assert.deepEqual(parseHorario('13:00 às 00:00'), { inicio: 13, fim: 24 })
+})
+test('seta: o mês anda um mês, a semana 7 dias, o dia 1 dia', () => {
+    assert.equal(c.andarNaAgenda('2026-12-28', 'semanal', 1), '2027-01-04')
+    assert.equal(c.andarNaAgenda('2027-01-04', 'semanal', -1), '2026-12-28')
+    assert.equal(c.andarNaAgenda('2026-12-31', 'diario', 1), '2027-01-01')
+    assert.equal(c.andarNaAgenda('2026-12-28', 'mensal', 1), '2027-01-28')
+    assert.equal(c.andarNaAgenda('2027-01-31', 'mensal', 1), '2027-02-28')
+    assert.equal(c.andarNaAgenda('2027-01-15', 'mensal', -1), '2026-12-15')
+})
+test('a busca do mês traz as semanas das pontas inteiras', () => {
+    assert.deepEqual(c.periodoDoMes('2026-12-28'), { de: '2026-11-29', ate: '2027-01-02' })
+    assert.deepEqual(c.periodoDoMes('2026-02-10'), { de: '2026-02-01', ate: '2026-02-28' }) // começa no domingo e acaba no sábado
+})
+test('dia fechado, folga e passado pedem confirmação; fora do expediente não', () => {
+    const p = (data: string, hora: string, r: any = {}) => c.pedeConfirmacao({ ...base, ...r }, data, hora, antes)
+    assert.equal(p(SEG, '10:00'), null); assert.equal(p(SEG, '20:00'), null)
+    assert.equal(p('2027-01-17', '10:00'), 'fechado') // domingo
+    assert.equal(p('2027-01-04', '10:00'), 'passado')
+    assert.equal(p(SEG, '10:00', { antecedencia: 10080 }), null)
+})
+test('telefone: grava com o código do país e recusa o que não existe', () => {
+    assert.equal(numeroParaGravar('(41) 99999-1234'), '5541999991234')
+    assert.equal(numeroParaGravar('+55 41 99999-1234'), '5541999991234')
+    assert.equal(numeroParaGravar('+34 612 345 678'), '34612345678')
+    for (const t of ['', null, '123', '99999-1234', '00 99999-1234', 'maria', '+55 123', '612345678', '41 99999-1234 x']) assert.equal(numeroParaGravar(t), null, String(t))
 })

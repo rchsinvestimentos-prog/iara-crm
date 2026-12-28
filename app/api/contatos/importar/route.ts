@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { importarContatos } from '@/lib/contatos'
 
 // POST /api/contatos/importar — Importar lista de contatos (CSV ou texto colado)
 export async function POST(request: NextRequest) {
@@ -17,27 +18,7 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Lista de contatos vazia' }, { status: 400 })
         }
 
-        let importados = 0
-        let duplicados = 0
-
-        for (const c of contatos) {
-            if (!c.telefone) continue
-            const tel = c.telefone.replace(/\D/g, '')
-            if (!tel) continue
-
-            try {
-                await prisma.contato.upsert({
-                    where: { clinicaId_telefone: { clinicaId, telefone: tel } },
-                    update: { nome: c.nome || tel, updatedAt: new Date() },
-                    create: { clinicaId, nome: c.nome || tel, telefone: tel, origem: 'csv', etapa: 'importado' },
-                })
-                importados++
-            } catch {
-                duplicados++
-            }
-        }
-
-        return NextResponse.json({ ok: true, importados, duplicados, total: contatos.length })
+        return NextResponse.json({ ok: true, ...await importarContatos(prisma, clinicaId, contatos) })
     } catch (err) {
         console.error('Erro POST /api/contatos/importar:', err)
         return NextResponse.json({ error: 'Erro interno' }, { status: 500 })

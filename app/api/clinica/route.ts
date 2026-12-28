@@ -3,8 +3,10 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { horarioQueNaoEntendi } from '@/lib/agenda/calculo'
 import { notificarMudancaConfig } from '@/lib/notificacao'
 import { z } from 'zod'
+import { juntarTraducoes } from '@/lib/traducoes'
 
 // Validation schema — aceita todos os campos editáveis
 const UpdateClinicaSchema = z.object({
@@ -71,6 +73,8 @@ const UpdateClinicaSchema = z.object({
     redesSociais: z.any().optional().nullable(),
     mensagemBoasVindas: z.string().max(2000).optional().nullable(),
     // Código de 3 letras (BRL, EUR, USD…); o banco só guarda 3 caracteres.
+    // Os textos da clínica nas outras línguas: { es: { mensagemBoasVindas: "…" } }
+    traducoes: z.record(z.string(), z.record(z.string(), z.string().max(5000))).optional(),
     moeda: z.string().regex(/^[A-Z]{3}$/).optional().nullable(),
 }).passthrough() // aceitar campos extras sem erro
 
@@ -95,7 +99,8 @@ export async function GET() {
         const { senha, ...safe } = clinica
         const userType = (session?.user as any)?.userType || 'clinica'
         return NextResponse.json({ ...safe, userType })
-    } catch {
+    } catch (err) {
+        console.error('[GET /api/clinica] Erro:', err)
         return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
     }
 }
@@ -111,12 +116,16 @@ export async function PUT(request: Request) {
         }
 
         const body = await request.json()
-        const validated = UpdateClinicaSchema.parse(body)
+        const { traducoes, ...validated } = UpdateClinicaSchema.parse(body)
 
         // Buscar dados atuais para comparar depois
         const dadosAntigos = await prisma.clinica.findUnique({
             where: { id: clinicaId },
         })
+
+        // Texto que a agenda não entende não entra: virava agenda errada sem aviso.
+        const naoEntendi = horarioQueNaoEntendi(validated, dadosAntigos)
+        if (naoEntendi) return NextResponse.json({ error: naoEntendi }, { status: 400 })
 
         // Campos aceitos pelo Prisma (model Clinica)
         // Fora daqui de propósito (10/11/2026): e-mail, papel, conta-mãe, plano, nível, status, créditos, token de
@@ -199,6 +208,11 @@ export async function PUT(request: Request) {
                 dadosAntigos as unknown as Record<string, unknown>,
                 validated as unknown as Record<string, unknown>
             ).catch(err => console.error('[Notificação] Erro async:', err))
+        }
+
+        if (traducoes) {
+            await juntarTraducoes(clinicaId, 'clinica', traducoes,
+                ['mensagemBoasVindas', 'fraseDespedida', 'politicaCancelamento', 'mensagemForaHorario'])
         }
 
         const { senha, ...safe } = updated

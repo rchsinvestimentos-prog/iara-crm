@@ -74,3 +74,19 @@ export function mesmoNumero(a: string | null | undefined, b: string | null | und
     const va = new Set(variantesDoNumero(a).map(digitos))
     return variantesDoNumero(b).some(v => va.has(digitos(v)))
 }
+
+/**
+ * O número digitado à mão, pronto para gravar: só dígitos, com o código do
+ * país. null = não é um WhatsApp possível (faltou dígito, DDD que não existe,
+ * letra no meio). Número de fora do Brasil precisa vir com "+".
+ */
+export function numeroParaGravar(tel: string | null | undefined): string | null {
+    const bruto = String(tel || '').trim()
+    if (!/^\+?[\d\s().-]+$/.test(bruto)) return null
+    const d = bruto.replace(/\D/g, '')
+    const brasileiro = d.startsWith('55') && (d.length === 12 || d.length === 13) ? d.slice(2) : bruto.startsWith('+') ? null : d
+    if (brasileiro !== null) return pareceBrasileiroSemCodigo(brasileiro) ? `55${brasileiro}` : null
+    if (d.startsWith('55') || d.length < 9 || d.length > 15) return null
+    // Sem o "+", este seria lido como brasileiro sem o 55 (ex.: Peru, 51 9…).
+    return pareceBrasileiroSemCodigo(d) ? `+${d}` : d
+}

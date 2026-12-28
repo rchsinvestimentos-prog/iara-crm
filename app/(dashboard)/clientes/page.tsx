@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import SomentePro from '@/components/SomentePro'
 import { 
     Users, Search, Filter, ClipboardList, Stethoscope, 
@@ -13,6 +14,8 @@ import ImageAnnotator from '@/components/ImageAnnotator'
 import CertificadoAssinatura from '@/components/CertificadoAssinatura'
 import MidiaNaConversa, { type MidiaNaConversaProps } from '@/components/MidiaNaConversa'
 import QuadroTriagem from '@/components/triagem/QuadroTriagem'
+import { BotaoTraduzir, EscolhaDeIdioma } from '@/components/IdiomaDaPaciente'
+import { linguaEscolhida, type Lingua } from '@/lib/lingua'
 
 interface Contato {
     id: number
@@ -33,6 +36,7 @@ interface Contato {
     iaPausada: boolean
     resumoClinico: string | null
     emTriagem?: boolean
+    idioma?: string | null
 }
 
 interface TimelineEvent {
@@ -157,6 +161,7 @@ export default function ClientesPage() {
     const [schedDate, setSchedDate] = useState('')
     const [schedMsg, setSchedMsg] = useState('')
     const [scheduling, setScheduling] = useState(false)
+    const [erroSched, setErroSched] = useState('')
 
     // AI Memory edit state
     const [editingNotes, setEditingNotes] = useState(false)
@@ -310,14 +315,10 @@ export default function ClientesPage() {
     const handleSavePacotes = async (updatedPacotes: any[]) => {
         if (!activeContato) return
         try {
-            const res = await fetch('/api/contatos', {
-                method: 'POST',
+            const res = await fetch(`/api/contatos/${activeContato.id}`, {
+                method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    nome: activeContato.nome,
-                    telefone: activeContato.telefone,
-                    pacotes: updatedPacotes
-                })
+                body: JSON.stringify({ pacotes: updatedPacotes })
             })
             if (res.ok) {
                 setPacotes(updatedPacotes)
@@ -651,14 +652,10 @@ export default function ClientesPage() {
         if (!activeContato) return
         const newVal = !activeContato.iaPausada
         try {
-            const res = await fetch('/api/contatos', {
-                method: 'POST',
+            const res = await fetch(`/api/contatos/${activeContato.id}`, {
+                method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    nome: activeContato.nome,
-                    telefone: activeContato.telefone,
-                    iaPausada: newVal
-                })
+                body: JSON.stringify({ iaPausada: newVal })
             })
             if (res.ok) {
                 setActiveContato(prev => prev ? { ...prev, iaPausada: newVal } : null)
@@ -705,6 +702,35 @@ export default function ClientesPage() {
         }
     }
 
+    // Idioma do que vai sair agora; começa no da ficha e não muda a ficha.
+    const [idiomaEnvio, setIdiomaEnvio] = useState<Lingua | null>(null)
+    const [erroIdioma, setErroIdioma] = useState('')
+    const idiomaDaFicha = activeContato?.idioma
+    const idAberto = activeContato?.id
+    useEffect(() => {
+        setIdiomaEnvio(linguaEscolhida(idiomaDaFicha))
+        setErroIdioma('')
+    }, [idAberto, idiomaDaFicha])
+
+    const guardarIdioma = async (idioma: Lingua | null) => {
+        if (!activeContato) return
+        const { id, idioma: antes } = activeContato
+        const marcar = (valor: string | null | undefined) => {
+            setActiveContato(prev => prev && prev.id === id ? { ...prev, idioma: valor } : prev)
+            setContatos(prev => prev.map(c => c.id === id ? { ...c, idioma: valor } : c))
+        }
+        setErroIdioma('')
+        marcar(idioma)
+        try {
+            const res = await fetch(`/api/contatos/${id}`, {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idioma }),
+            })
+            if (res.ok) return
+        } catch { /* cai no aviso abaixo */ }
+        marcar(antes)
+        setErroIdioma('Não consegui salvar o idioma. Tente de novo.')
+    }
+
     // Send immediate WhatsApp
     const handleSendImmediateMessage = async () => {
         if (!activeContato || !chatInput.trim()) return
@@ -738,28 +764,26 @@ export default function ClientesPage() {
     const handleScheduleMessage = async () => {
         if (!activeContato || !schedMsg.trim() || !schedDate) return
         setScheduling(true)
+        setErroSched('')
         try {
-            const res = await fetch('/api/contatos', {
+            const res = await fetch(`/api/contatos/${activeContato.id}/mensagem-agendada`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    nome: activeContato.nome,
-                    telefone: activeContato.telefone,
-                    retornoData: new Date(schedDate).toISOString(),
-                    retornoMensagem: schedMsg,
-                    retornoEnviado: false
-                })
+                body: JSON.stringify({ data: new Date(schedDate).toISOString(), mensagem: schedMsg })
             })
-            if (res.ok) {
-                setShowScheduler(false)
-                setSchedMsg('')
-                setSchedDate('')
-                alert('Mensagem programada com sucesso!')
-                // Recarregar detalhes
-                loadContatoDetails(activeContato)
+            if (!res.ok) {
+                const d = await res.json().catch(() => ({}))
+                setErroSched(d.error || 'Não consegui programar. Tente de novo.')
+                return
             }
+            setShowScheduler(false)
+            setSchedMsg('')
+            setSchedDate('')
+            alert('Mensagem programada com sucesso!')
+            // Recarregar detalhes
+            loadContatoDetails(activeContato)
         } catch {
-            alert('Erro de conexão ao programar.')
+            setErroSched('Erro de conexão ao programar.')
         } finally {
             setScheduling(false)
         }
@@ -770,14 +794,10 @@ export default function ClientesPage() {
         if (!activeContato) return
         setSavingNotes(true)
         try {
-            const res = await fetch('/api/contatos', {
-                method: 'POST',
+            const res = await fetch(`/api/contatos/${activeContato.id}`, {
+                method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    nome: activeContato.nome,
-                    telefone: activeContato.telefone,
-                    notas: tempNotes
-                })
+                body: JSON.stringify({ notas: tempNotes })
             })
             if (res.ok) {
                 setActiveContato(prev => prev ? { ...prev, notas: tempNotes } : null)
@@ -795,7 +815,7 @@ export default function ClientesPage() {
         const pedido: Promise<string> = fetch('/api/anamnese/link', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ modeloId, contatoId: activeContato.id }),
+            body: JSON.stringify({ modeloId, contatoId: activeContato.id, idioma: idiomaEnvio }),
         }).then(async r => {
             const d = await r.json().catch(() => ({}))
             if (!r.ok || !d.link) throw new Error(d.error || 'Não consegui criar o link agora. Tente de novo.')
@@ -964,7 +984,8 @@ export default function ClientesPage() {
                 )}
             </div>
              {/* ====== CENTRAL DO CLIENTE PREMIUM (CENTRAL MODAL) ====== */}
-            {activeContato && (
+            {/* Fora do <main>: lá dentro o menu da esquerda cobria a ficha. */}
+            {activeContato && createPortal(
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4 md:p-6 animate-fade-in text-[11px]">
                     {/* Backdrop closer */}
                     <div className="absolute inset-0 cursor-default" onClick={() => setActiveContato(null)} />
@@ -1395,6 +1416,14 @@ export default function ClientesPage() {
                                                             </p>
                                                         </div>
 
+                                                        <div className="text-left">
+                                                            <EscolhaDeIdioma valor={activeContato.idioma} onChange={guardarIdioma} />
+                                                            <p className="text-[9px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                                                                A IARA e as mensagens automáticas usam este idioma. Se ela escrever em outra língua, a IARA responde na língua dela.
+                                                            </p>
+                                                            {erroIdioma && <p role="alert" className="text-[10px] text-red-500 mt-1">{erroIdioma}</p>}
+                                                        </div>
+
                                                         {/* Evolução clínica text */}
                                                         <div className="space-y-2 text-left">
                                                             <div className="flex justify-between items-center">
@@ -1436,6 +1465,7 @@ export default function ClientesPage() {
                                                         <div className="space-y-2 text-left">
                                                             <h3 className="font-bold text-petroleo dark:text-white text-xs">Compartilhar Ficha de Anamnese</h3>
                                                             <div className="p-3 bg-gray-50 dark:bg-white/5 rounded-2xl border space-y-2" style={{ borderColor: 'var(--border-default)' }}>
+                                                                {modelos.length > 0 && <EscolhaDeIdioma valor={idiomaEnvio} onChange={setIdiomaEnvio} rotulo="Idioma do link" />}
                                                                 {modelos.length === 0 ? (
                                                                     <p className="text-acinzentado italic">Sem modelos de fichas cadastrados.</p>
                                                                 ) : (
@@ -1920,6 +1950,9 @@ export default function ClientesPage() {
                                                     </button>
                                                 </div>
 
+                                                <EscolhaDeIdioma valor={idiomaEnvio} onChange={setIdiomaEnvio} rotulo="Idioma da mensagem" className="max-w-xs" />
+                                                <BotaoTraduzir texto={chatInput} para={idiomaEnvio} onTexto={setChatInput} />
+
                                                 {/* Button to show scheduler */}
                                                 <p className="text-[9px] text-gray-500 dark:text-gray-400 leading-snug">
                                                     (Ao mandar por aqui, a IARA pausa o atendimento desta cliente por 3 horas, porque houve intervenção humana.)
@@ -1957,8 +1990,13 @@ export default function ClientesPage() {
                                                                     className="input-field text-[10px]"
                                                                     placeholder="Mensagem agendada..."
                                                                 />
+                                                                <div className="mt-1.5 space-y-1.5">
+                                                                    <EscolhaDeIdioma valor={idiomaEnvio} onChange={setIdiomaEnvio} rotulo="Idioma da mensagem" />
+                                                                    <BotaoTraduzir texto={schedMsg} para={idiomaEnvio} onTexto={setSchedMsg} />
+                                                                </div>
                                                             </div>
                                                         </div>
+                                                        {erroSched && <p role="alert" className="text-[10px] text-red-500">{erroSched}</p>}
                                                         <div className="flex justify-end gap-2">
                                                             <button onClick={() => setShowScheduler(false)} className="btn-secondary py-1 px-3 text-[10px]">
                                                                 Cancelar
@@ -2211,9 +2249,9 @@ export default function ClientesPage() {
                         </div>
                     </div>
                 </div>
-            )}
+            , document.body)}
 
-            {showComparador && (
+            {showComparador && createPortal(
                 <PhotoComparer 
                     antes={antesFoto}
                     depois={depoisFoto}
@@ -2223,22 +2261,22 @@ export default function ClientesPage() {
                         setDepoisFoto('')
                     }}
                 />
-            )}
+            , document.body)}
 
             {/* MODALS */}
-            {showImageAnnotator && (
+            {showImageAnnotator && createPortal(
                 <ImageAnnotator 
                     onClose={() => setShowImageAnnotator(false)}
                     onSave={handleSaveMedia}
                 />
-            )}
+            , document.body)}
 
-            {selectedFicha && (
+            {selectedFicha && createPortal(
                 <CertificadoAssinatura 
                     ficha={selectedFicha}
                     onClose={() => setSelectedFicha(null)}
                 />
-            )}
+            , document.body)}
         </div></SomentePro>
     )
 }

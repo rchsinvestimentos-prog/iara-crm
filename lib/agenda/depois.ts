@@ -13,7 +13,8 @@ import {
 import { createAppleCalendarEvent, deleteAppleCalendarEvent } from '@/lib/apple-calendar'
 import { acharProcedimento, configDoAplicativo, dinheiro, valorDoSinal } from '@/lib/aplicativo'
 import { dadoParaSinal, type FormasPagamento } from '@/lib/formas-pagamento'
-import { idiomaDaPaciente, localeDoIdioma } from '@/lib/engine/idioma'
+import { idiomaDaPaciente, linguaDaFicha, localeDoIdioma } from '@/lib/engine/idioma'
+import { idiomaDaLingua, linguaDoIdioma, linkNaLingua, naLingua, type Lingua } from '@/lib/lingua'
 import { sendText, sendTextComDestino } from '@/lib/engine/sender'
 import { saveToHistory } from '@/lib/engine/memory'
 import { whatsappConectado } from '@/lib/envio-automatico'
@@ -39,13 +40,19 @@ function inicioEFim(ag: Agendamento) {
     return { data, hora: horaDosMinutos(ini), dataFim: somarDias(data, Math.floor(fim / 1440)), horaFim: horaDosMinutos(fim % 1440) }
 }
 
+function textosDoCompromisso(ag: Agendamento) {
+    return {
+        titulo: `${ag.procedimento} — ${ag.nomePaciente}`,
+        descricao: [
+            ag.origem === 'whatsapp' ? 'Agendado pela IARA via WhatsApp.' : ag.origem === 'link_publico' ? 'Agendado pela paciente no aplicativo.' : 'Agendado no painel.',
+            `Paciente: ${ag.nomePaciente}`, `Telefone: ${ag.telefone}`, `Procedimento: ${ag.procedimento}`, `Duração: ${ag.duracao} min`,
+        ].join('\n'),
+    }
+}
+
 async function criarLaFora(ag: Agendamento, a: NonNullable<Awaited<ReturnType<typeof carregarAgenda>>>): Promise<LaFora> {
     const q = inicioEFim(ag)
-    const titulo = `${ag.procedimento} — ${ag.nomePaciente}`
-    const descricao = [
-        ag.origem === 'whatsapp' ? 'Agendado pela IARA via WhatsApp.' : ag.origem === 'link_publico' ? 'Agendado pela paciente no aplicativo.' : 'Agendado no painel.',
-        `Paciente: ${ag.nomePaciente}`, `Telefone: ${ag.telefone}`, `Procedimento: ${ag.procedimento}`, `Duração: ${ag.duracao} min`,
-    ].join('\n')
+    const { titulo, descricao } = textosDoCompromisso(ag)
 
     let id: string | null = null
     if (a.apple) {
@@ -67,7 +74,7 @@ async function criarLaFora(ag: Agendamento, a: NonNullable<Awaited<ReturnType<ty
     if (!id) return 'falhou'
     // Enquanto a internet respondia, a paciente pode ter mudado ou desmarcado: só fica o compromisso que vale.
     const agora = await prisma.agendamento.findUnique({ where: { id: ag.id } })
-    const vale = !!agora && !FORA.includes(agora.status) && diaDo(agora) === diaDo(ag) && agora.horario === ag.horario
+    const vale = !!agora && !FORA.includes(agora.status) && diaDo(agora) === diaDo(ag) && agora.horario === ag.horario && agora.profissionalId === ag.profissionalId
     const sobra = !vale ? id : agora.googleEventId !== ag.googleEventId ? agora.googleEventId : null
     if (vale) await prisma.agendamento.update({ where: { id: ag.id }, data: { googleEventId: id } })
     if (sobra && !(await apagarCompromisso(a, ag.profissionalId, sobra))) return 'falhou'
@@ -108,8 +115,9 @@ export async function espelharLaFora(ag: Agendamento): Promise<LaFora> {
             return criou
         }
         const q = inicioEFim(ag)
+        const { titulo, descricao } = textosDoCompromisso(ag)
         const ev = await updateCalendarEventForProfissional(ag.profissionalId, ag.googleEventId, {
-            summary: `${ag.procedimento} — ${ag.nomePaciente}`, timeZone: a.regras.fuso,
+            summary: titulo, description: descricao, timeZone: a.regras.fuso,
             startDateTime: `${q.data}T${q.hora}:00`, endDateTime: `${q.dataFim}T${q.horaFim}:00`,
         })
         return ev ? 'ok' : 'falhou'
@@ -119,24 +127,43 @@ export async function espelharLaFora(ag: Agendamento): Promise<LaFora> {
     }
 }
 
+/**
+ * A consulta foi para outra profissional: põe na agenda dela e tira da agenda
+ * de quem atendia antes. `sobrou` = o compromisso antigo continua lá, e só dá
+ * para apagar à mão.
+ */
+export async function trocarDeAgenda(antes: Agendamento, ag: Agendamento): Promise<{ fora: LaFora; sobrou: boolean }> {
+    const fora = await espelharLaFora(ag)
+    const evento = antes.googleEventId
+    if (!evento || antes.origem === 'simulador') return { fora, sobrou: false }
+    const tirou = await carregarAgenda(antes.profissionalId)
+        .then(a => apagarCompromisso(a, antes.profissionalId, evento))
+        .catch(err => { console.error(`[Agenda] erro ao tirar o agendamento ${ag.id} da agenda antiga:`, err); return false })
+    if (!tirou) console.error(`[Agenda] agendamento ${ag.id}: o compromisso ${evento} ficou na agenda da profissional ${antes.profissionalId}`)
+    return { fora, sobrou: !tirou }
+}
+
 // ─── Contato (CRM) ──────────────────────────────────────────────────────────
 
 export async function acharContato(clinicaId: number, telefone: string) {
-    return prisma.contato.findFirst({ where: { clinicaId, telefone: { in: variantesDoNumero(telefone) } }, orderBy: { ultimoContato: { sort: 'desc', nulls: 'last' } } })
+    return prisma.contato.findFirst({ where: { clinicaId, telefone: { in: variantesDoNumero(telefone) } }, orderBy: { ultimoContato: { sort: 'desc', nulls: 'last' } }, select: { id: true, telefone: true } })
 }
 
 /** Põe a paciente na coluna "agendada", criando a ficha dela se for a primeira vez. */
-async function contatoAgendado(ag: Agendamento, numero: string, iaContinua: boolean): Promise<void> {
+async function contatoAgendado(ag: Agendamento, numero: string, iaContinua: boolean, lingua?: Lingua | null): Promise<void> {
     const achado = await acharContato(ag.clinicaId, ag.telefone)
     const contato = achado
-        ? await prisma.contato.update({ where: { id: achado.id }, data: { etapa: 'agendada', updatedAt: new Date() } })
+        ? await prisma.contato.update({ where: { id: achado.id }, data: { etapa: 'agendada', updatedAt: new Date() }, select: { id: true } })
         : await prisma.contato.upsert({
             where: { clinicaId_telefone: { clinicaId: ag.clinicaId, telefone: numero } },
             create: {
                 clinicaId: ag.clinicaId, telefone: numero, nome: ag.nomePaciente, origem: 'aplicativo', etapa: 'agendada',
                 iaPausada: !iaContinua, ultimoContato: new Date(),
+                // Ficha nova: ela só leu a página nesta língua. Ficha que já existe fica como a clínica deixou.
+                ...(lingua ? { idioma: lingua } : {}),
             },
             update: { etapa: 'agendada', updatedAt: new Date() },
+            select: { id: true },
         })
     if (ag.contatoId !== contato.id) await prisma.agendamento.updateMany({ where: { id: ag.id }, data: { contatoId: contato.id } })
 }
@@ -185,26 +212,30 @@ export async function podeMandar(d: Detalhes): Promise<boolean> {
 /** 'bloqueada' = está na lista de números para quem a clínica mandou não escrever. */
 export type Aviso = 'enviada' | 'bloqueada' | 'falhou'
 
-/** O texto que a paciente recebe, na língua dela. */
-async function textoParaPaciente(tipo: Acontecido, ag: Agendamento, d: Detalhes): Promise<string> {
+/** O texto que a paciente recebe: na língua da ficha; senão na da página que ela usou agora; senão na que ela escreve. */
+async function textoParaPaciente(tipo: Acontecido, ag: Agendamento, d: Detalhes, lingua?: Lingua | null): Promise<string> {
     const { clinica } = d
-    const idioma = await idiomaDaPaciente(clinica.id, ag.telefone, clinica.idioma)
+    const daPagina = lingua && !(await linguaDaFicha(clinica.id, ag.telefone))
+    const idioma = daPagina ? idiomaDaLingua(lingua, clinica.idioma) : await idiomaDaPaciente(clinica.id, ag.telefone, clinica.idioma)
+    const doProc = (campo: 'nome' | 'cuidadosAntes', original: string) => d.proc ? naLingua(clinica, idioma, `procedimento:${d.proc.id}`, campo, original) : original
+    const outraLingua = linguaDoIdioma(idioma) !== linguaDoIdioma(clinica.idioma)
     return paraPaciente(tipo, {
-        idioma, nome: ag.nomePaciente, procedimento: ag.procedimento, data: diaDo(ag), horario: ag.horario, duracao: ag.duracao,
-        profissional: d.nomeProfissional, cuidados: d.proc?.cuidadosAntes, endereco: clinica.endereco, linkMaps: clinica.linkMaps,
-        sinal: d.sinal ? dinheiro(d.sinal, clinica.moeda, localeDoIdioma(idioma)) : '', comoPagar: d.comoPagar, linkMudar: d.linkMudar,
+        idioma, nome: ag.nomePaciente, procedimento: doProc('nome', ag.procedimento), data: diaDo(ag), horario: ag.horario, duracao: ag.duracao,
+        profissional: d.nomeProfissional, cuidados: doProc('cuidadosAntes', d.proc?.cuidadosAntes || ''), endereco: clinica.endereco, linkMaps: clinica.linkMaps,
+        sinal: d.sinal ? dinheiro(d.sinal, clinica.moeda, localeDoIdioma(idioma)) : '', comoPagar: d.comoPagar,
+        linkMudar: d.linkMudar && linkNaLingua(d.linkMudar, outraLingua ? linguaDoIdioma(idioma) : null),
     })
 }
 
 /** Manda para a paciente e guarda na conversa, para a IARA continuar dali. */
-async function avisarPaciente(tipo: Acontecido, ag: Agendamento, d: Detalhes): Promise<Aviso> {
+async function avisarPaciente(tipo: Acontecido, ag: Agendamento, d: Detalhes, lingua?: Lingua | null): Promise<Aviso> {
     const { clinica } = d
     if (numeroBloqueado(clinica, numeroParaWhatsapp(ag.telefone))) return 'bloqueada'
     const contato = await acharContato(ag.clinicaId, ag.telefone)
     let numero = contato?.telefone || numeroParaWhatsapp(ag.telefone)
     let enviou = false
     if (await podeMandar(d)) {
-        const texto = await textoParaPaciente(tipo, ag, d)
+        const texto = await textoParaPaciente(tipo, ag, d, lingua)
         const r = await sendTextComDestino(
             { instancia: clinica.evolutionInstance!, telefone: numeroParaWhatsapp(numero.startsWith('+') ? numero : ag.telefone), apikey: clinica.evolutionApikey || undefined }, texto,
         )
@@ -216,7 +247,7 @@ async function avisarPaciente(tipo: Acontecido, ag: Agendamento, d: Detalhes): P
         }
     }
     if (tipo !== 'cancelado' && tipo !== 'recusado') {
-        await contatoAgendado(ag, numero, d.cfg.iaContinua).catch(err => console.error(`[Agenda] ficha da paciente do agendamento ${ag.id} não atualizou:`, err))
+        await contatoAgendado(ag, numero, d.cfg.iaContinua, lingua).catch(err => console.error(`[Agenda] ficha da paciente do agendamento ${ag.id} não atualizou:`, err))
     }
     return enviou ? 'enviada' : 'falhou'
 }
@@ -224,6 +255,8 @@ async function avisarPaciente(tipo: Acontecido, ag: Agendamento, d: Detalhes): P
 interface Extras {
     antes?: { data: string; horario: string } | null
     motivo?: string | null
+    /** A língua em que ela estava lendo a página. */
+    lingua?: Lingua | null
     /** A leitura do Google/Apple falhou na hora de conferir. */
     naoLeuAgendaDeFora?: boolean
 }
@@ -237,7 +270,7 @@ export async function depoisDaPaciente(tipo: Acontecido, ag: Agendamento, extra:
         const d = await detalhesDoAgendamento(ag)
         const [fora, avisou] = await Promise.all([
             espelharLaFora(ag),
-            avisarPaciente(tipo, ag, d).catch((err): Aviso => { console.error(`[Agenda] mensagem do agendamento ${ag.id} para a paciente falhou:`, err); return 'falhou' }),
+            avisarPaciente(tipo, ag, d, extra.lingua).catch((err): Aviso => { console.error(`[Agenda] mensagem do agendamento ${ag.id} para a paciente falhou:`, err); return 'falhou' }),
         ])
         const faltas: Falta[] = []
         if (extra.naoLeuAgendaDeFora) faltas.push('naoLi')
@@ -298,8 +331,9 @@ export async function depoisDaConversa(
     ag: Agendamento, substituidos: Agendamento[], o: { comAgendaDeFora: boolean; naoLeuAgendaDeFora: boolean; outras?: boolean; deduzi?: boolean },
 ): Promise<void> {
     await acompanhar(ag, async () => {
-        const contato = await acharContato(ag.clinicaId, ag.telefone)
-        if (contato) await prisma.contato.update({ where: { id: contato.id }, data: { etapa: 'agendada', updatedAt: new Date() } })
+        // Ficha com problema não pode impedir o horário de ir para a agenda de fora, logo abaixo.
+        await acharContato(ag.clinicaId, ag.telefone)
+            .then(c => c && prisma.contato.update({ where: { id: c.id }, data: { etapa: 'agendada', updatedAt: new Date() }, select: { id: true } }))
             .catch(err => console.error(`[Agenda] ficha da paciente do agendamento ${ag.id} não atualizou:`, err))
 
         const falhas: LaFora[] = []

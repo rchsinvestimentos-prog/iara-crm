@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Check, Copy, ExternalLink, FileText, Loader2, Play, Plus, Smartphone, Trash2 } from 'lucide-react'
 import { useT } from '@/components/IdiomaProvider'
+import { doCampo, EscolhaDeIdioma, TextoEmIdiomas, comCampo, soOCampo, velhasDoCampo } from '@/components/IdiomaDaPaciente'
+import { linkNaLingua, LINGUAS, type Lingua, type Traducoes } from '@/lib/lingua'
 import PendenciasDaAgenda from '@/components/PendenciasDaAgenda'
 import type { ConfigAplicativo } from '@/lib/aplicativo'
 import { enderecoDoArquivo, MAX_LEGENDA, MAX_TRABALHOS, type Trabalho } from '@/lib/aplicativo-trabalhos'
 
 type Profissional = { id: string; nome: string; foto: string; especialidade: string; experiencia: string; bio: string; atendimento: string; noAplicativo: boolean; link: string; linkSugerido: string; cor: string }
-type Procedimento = { id: number; nome: string; duracao: number | null; noAplicativo: boolean; descricao: string; cuidadosAntes: string; posProcedimento: string; trabalhos: Trabalho[]; profissionais: string[] }
+type Procedimento = { id: number; nome: string; duracao: number | null; noAplicativo: boolean; descricao: string; cuidadosAntes: string; posProcedimento: string; trabalhos: Trabalho[]; profissionais: string[]; traducoes: Traducoes }
 type Dados = {
-    config: ConfigAplicativo; temEndereco: boolean; whatsappClinica: string; whatsappLigado: boolean; antecedencia: string
+    idiomaClinica: string | null; config: ConfigAplicativo; temEndereco: boolean; whatsappClinica: string; whatsappLigado: boolean; antecedencia: string
     lembretes: { vespera: boolean; duasHoras: boolean }; marcados: number
     pedidos: { id: string; nome: string; procedimento: string; data: string; horario: string; profissional: string }[]
     profissionais: Profissional[]; procedimentos: Procedimento[]
@@ -126,7 +128,7 @@ export default function ControleDoAplicativo() {
             </>}
 
             {aba === 'Profissionais' && d.profissionais.map(p => <CartaoProfissional key={p.id} p={p} ocupado={ocupado} faz={d.procedimentos.filter(x => x.profissionais.includes(p.id)).map(x => x.nome)} aoGuardar={x => guardar(p.id, { profissional: { id: p.id, ...x } })} aoEnviar={f => enviar(p.id, f)} />)}
-            {aba === 'Procedimentos' && (d.procedimentos.length ? d.procedimentos.map(p => <CartaoProcedimento key={p.id} p={p} equipe={d.profissionais.filter(e => p.profissionais.includes(e.id))} ocupado={ocupado} aoGuardar={x => guardar(`p${p.id}`, { procedimento: { id: p.id, ...x } })} aoEnviar={f => enviar(`p${p.id}`, f)}
+            {aba === 'Procedimentos' && (d.procedimentos.length ? d.procedimentos.map(p => <CartaoProcedimento key={p.id} p={p} idiomaClinica={d.idiomaClinica} equipe={d.profissionais.filter(e => p.profissionais.includes(e.id))} ocupado={ocupado} aoGuardar={x => guardar(`p${p.id}`, { procedimento: { id: p.id, ...x } })} aoEnviar={f => enviar(`p${p.id}`, f)}
                 aoApagar={async id => {
                     setOcupado(`p${p.id}`); setAviso(null)
                     const r = await chamar(`/api/aplicativo/arquivos?procedimentoId=${p.id}&id=${encodeURIComponent(id)}`, { method: 'DELETE' })
@@ -190,11 +192,25 @@ function Escolher({ rotulo, valor, opcoes, aoMudar }: { rotulo: string; valor: n
     return <label className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">{rotulo}<select className="input-field" style={{ width: 'auto' }} value={valor} onChange={e => aoMudar(Number(e.target.value))}>{opcoes.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select></label>
 }
 /** Texto que se guarda ao sair do campo. */
-function Texto({ rotulo, valor, max, dica, grande, aoGuardar }: { rotulo: string; valor: string; max: number; dica?: string; grande?: boolean; aoGuardar: (v: string) => void }) {
+function Texto({ rotulo, rotuloFora, valor, max, dica, grande, aoGuardar }: { rotulo: string; rotuloFora?: boolean; valor: string; max: number; dica?: string; grande?: boolean; aoGuardar: (v: string) => void }) {
     const [v, setV] = useState(valor), id = useId()
     useEffect(() => { setV(valor) }, [valor])
     const props = { id, className: 'input-field', value: v, maxLength: max, placeholder: dica, onBlur: () => { if (v.trim() !== valor.trim()) aoGuardar(v.trim()) } }
-    return <div><label htmlFor={id} className="text-sm block mb-1" style={fraca}>{rotulo}</label>{grande ? <textarea rows={3} {...props} onChange={e => setV(e.target.value)} /> : <input {...props} onChange={e => setV(e.target.value)} />}</div>
+    return <div><label htmlFor={id} className={rotuloFora ? 'sr-only' : 'text-sm block mb-1'} style={fraca}>{rotulo}</label>{grande ? <textarea rows={3} {...props} onChange={e => setV(e.target.value)} /> : <input {...props} onChange={e => setV(e.target.value)} />}</div>
+}
+/** O texto do procedimento com abas PT/ES/EN. A tradução é guardada no botão; o texto da clínica, ao sair do campo, como sempre. */
+function TextoTraduzido({ rotulo, campo, p, idiomaClinica, trava, aoGuardar, children }: { rotulo: string; campo: 'descricao' | 'cuidadosAntes' | 'posProcedimento'; p: Procedimento; idiomaClinica: string | null; trava: boolean; aoGuardar: (x: Partial<Procedimento>) => void; children: React.ReactNode }) {
+    const { t } = useT()
+    const guardadas = soOCampo(p.traducoes, campo), chave = JSON.stringify(guardadas)
+    const [tr, setTr] = useState(guardadas)
+    useEffect(() => { setTr(JSON.parse(chave)) }, [chave])
+    const mudou = JSON.stringify(tr) !== chave, guardar = () => aoGuardar({ traducoes: tr })
+    // Sair do texto também guarda: trocar de tela não joga fora o que ela escreveu.
+    return <div className="space-y-2" onBlur={e => { if (mudou && !trava && !e.currentTarget.contains(e.relatedTarget)) guardar() }}>
+        <p className="text-sm" style={fraca}>{rotulo}</p>
+        <TextoEmIdiomas idiomaClinica={idiomaClinica} original={p[campo]} linhas={3} className="input-field" traducoes={doCampo(tr, campo)} velhas={velhasDoCampo(tr, campo, p[campo])} onMudar={(l: Lingua, texto) => setTr(x => comCampo(x, l, campo, texto, p[campo]))}>{children}</TextoEmIdiomas>
+        {mudou && <button className="btn-primary" disabled={trava} onClick={guardar}>{t('Guardar')}</button>}
+    </div>
 }
 function Arquivo({ rotulo, aceita, ocupado, aoEscolher }: { rotulo: string; aceita: string; ocupado?: boolean; aoEscolher: (a: File) => void }) {
     return <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm cursor-pointer focus-within:outline focus-within:outline-2" style={borda}>{ocupado ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}{rotulo}<input type="file" className="sr-only" accept={aceita} disabled={ocupado} onChange={e => { const a = e.target.files?.[0]; e.target.value = ''; if (a) aoEscolher(a) }} /></label>
@@ -203,8 +219,9 @@ function Arquivo({ rotulo, aceita, ocupado, aoEscolher }: { rotulo: string; acei
 function LinkDoAplicativo({ p, ocupado, aoGuardar }: { p: Profissional; ocupado: boolean; aoGuardar: (slug: string, cor: string) => void }) {
     const { t } = useT()
     const [slug, setSlug] = useState(p.link || p.linkSugerido), [cor, setCor] = useState(p.cor), [copiado, setCopiado] = useState(''), [origem, setOrigem] = useState('')
+    const [lingua, setLingua] = useState<Lingua | null>(null)
     useEffect(() => { setOrigem(location.origin) }, [])
-    const url = `${origem}/a/${p.link}`
+    const url = linkNaLingua(`${origem}/a/${p.link}`, lingua)
     return (
         <Cartao titulo={t('Link do aplicativo')}>
             {p.link && <div className="flex flex-wrap items-center gap-2">
@@ -212,6 +229,7 @@ function LinkDoAplicativo({ p, ocupado, aoGuardar }: { p: Profissional; ocupado:
                 <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm" style={borda} onClick={() => navigator.clipboard.writeText(url).then(() => setCopiado('Copiado'), () => setCopiado('Não consegui copiar'))}>{copiado === 'Copiado' ? <Check size={15} /> : <Copy size={15} />}{t(copiado || 'Copiar')}</button>
                 <a className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm" style={borda} href={url} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} />{t('Abrir')}</a>
             </div>}
+            {p.link && <EscolhaDeIdioma valor={lingua} onChange={l => { setLingua(l); setCopiado('') }} rotulo={t('Idioma do link')} className="max-w-sm" />}
             <div className="flex flex-wrap items-end gap-3">
                 <label className="flex-1 min-w-[200px] text-sm" style={fraca}>{t('Nome no link')}<input className="input-field mt-1" value={slug} maxLength={60} onChange={e => setSlug(e.target.value)} /></label>
                 <label className="text-sm" style={fraca}>{t('Cor')}<input type="color" className="block w-14 h-11 mt-1 rounded-lg cursor-pointer" value={cor} onChange={e => setCor(e.target.value)} /></label>
@@ -242,7 +260,7 @@ function CartaoProfissional({ p, faz, ocupado, aoGuardar, aoEnviar }: { p: Profi
     )
 }
 
-function CartaoProcedimento({ p, equipe, ocupado, aoGuardar, aoEnviar, aoApagar }: { p: Procedimento; equipe: Profissional[]; ocupado: string; aoGuardar: (x: Partial<Procedimento>) => void; aoEnviar: (f: FormData) => Promise<boolean>; aoApagar: (id: string) => void }) {
+function CartaoProcedimento({ p, idiomaClinica, equipe, ocupado, aoGuardar, aoEnviar, aoApagar }: { p: Procedimento; idiomaClinica: string | null; equipe: Profissional[]; ocupado: string; aoGuardar: (x: Partial<Procedimento>) => void; aoEnviar: (f: FormData) => Promise<boolean>; aoApagar: (id: string) => void }) {
     const { t } = useT()
     const [novo, setNovo] = useState<{ arquivo?: File; antes?: File; legenda: string; quem: string; autorizou: boolean; par: boolean } | null>(null)
     const [apagando, setApagando] = useState('')
@@ -282,9 +300,15 @@ function CartaoProcedimento({ p, equipe, ocupado, aoGuardar, aoEnviar, aoApagar 
                 <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={novo.autorizou} onChange={e => setNovo({ ...novo, autorizou: e.target.checked })} />{t('Quem aparece autorizou mostrar. Qualquer pessoa com o link consegue ver.')}</label>
                 <div className="flex gap-3"><button className="btn-primary" disabled={trava || !novo.arquivo || (novo.par && !novo.antes) || !novo.autorizou} onClick={mandarNovo}>{t(trava ? 'Guardando' : 'Guardar')}</button><button className="text-sm" onClick={() => setNovo(null)}>{t('Cancelar')}</button></div>
             </div>}
-            <Texto grande rotulo={t('Descrição')} valor={p.descricao} max={3000} aoGuardar={descricao => aoGuardar({ descricao })} />
-            <Texto grande rotulo={t('Cuidados antes de vir (vai na confirmação)')} valor={p.cuidadosAntes} max={3000} aoGuardar={cuidadosAntes => aoGuardar({ cuidadosAntes })} />
-            <Texto grande rotulo={t('Cuidados depois do procedimento')} valor={p.posProcedimento} max={5000} aoGuardar={posProcedimento => aoGuardar({ posProcedimento })} />
+            <TextoTraduzido rotulo={t('Descrição')} campo="descricao" p={p} idiomaClinica={idiomaClinica} trava={trava} aoGuardar={aoGuardar}>
+                <Texto grande rotuloFora rotulo={t('Descrição')} valor={p.descricao} max={3000} aoGuardar={descricao => aoGuardar({ descricao })} />
+            </TextoTraduzido>
+            <TextoTraduzido rotulo={t('Cuidados antes de vir (vai na confirmação)')} campo="cuidadosAntes" p={p} idiomaClinica={idiomaClinica} trava={trava} aoGuardar={aoGuardar}>
+                <Texto grande rotuloFora rotulo={t('Cuidados antes de vir (vai na confirmação)')} valor={p.cuidadosAntes} max={3000} aoGuardar={cuidadosAntes => aoGuardar({ cuidadosAntes })} />
+            </TextoTraduzido>
+            <TextoTraduzido rotulo={t('Cuidados depois do procedimento')} campo="posProcedimento" p={p} idiomaClinica={idiomaClinica} trava={trava} aoGuardar={aoGuardar}>
+                <Texto grande rotuloFora rotulo={t('Cuidados depois do procedimento')} valor={p.posProcedimento} max={5000} aoGuardar={posProcedimento => aoGuardar({ posProcedimento })} />
+            </TextoTraduzido>
         </Cartao>
     )
 }

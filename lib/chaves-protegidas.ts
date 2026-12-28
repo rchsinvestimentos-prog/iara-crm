@@ -6,10 +6,11 @@
 //   · pix_liberado, pix_valor — o PIX por exceção e o preço dele (app/api/pagamentos/checkout lê);
 //   · pagamento_pendente_desde — a carência de 7 dias da cobrança (lib/pagamentos/pendencia.ts lê);
 //   · saldoIndicacao, saques — o saldo das indicações e os saques (app/api/indicacoes calcula o saldo daqui).
+//   · traducoes — os textos da clínica nas outras línguas (lib/traducoes.ts grava um por vez; a tela de voz devolvia o JSON velho).
 // As rotas do servidor que gravam essas chaves (pagamento, cobrança, saque) não passam por aqui.
 export const CHAVES_PROTEGIDAS = [
     'pacote_voz_realista', 'pacote_clonagem', 'somente_painel',
-    'pix_liberado', 'pix_valor', 'pagamento_pendente_desde', 'saldoIndicacao', 'saques',
+    'pix_liberado', 'pix_valor', 'pagamento_pendente_desde', 'saldoIndicacao', 'saques', 'traducoes',
 ] as const
 
 /** O JSON novo de configuracoes com as chaves protegidas iguais às do banco (ausentes no banco = ausentes). */

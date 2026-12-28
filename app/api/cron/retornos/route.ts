@@ -40,8 +40,9 @@ export async function GET(req: NextRequest) {
                 retornoData: { lte: agora },
                 retornoEnviado: false,
             },
-            include: {
-                clinica: true,
+            select: {
+                id: true, nome: true, telefone: true, clinicaId: true, retornoMensagem: true,
+                clinica: { select: { evolutionInstance: true, evolutionApikey: true, idioma: true } },
             },
             take: 50,
         })
@@ -82,7 +83,8 @@ export async function GET(req: NextRequest) {
                         data: {
                             retornoEnviado: true,
                             ultimoContato: new Date(),
-                        }
+                        },
+                        select: { id: true },
                     })
                     enviados++
                     console.log(`[Cron/Retornos] ✅ Retorno enviado para ${contato.nome} (${contato.telefone})`)

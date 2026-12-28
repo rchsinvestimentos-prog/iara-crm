@@ -206,6 +206,7 @@ export function textoDaRecusa(motivo: string, idioma: string | null | undefined)
             ausente: 'A profissional não atende neste dia. Escolha outra data.',
             fechado: 'A clínica não abre neste dia. Escolha outra data.',
             profissional: 'Esta profissional não está atendendo no momento.',
+            mudou: 'Este agendamento acabou de mudar. Atualize a página e confira, por favor.',
             outro: 'Este horário não está disponível. Escolha outro, por favor.',
         },
         es: {
@@ -215,6 +216,7 @@ export function textoDaRecusa(motivo: string, idioma: string | null | undefined)
             ausente: 'La profesional no atiende ese día. Elige otra fecha.',
             fechado: 'La clínica no abre ese día. Elige otra fecha.',
             profissional: 'Esta profesional no está atendiendo en este momento.',
+            mudou: 'Esta cita acaba de cambiar. Actualiza la página y revisa, por favor.',
             outro: 'Esta hora no está disponible. Elige otra, por favor.',
         },
         en: {
@@ -224,6 +226,7 @@ export function textoDaRecusa(motivo: string, idioma: string | null | undefined)
             ausente: 'The professional is not available on this day. Please choose another date.',
             fechado: 'The clinic is closed on this day. Please choose another date.',
             profissional: 'This professional is not taking bookings at the moment.',
+            mudou: 'This appointment has just changed. Please refresh the page and check.',
             outro: 'This time is not available. Please choose another one.',
         },
     }

@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { configDoAplicativo, corDoAplicativo, fazEsteProcedimento, guardarConfigAplicativo, lerConfigAplicativo } from '@/lib/aplicativo'
 import { MAX_LEGENDA, normalizarTrabalhos } from '@/lib/aplicativo-trabalhos'
 import { comoLink, donaDaClinica } from '@/lib/aplicativo-painel'
+import { traducoesDe } from '@/lib/lingua'
+import { juntarTraducoes } from '@/lib/traducoes'
 import { diaNoFuso, fusoValido } from '@/lib/agenda/calculo'
 
 // Controle do aplicativo da paciente. Única rota que grava os campos
@@ -27,7 +29,7 @@ export async function GET() {
         const { clinicaId } = quem
         const c = await prisma.clinica.findUnique({
             where: { id: clinicaId },
-            select: { nomeClinica: true, moeda: true, endereco: true, whatsappClinica: true, configuracoes: true, funcionalidades: true, timezone: true, antecedenciaMinima: true, evolutionInstance: true },
+            select: { nomeClinica: true, idioma: true, moeda: true, endereco: true, whatsappClinica: true, configuracoes: true, funcionalidades: true, timezone: true, antecedenciaMinima: true, evolutionInstance: true },
         })
         if (!c) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
         const hoje = new Date(`${diaNoFuso(Date.now(), fusoValido(c.timezone))}T00:00:00Z`)
@@ -43,7 +45,7 @@ export async function GET() {
         ])
         const f = lerFuncionalidades(c.funcionalidades)
         return NextResponse.json({
-            config: configDoAplicativo(c.configuracoes), moeda: c.moeda, temEndereco: !!c.endereco, whatsappClinica: c.whatsappClinica || '',
+            config: configDoAplicativo(c.configuracoes), idiomaClinica: c.idioma, moeda: c.moeda, temEndereco: !!c.endereco, whatsappClinica: c.whatsappClinica || '',
             whatsappLigado: !!c.evolutionInstance, antecedencia: c.antecedenciaMinima || '',
             lembretes: { vespera: f?.lembrete_24h !== false, duasHoras: f?.lembrete_2h !== false },
             marcados, pedidos: pedidos.map(a => ({ id: a.id, nome: a.nomePaciente, procedimento: a.procedimento, data: a.data.toISOString().slice(0, 10), horario: a.horario, profissional: a.profissional?.nome || '' })),
@@ -53,6 +55,7 @@ export async function GET() {
             })),
             procedimentos: procs.map(p => ({
                 id: p.id, nome: p.nome, duracao: p.duracao, noAplicativo: p.noAplicativo, descricao: p.descricao || '', cuidadosAntes: p.cuidadosAntes || '', posProcedimento: p.posProcedimento || '',
+                traducoes: traducoesDe(c.configuracoes, `procedimento:${p.id}`),
                 trabalhos: normalizarTrabalhos(p.trabalhos), profissionais: profs.filter(e => fazEsteProcedimento(p, e.id)).map(e => e.id),
             })),
         })
@@ -102,11 +105,13 @@ export async function PUT(request: NextRequest) {
         if (b.procedimento) {
             const p = b.procedimento, id = Number(p.id)
             if (!Number.isInteger(id)) return NextResponse.json({ error: 'Procedimento não encontrado' }, { status: 404 })
-            const r = await prisma.procedimento.updateMany({
+            // Conta antes: updateMany sem nenhum campo para mudar (só tradução ou só legenda) devolve 0.
+            if (!await prisma.procedimento.count({ where: { id, clinicaId } })) return NextResponse.json({ error: 'Procedimento não encontrado' }, { status: 404 })
+            await prisma.procedimento.updateMany({
                 where: { id, clinicaId },
                 data: { noAplicativo: ligado(p.noAplicativo), descricao: texto(p.descricao, 3000), cuidadosAntes: texto(p.cuidadosAntes, 3000), posProcedimento: texto(p.posProcedimento, 5000) },
             })
-            if (!r.count) return NextResponse.json({ error: 'Procedimento não encontrado' }, { status: 404 })
+            if (p.traducoes) await juntarTraducoes(clinicaId, `procedimento:${id}`, p.traducoes, ['nome', 'descricao', 'cuidadosAntes', 'posProcedimento'])
             // Legenda e quem fez. Arquivo só entra e sai por /api/aplicativo/arquivos.
             if (Array.isArray(p.trabalhos)) {
                 const daqui = new Set((await prisma.profissional.findMany({ where: { clinicaId }, select: { id: true } })).map(x => x.id))

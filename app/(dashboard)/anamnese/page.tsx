@@ -4,6 +4,14 @@ import { useEffect, useState } from 'react'
 import SomentePro from '@/components/SomentePro'
 import ConferenciaDaFicha from '@/components/ConferenciaDaFicha'
 import { horaNoFuso, useFusoClinica } from '@/lib/fuso-clinica'
+import { BotaoTraduzir, comCampo, doCampo, EscolhaDeIdioma, TextoEmIdiomas, velhasDoCampo } from '@/components/IdiomaDaPaciente'
+import { conviteDaAnamnese, CONVITE } from '@/lib/anamnese-convite'
+import { linguaDoIdioma, linguaEscolhida, LINGUAS, marcaDoTexto, opcoesEmDia, perguntaNaLingua, traducaoEmDia, type Lingua, type PerguntaTraduzida, type Traducoes } from '@/lib/lingua'
+import { numeroParaWhatsapp } from '@/lib/telefone'
+import { PAISES_ENDERECO } from '@/lib/paises-endereco'
+
+// "+" = outro país: a pessoa digita o número inteiro.
+const DDIS = ['+351', '+55', '+54', '+44', '+39', '+34', '+1']
 import { 
     Stethoscope, Plus, ClipboardList, Eye, Trash2, Edit2, 
     ShieldCheck, X, Save, Send, Copy, Check, MessageSquare, Download
@@ -15,6 +23,7 @@ interface Pergunta {
     label: string
     opcoes?: string[]
     obrigatorio: boolean
+    traducoes?: Partial<Record<Lingua, PerguntaTraduzida>>
 }
 
 interface ModeloAnamnese {
@@ -25,6 +34,7 @@ interface ModeloAnamnese {
     mensagemEnvio: string | null
     horasAntecedencia: number
     ativo: boolean
+    traducoes?: Traducoes
 }
 
 interface FichaPreenchida {
@@ -64,6 +74,9 @@ export default function AnamnesePage() {
     const [selectedProcs, setSelectedProcs] = useState<number[]>([])
     const [mensagemEnvio, setMensagemEnvio] = useState('')
     const [horasAntecedencia, setHorasAntecedencia] = useState(24)
+    const [traducoes, setTraducoes] = useState<Traducoes>({})
+    const [idiomaClinica, setIdiomaClinica] = useState<string | null>(null)
+    const [ddiDaClinica, setDdiDaClinica] = useState('+55')
 
     const [viewFicha, setViewFicha] = useState<FichaPreenchida | null>(null)
 
@@ -76,6 +89,8 @@ export default function AnamnesePage() {
     const [sendLoading, setSendLoading] = useState(false)
     const [copied, setCopied] = useState(false)
     const [selectedDdi, setSelectedDdi] = useState('+55')
+    const [sendIdioma, setSendIdioma] = useState<Lingua | null>(null)
+    const [msgEditada, setMsgEditada] = useState(false)
     
     // CRM Search State
     const [crmSearch, setCrmSearch] = useState('')
@@ -94,6 +109,11 @@ export default function AnamnesePage() {
             const dataProcs = await resProcs.json()
 
             if (dataAnamnese.modelos) setModelos(dataAnamnese.modelos)
+            if (dataAnamnese.idiomaClinica) setIdiomaClinica(dataAnamnese.idiomaClinica)
+            // Toda clínica nasce com país BR no cadastro: aí quem diz o país é o idioma.
+            const pais = PAISES_ENDERECO.find(p => p.codigo !== 'BR' && p.codigo === dataAnamnese.paisClinica) || PAISES_ENDERECO.find(p => p.idioma === dataAnamnese.idiomaClinica)
+            const ddi = `+${pais?.ddi ?? ''}`
+            if (DDIS.includes(ddi)) setDdiDaClinica(ddi)
             if (dataAnamnese.fichas) setFichas(dataAnamnese.fichas)
             if (Array.isArray(dataProcs)) setProcedimentos(dataProcs)
         } catch (err) {
@@ -112,7 +132,8 @@ export default function AnamnesePage() {
             { id: '1', tipo: 'texto', label: 'Você possui alguma alergia?', obrigatorio: true }
         ])
         setSelectedProcs([])
-        setMensagemEnvio('Olá, {nome_cliente}! Falta pouco para o seu atendimento. Por favor, preencha sua Ficha de Anamnese pelo link seguro: {link_anamnese}')
+        setMensagemEnvio(CONVITE[linguaDoIdioma(idiomaClinica)])
+        setTraducoes({})
         setHorasAntecedencia(24)
         setModalOpen(true)
     }
@@ -123,6 +144,7 @@ export default function AnamnesePage() {
         setPerguntas(modelo.perguntas)
         setSelectedProcs(modelo.procedimentoIds || [])
         setMensagemEnvio(modelo.mensagemEnvio || '')
+        setTraducoes(modelo.traducoes || {})
         setHorasAntecedencia(modelo.horasAntecedencia || 24)
         setModalOpen(true)
     }
@@ -140,6 +162,12 @@ export default function AnamnesePage() {
         setPerguntas(prev => prev.map(q => q.id === id ? { ...q, [field]: value } : q))
     }
 
+    const traduzirPergunta = (id: string, lingua: Lingua, mudou: PerguntaTraduzida) => {
+        setPerguntas(prev => prev.map(q => q.id === id
+            ? { ...q, traducoes: { ...q.traducoes, [lingua]: { ...q.traducoes?.[lingua], ...mudou } } }
+            : q))
+    }
+
     const handleSaveModel = async () => {
         if (!titulo.trim()) return alert('Insira um título para a ficha.')
         if (perguntas.length === 0) return alert('Adicione pelo menos uma pergunta.')
@@ -152,7 +180,8 @@ export default function AnamnesePage() {
                 perguntas,
                 procedimentoIds: selectedProcs,
                 mensagemEnvio,
-                horasAntecedencia
+                horasAntecedencia,
+                traducoes
             }
 
             const res = await fetch('/api/anamnese', {
@@ -208,30 +237,27 @@ export default function AnamnesePage() {
         return () => clearTimeout(delayDebounceFn)
     }, [crmSearch])
 
+    const textoDoEnvio = (modelo: ModeloAnamnese | null, lingua: Lingua | null) => {
+        const l = lingua || linguaDoIdioma(idiomaClinica)
+        return conviteDaAnamnese(modelo?.mensagemEnvio, traducaoEmDia(modelo?.traducoes?.[l], 'mensagemEnvio', modelo?.mensagemEnvio), idiomaClinica, l)
+    }
+
+    /** Troca o texto pronto junto com o idioma; o que a pessoa escreveu fica. */
+    const trocarIdiomaDoEnvio = (lingua: Lingua | null) => {
+        setSendIdioma(lingua)
+        if (!msgEditada) setSendCustomMsg(textoDoEnvio(sendModel, lingua))
+    }
+
     const handleSelectContato = (c: any) => {
         setSelectedContatoId(c.id)
         setSendName(c.nome || '')
         
-        // Tratar telefone do CRM (separar DDI se possível)
-        let phone = c.telefone || ''
-        if (phone.startsWith('55') && phone.length >= 11) {
-            setSelectedDdi('+55')
-            phone = phone.substring(2)
-        } else if (phone.startsWith('351') && phone.length >= 11) {
-            setSelectedDdi('+351')
-            phone = phone.substring(3)
-        } else if (phone.startsWith('1') && phone.length >= 10) {
-            setSelectedDdi('+1')
-            phone = phone.substring(1)
-        } else if (phone.startsWith('34') && phone.length >= 11) {
-            setSelectedDdi('+34')
-            phone = phone.substring(2)
-        } else {
-            setSelectedDdi('+55')
-            if (phone.startsWith('55')) {
-                phone = phone.substring(2)
-            }
-        }
+        // Separa o código do país. O que não estiver na lista vai inteiro, em "Outro".
+        const digitos = numeroParaWhatsapp(c.telefone)
+        const ddi = DDIS.find(d => digitos.startsWith(d.slice(1))) || '+'
+        const phone = digitos.slice(ddi.length - 1)
+        setSelectedDdi(ddi)
+        trocarIdiomaDoEnvio(linguaEscolhida(c.idioma))
         
         setSendPhone(phone)
         setCrmSearch('')
@@ -244,8 +270,10 @@ export default function AnamnesePage() {
         setSendName('')
         setSelectedContatoId(null)
         setCrmSearch('')
-        setSelectedDdi('+55')
-        setSendCustomMsg(modelo.mensagemEnvio || 'Olá, {nome_cliente}! Falta pouco para o seu atendimento. Por favor, preencha sua Ficha de Anamnese pelo link seguro: {link_anamnese}')
+        setSelectedDdi(ddiDaClinica)
+        setSendIdioma(null)
+        setMsgEditada(false)
+        setSendCustomMsg(textoDoEnvio(modelo, null))
         setSendModalOpen(true)
     }
 
@@ -257,17 +285,19 @@ export default function AnamnesePage() {
             const ddiNumber = selectedDdi.replace(/\D/g, '')
             let phoneToSubmit = sendPhone.replace(/\D/g, '')
             
-            // Se o telefone digitado não começar com o DDI correspondente, concatenamos
-            if (!phoneToSubmit.startsWith(ddiNumber)) {
-                phoneToSubmit = `${ddiNumber}${phoneToSubmit}`
-            }
+            // Quem digitou o código do país junto não ganha outro. O DDD 55 (Santa
+            // Maria) não é código: com ele o número completo tem 12 dígitos ou mais.
+            const jaTemCodigo = phoneToSubmit.startsWith(ddiNumber) && phoneToSubmit.length >= (ddiNumber === '55' ? 12 : ddiNumber.length + 9)
+            if (!jaTemCodigo) phoneToSubmit = `${ddiNumber}${phoneToSubmit}`
 
             const body = {
                 modeloId: sendModel?.id,
                 contatoId: selectedContatoId,
                 nome: sendName,
-                telefone: phoneToSubmit,
-                mensagemCustomizada: sendCustomMsg
+                telefone: `+${phoneToSubmit}`,
+                idioma: sendIdioma,
+                // Sem edição, o servidor monta o texto na língua da paciente.
+                mensagemCustomizada: msgEditada ? sendCustomMsg : undefined
             }
 
             const res = await fetch('/api/anamnese/enviar', {
@@ -324,9 +354,7 @@ export default function AnamnesePage() {
                 }
             } else if (method === 'whatsapp_web') {
                 const text = encodeURIComponent(data.mensagemFormatada)
-                const phone = sendPhone.replace(/\D/g, '')
-                const whatsNumber = phone.startsWith('55') ? phone : `55${phone}`
-                window.open(`https://api.whatsapp.com/send?phone=${whatsNumber}&text=${text}`, '_blank')
+                window.open(`https://api.whatsapp.com/send?phone=${data.numero}&text=${text}`, '_blank')
             } else if (method === 'iara') {
                 if (data.enviadoIA) {
                     alert('Ficha enviada com sucesso através do WhatsApp conectado da IARA!')
@@ -664,13 +692,16 @@ export default function AnamnesePage() {
                                 <label className="block font-bold mb-1.5" style={{ color: 'var(--text-primary)' }}>
                                     Título da Ficha de Anamnese:
                                 </label>
-                                <input
-                                    type="text"
-                                    value={titulo}
-                                    onChange={(e) => setTitulo(e.target.value)}
-                                    placeholder="Ex: Ficha de Anamnese - Botox e Preenchedores"
-                                    className="input-field py-2"
-                                />
+                                <TextoEmIdiomas idiomaClinica={idiomaClinica} original={titulo} className="input-field py-2"
+                                    traducoes={doCampo(traducoes, 'titulo')} velhas={velhasDoCampo(traducoes, 'titulo', titulo)} onMudar={(l, texto) => setTraducoes(t => comCampo(t, l, 'titulo', texto, titulo))}>
+                                    <input
+                                        type="text"
+                                        value={titulo}
+                                        onChange={(e) => setTitulo(e.target.value)}
+                                        placeholder="Ex: Ficha de Anamnese - Botox e Preenchedores"
+                                        className="input-field py-2"
+                                    />
+                                </TextoEmIdiomas>
                             </div>
 
                             {/* Procedimentos */}
@@ -726,13 +757,16 @@ export default function AnamnesePage() {
                                 <label className="block font-bold mb-1.5" style={{ color: 'var(--text-primary)' }}>
                                     Corpo da mensagem do WhatsApp:
                                 </label>
-                                <textarea
-                                    value={mensagemEnvio}
-                                    onChange={(e) => setMensagemEnvio(e.target.value)}
-                                    rows={3}
-                                    className="input-field text-[11px]"
-                                    placeholder="Ex: Olá {nome_cliente}! Por favor preencha sua ficha pelo link: {link_anamnese}"
-                                />
+                                <TextoEmIdiomas idiomaClinica={idiomaClinica} original={mensagemEnvio} linhas={3} className="input-field text-[11px]"
+                                    traducoes={doCampo(traducoes, 'mensagemEnvio')} velhas={velhasDoCampo(traducoes, 'mensagemEnvio', mensagemEnvio)} onMudar={(l, texto) => setTraducoes(t => comCampo(t, l, 'mensagemEnvio', texto, mensagemEnvio))}>
+                                    <textarea
+                                        value={mensagemEnvio}
+                                        onChange={(e) => setMensagemEnvio(e.target.value)}
+                                        rows={3}
+                                        className="input-field text-[11px]"
+                                        placeholder="Ex: Olá {nome_cliente}! Por favor preencha sua ficha pelo link: {link_anamnese}"
+                                    />
+                                </TextoEmIdiomas>
                                 <p className="text-[9px] mt-1" style={{ color: 'var(--text-muted)' }}>
                                     Use <strong>{'{nome_cliente}'}</strong> e <strong>{'{link_anamnese}'}</strong> para injeção automática de dados.
                                 </p>
@@ -770,13 +804,18 @@ export default function AnamnesePage() {
                                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                                 <div className="sm:col-span-2">
                                                     <label className="block mb-1" style={{ color: 'var(--text-muted)' }}>Pergunta {idx + 1}:</label>
-                                                    <input
-                                                        type="text"
-                                                        value={q.label}
-                                                        onChange={(e) => handleQuestionChange(q.id, 'label', e.target.value)}
-                                                        placeholder="Ex: Sofre de alguma doença crônica?"
-                                                        className="input-field py-1 text-[10px]"
-                                                    />
+                                                    <TextoEmIdiomas idiomaClinica={idiomaClinica} original={q.label} className="input-field py-1 text-[10px]"
+                                                        traducoes={{ pt: q.traducoes?.pt?.label, es: q.traducoes?.es?.label, en: q.traducoes?.en?.label }}
+                                                        velhas={LINGUAS.map(l => l.valor).filter(l => q.traducoes?.[l]?.label?.trim() && perguntaNaLingua(q, l) !== q.traducoes[l]!.label)}
+                                                        onMudar={(l, label) => traduzirPergunta(q.id, l, { label, de: marcaDoTexto(q.label) })}>
+                                                        <input
+                                                            type="text"
+                                                            value={q.label}
+                                                            onChange={(e) => handleQuestionChange(q.id, 'label', e.target.value)}
+                                                            placeholder="Ex: Sofre de alguma doença crônica?"
+                                                            className="input-field py-1 text-[10px]"
+                                                        />
+                                                    </TextoEmIdiomas>
                                                 </div>
                                                 <div>
                                                     <label className="block mb-1" style={{ color: 'var(--text-muted)' }}>Tipo:</label>
@@ -796,13 +835,19 @@ export default function AnamnesePage() {
                                             {q.tipo === 'multipla_escolha' && (
                                                 <div className="mt-3">
                                                     <label className="block mb-1" style={{ color: 'var(--text-muted)' }}>Opções (separadas por vírgula):</label>
-                                                    <input
-                                                        type="text"
-                                                        value={q.opcoes?.join(', ') || ''}
-                                                        onChange={(e) => handleQuestionChange(q.id, 'opcoes', e.target.value.split(',').map(s => s.trim()))}
-                                                        placeholder="Opção A, Opção B, Opção C"
-                                                        className="input-field py-1 text-[10px]"
-                                                    />
+                                                    <TextoEmIdiomas idiomaClinica={idiomaClinica} original={q.opcoes?.join(', ') || ''} className="input-field py-1 text-[10px]"
+                                                        traducoes={{ pt: q.traducoes?.pt?.opcoes?.join(','), es: q.traducoes?.es?.opcoes?.join(','), en: q.traducoes?.en?.opcoes?.join(',') }}
+                                                        velhas={LINGUAS.map(l => l.valor).filter(l => q.traducoes?.[l]?.opcoes?.some(o => o.trim()) && !opcoesEmDia(q, q.traducoes[l]))}
+                                                        dicaVelha="A tradução precisa ter as mesmas opções, na mesma ordem. Até você conferir, a paciente lê as opções originais."
+                                                        onMudar={(l, texto) => traduzirPergunta(q.id, l, { opcoes: texto ? texto.split(',') : [], opcoesDe: (q.opcoes || []).map(marcaDoTexto) })}>
+                                                        <input
+                                                            type="text"
+                                                            value={q.opcoes?.join(', ') || ''}
+                                                            onChange={(e) => handleQuestionChange(q.id, 'opcoes', e.target.value.split(',').map(s => s.trim()))}
+                                                            placeholder="Opção A, Opção B, Opção C"
+                                                            className="input-field py-1 text-[10px]"
+                                                        />
+                                                    </TextoEmIdiomas>
                                                 </div>
                                             )}
 
@@ -1060,6 +1105,7 @@ export default function AnamnesePage() {
                                         <option value="+54">🇦🇷 +54</option>
                                         <option value="+39">🇮🇹 +39</option>
                                         <option value="+44">🇬🇧 +44</option>
+                                        <option value="+">Outro +</option>
                                     </select>
                                     
                                     {/* Input Telefone */}
@@ -1074,7 +1120,16 @@ export default function AnamnesePage() {
                                         className="input-field flex-1 py-1.5 text-[10px]"
                                     />
                                 </div>
-                                <span className="text-[9px] text-slate-400 mt-1 block">Digite apenas o DDD e o número (ex: 41991981913).</span>
+                                <span className="text-[9px] text-slate-400 mt-1 block">{selectedDdi === '+' ? 'Digite o código do país e o número.' : selectedDdi === '+55' ? 'Digite apenas o DDD e o número (ex: 41991981913).' : 'Digite o número sem o código do país.'}</span>
+                            </div>
+
+                            <div>
+                                <EscolhaDeIdioma valor={sendIdioma} onChange={trocarIdiomaDoEnvio} />
+                                <p className="text-[9px] mt-1 text-slate-400">
+                                    {sendIdioma
+                                        ? 'A mensagem e a ficha abrem neste idioma.'
+                                        : 'Automático: usa a língua em que ela escreve. Sem conversa ainda, usa a da clínica.'}
+                                </p>
                             </div>
 
                             {/* Corpo da mensagem */}
@@ -1084,11 +1139,17 @@ export default function AnamnesePage() {
                                 </label>
                                 <textarea
                                     value={sendCustomMsg}
-                                    onChange={(e) => setSendCustomMsg(e.target.value)}
+                                    onChange={(e) => { setSendCustomMsg(e.target.value); setMsgEditada(true) }}
                                     rows={4}
                                     className="input-field text-[10px] p-2.5 font-sans"
                                     placeholder="Mensagem de envio..."
                                 />
+                                {msgEditada && <BotaoTraduzir texto={sendCustomMsg} para={sendIdioma} onTexto={setSendCustomMsg} />}
+                                {!sendIdioma && !msgEditada && (
+                                    <p className="text-[11px] mt-1" style={{ color: '#D99773' }}>
+                                        No Automático, este texto pode sair em outra língua, a que ela usa no WhatsApp. Para sair exatamente como está aqui, escolha o idioma acima.
+                                    </p>
+                                )}
                                 <p className="text-[9px] mt-1 text-slate-400">
                                     Mantenha as tags <strong>{'{nome_cliente}'}</strong> e <strong>{'{link_anamnese}'}</strong> para injeção automática de dados.
                                 </p>

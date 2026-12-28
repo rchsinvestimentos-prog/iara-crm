@@ -5,126 +5,59 @@
 // mas a paciente pode escrever em outro: turista no Brasil, brasileira numa
 // clínica de Madri. Aqui fica a decisão de qual idioma usar com ela — no
 // prompt, nas mensagens prontas e na voz.
-//
-// A detecção é por palavras típicas de cada língua. Só entram palavras que NÃO
-// existem nas outras duas: "para", "que", "como", "no", "da", "do", "vale",
-// "horario" ficam de fora porque aparecem em português, espanhol e/ou inglês.
-// Mensagem curta e neutra ("ok", "👍", "15h") devolve null: aí vale o idioma
-// do resto da conversa ou o da clínica.
+// Na ficha, a clínica pode escolher o idioma da paciente (contatos.idioma).
+// A detecção pelas palavras fica em lib/lingua.ts, que também roda na tela.
 
 import { prisma } from '@/lib/prisma'
+import { detectarLingua, idiomaDaLingua, linguaDoIdioma, linguaEscolhida, normalizarIdioma, type Idioma, type Lingua } from '@/lib/lingua'
 
-/** Os quatro idiomas que a IARA atende (mesmos códigos gravados em users.idioma). */
-export type Idioma = 'pt-BR' | 'pt-PT' | 'es' | 'en-US'
-
-/** Língua sem a variante regional — é o que a detecção consegue dizer. */
-export type Lingua = 'pt' | 'es' | 'en'
-
-const PALAVRAS: Record<Lingua, Set<string>> = {
-    pt: new Set([
-        'oi', 'olá', 'ola', 'obrigada', 'obrigado', 'obg', 'você', 'voce', 'vc', 'vcs', 'não', 'nao', 'sim',
-        'tá', 'ta', 'tô', 'pra', 'pro', 'quanto', 'quanta', 'custa', 'custam', 'quero', 'posso', 'pode', 'podem',
-        'tem', 'tenho', 'fala', 'falar', 'falo', 'português', 'agendar', 'agendamento', 'horário', 'preciso',
-        'muito', 'muita', 'mas', 'é', 'e', 'estou', 'amanhã', 'amanha', 'quinta', 'segunda', 'terça',
-        'terca', 'quarta', 'sexta', 'hoje', 'agora', 'também', 'tambem', 'onde', 'quando', 'isso', 'isto',
-        'bem', 'boa', 'bom', 'senhora', 'com', 'meu', 'minha', 'sobrancelha', 'sobrancelhas', 'unhas',
-        'ao', 'na', 'beleza', 'né', 'gente', 'tudo', 'vou', 'vai', 'gostaria', 'ainda', 'depois', 'então',
-        'entao', 'já', 'consegue', 'vocês', 'voces', 'dela', 'dele', 'nossa', 'aí',
-    ]),
-    es: new Set([
-        'hola', 'buenas', 'buenos', 'gracias', 'cuánto', 'cuanto', 'cuánta', 'cuesta', 'cuestan', 'quiero',
-        'quería', 'quisiera', 'puedo', 'puedes', 'podéis', 'podría', 'tienes', 'tenéis', 'teneis', 'tengo',
-        'tienen', 'hablas', 'habla', 'hablan', 'hablo', 'español', 'espanol', 'castellano', 'sí', 'cita', 'citas',
-        'precio', 'precios', 'necesito', 'muy', 'pero', 'el', 'los', 'las', 'y', 'es', 'estoy', 'estás',
-        'usted', 'ustedes', 'vosotros', 'vosotras', 'mañana', 'jueves', 'lunes', 'martes', 'miércoles',
-        'miercoles', 'viernes', 'hoy', 'ahora', 'también', 'qué', 'cómo', 'dónde', 'cuándo', 'donde', 'cuando',
-        'eso', 'esto', 'bien', 'bueno', 'señora', 'hueco', 'con', 'del', 'al', 'hacer', 'hecho', 'cejas',
-        'labios', 'uñas', 'piel', 'mi', 'mis', 'su', 'sus', 'ya', 'hay', 'hasta', 'gustaría', 'gustaria',
-        'vuestro', 'vuestra', 'guay', 'aquí', 'allí', 'luego', 'después', 'entonces',
-    ]),
-    // Sem as palavras inglesas que brasileira usa no meio do português
-    // ("hi", "lips", "brows", "good", "price", "book", "like", "just"):
-    // "Oi, quero fazer lips" não pode virar conversa em inglês.
-    en: new Set([
-        'hello', 'thanks', 'thank', 'you', 'your', "you're", 'is', 'are', 'the', 'and', 'how',
-        'much', 'what', 'when', 'where', 'can', 'could', 'would', 'i', "i'm", 'im', 'does', 'have', 'has',
-        'appointment', 'available', 'availability', 'tomorrow', 'today',
-        'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'please', 'yes',
-        'morning', 'afternoon', 'evening', 'eyebrows', 'want', 'need', 'it',
-        'my', 'this', 'that', 'with', 'there', 'will', 'be', 'am', 'was', 'speak', 'english', 'of',
-        'which', 'any', 'next', 'week', 'about', 'sure', 'thx',
-    ]),
-}
+export { detectarLingua, linguaDoIdioma, normalizarIdioma, type Idioma, type Lingua }
 
 /**
- * Tira os marcadores que o próprio sistema põe na mensagem — "[ÁUDIO RECEBIDO
- * E TRANSCRITO PARA VOCÊ]: ...", "[IMAGE ENVIADO]" — que são português e
- * fariam toda paciente parecer brasileira.
+ * Idioma para responder a esta mensagem: o da mensagem quando dá para saber;
+ * senão o que a clínica escolheu na ficha; senão o da clínica.
  */
-function semMarcadores(texto: string): string {
-    return texto.replace(/\[[^\]]*\]:?/g, ' ')
-}
-
-/**
- * Língua de um texto curto de WhatsApp, ou null quando não dá para saber.
- * Só decide quando uma língua ganha das outras duas com pelo menos `minimo`
- * pontos (uma palavra típica = 1 ponto; ñ ¿ ¡ ã õ ç = 2).
- */
-export function detectarLingua(texto: string | null | undefined, minimo = 1): Lingua | null {
-    if (!texto) return null
-    const limpo = semMarcadores(texto).toLowerCase()
-    const pontos: Record<Lingua, number> = { pt: 0, es: 0, en: 0 }
-
-    // Letras e sinais que só uma das línguas usa valem mais que uma palavra.
-    if (/[ñ¿¡]/.test(limpo)) pontos.es += 2
-    if (/[ãõç]/.test(limpo)) pontos.pt += 2
-
-    for (const palavra of limpo.match(/[\p{L}']+/gu) || []) {
-        for (const lingua of ['pt', 'es', 'en'] as Lingua[]) {
-            if (PALAVRAS[lingua].has(palavra)) pontos[lingua]++
-        }
-    }
-
-    const ordem = (Object.entries(pontos) as [Lingua, number][]).sort((a, b) => b[1] - a[1])
-    const [primeira, segunda] = ordem
-    if (primeira[1] < Math.max(1, minimo) || primeira[1] === segunda[1]) return null
-    return primeira[0]
-}
-
-/** Aceita o que estiver gravado ('es-ES', 'ES', 'en', 'pt_PT'...) e devolve um dos quatro códigos. */
-export function normalizarIdioma(idioma: string | null | undefined): Idioma {
-    const i = (idioma || '').toLowerCase().replace('_', '-')
-    if (i.startsWith('es')) return 'es'
-    if (i.startsWith('en')) return 'en-US'
-    if (i === 'pt-pt') return 'pt-PT'
-    return 'pt-BR'
-}
-
-export function linguaDoIdioma(idioma: string | null | undefined): Lingua {
-    const n = normalizarIdioma(idioma)
-    return n === 'es' ? 'es' : n === 'en-US' ? 'en' : 'pt'
-}
-
-/** Converte a língua detectada no idioma completo; português segue a variante da clínica. */
-function idiomaDaLingua(lingua: Lingua, idiomaClinica: string | null | undefined): Idioma {
-    if (lingua === 'es') return 'es'
-    if (lingua === 'en') return 'en-US'
-    return normalizarIdioma(idiomaClinica) === 'pt-PT' ? 'pt-PT' : 'pt-BR'
-}
-
-/**
- * Idioma para responder a esta mensagem: o da mensagem quando dá para saber,
- * senão o da clínica.
- */
-export function idiomaDaMensagem(idiomaClinica: string | null | undefined, mensagem: string | null | undefined): Idioma {
-    const lingua = detectarLingua(mensagem)
+export function idiomaDaMensagem(idiomaClinica: string | null | undefined, mensagem: string | null | undefined, escolhido?: Lingua | null): Idioma {
+    const lingua = detectarLingua(mensagem) || escolhido
     return lingua ? idiomaDaLingua(lingua, idiomaClinica) : normalizarIdioma(idiomaClinica)
 }
 
+/** Banco travado não pode segurar o lembrete das outras pacientes. */
+const comPrazo = <T>(consulta: PromiseLike<T>) => Promise.race([
+    consulta,
+    new Promise<never>((_, rejeitar) => setTimeout(() => rejeitar(new Error('demorou mais de 5 s')), 5000)),
+])
+
+/** O telefone digitado no painel ("(11) 99999-0000") e o do WhatsApp ("5511999990000") batem pelos últimos 8 dígitos. */
+const ultimos8 = (telefone: string) => { const d = telefone.replace(/\D/g, ''); return d.length >= 8 ? d.slice(-8) : null }
+
 /**
- * Idioma da paciente pelas últimas mensagens dela no histórico. Serve às
- * mensagens que a IARA manda sozinha (lembrete, aniversário, "recebi sua
- * foto"), quando não há uma mensagem nova para olhar.
+ * A língua que a clínica escolheu na ficha desta paciente. null = Automático (ou não deu para ler).
+ * A ficha com o número inteiro igual manda, mesmo no Automático: outra pessoa com o mesmo final não empresta o idioma.
+ */
+export async function linguaDaFicha(clinicaId: number, telefone: string | null | undefined): Promise<Lingua | null> {
+    if (!telefone) return null
+    const final8 = ultimos8(telefone)
+    try {
+        const fichas = await comPrazo(prisma.$queryRaw<{ idioma: string | null }[]>`
+            SELECT idioma FROM contatos
+            WHERE clinica_id = ${clinicaId}
+              AND (numero_whatsapp = ${telefone}
+                   OR (${final8}::text IS NOT NULL AND right(regexp_replace(numero_whatsapp, '\\D', '', 'g'), 8) = ${final8}::text))
+            ORDER BY (regexp_replace(numero_whatsapp, '\\D', '', 'g') = ${telefone.replace(/\D/g, '')}) DESC, (idioma IS NULL), updated_at DESC NULLS LAST
+            LIMIT 1
+        `)
+        return linguaEscolhida(fichas[0]?.idioma)
+    } catch (err) {
+        console.error(`[Idioma] Não consegui ler o idioma da ficha de ${telefone} (clínica ${clinicaId}), usando o automático:`, err)
+        return null
+    }
+}
+
+/**
+ * Idioma para as mensagens que saem sem uma mensagem nova para olhar (lembrete,
+ * aniversário, "recebi sua foto"). A escolha da clínica na ficha manda; no
+ * Automático, vale a língua das últimas mensagens da paciente.
  *
  * Se o banco falhar, usa o idioma da clínica — o lembrete sai no idioma do
  * cadastro em vez de não sair — e deixa o erro no log.
@@ -135,25 +68,18 @@ export async function idiomaDaPaciente(
     idiomaClinica: string | null | undefined,
 ): Promise<Idioma> {
     if (!telefone) return normalizarIdioma(idiomaClinica)
-    // O agendamento pode ter o telefone digitado no painel ("(11) 99999-0000")
-    // e o histórico tem o do WhatsApp ("5511999990000"): compara também pelos
-    // últimos 8 dígitos.
-    const digitos = telefone.replace(/\D/g, '')
-    const final8 = digitos.length >= 8 ? digitos.slice(-8) : null
+    const escolhida = await linguaDaFicha(clinicaId, telefone)
+    if (escolhida) return idiomaDaLingua(escolhida, idiomaClinica)
+    const final8 = ultimos8(telefone)
     try {
-        const consulta = prisma.$queryRaw<{ content: string | null }[]>`
+        const linhas = await comPrazo(prisma.$queryRaw<{ content: string | null }[]>`
             SELECT content FROM historico_conversas
             WHERE user_id = ${clinicaId} AND role = 'user'
               AND (telefone_cliente = ${telefone}
-                   OR (${final8}::text IS NOT NULL AND right(regexp_replace(telefone_cliente, '\D', '', 'g'), 8) = ${final8}::text))
+                   OR (${final8}::text IS NOT NULL AND right(regexp_replace(telefone_cliente, '\\D', '', 'g'), 8) = ${final8}::text))
             ORDER BY created_at DESC
             LIMIT 5
-        `
-        // Banco travado não pode segurar o lembrete das outras pacientes
-        const linhas = await Promise.race([
-            consulta,
-            new Promise<never>((_, rejeitar) => setTimeout(() => rejeitar(new Error('demorou mais de 5 s')), 5000)),
-        ])
+        `)
         for (const linha of linhas) {
             const lingua = detectarLingua(linha.content)
             if (lingua) return idiomaDaLingua(lingua, idiomaClinica)

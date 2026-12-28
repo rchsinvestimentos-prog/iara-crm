@@ -110,6 +110,7 @@ export default function CameraDoRosto({
     onCancelar,
     cor = '#C9A08B',
     permitirArquivo = false,
+    t = texto => texto,
 }: {
     /** `conferida` = o detector viu um rosto inteiro e claro nesta foto. */
     onFoto: (jpeg: string, conferida: boolean) => void
@@ -117,6 +118,8 @@ export default function CameraDoRosto({
     cor?: string
     /** Se a câmera não abrir, oferece o aplicativo de câmera do celular. */
     permitirArquivo?: boolean
+    /** Traduz os textos (a chave é o texto em português). */
+    t?: (texto: string) => string
 }) {
     const videoRef = useRef<HTMLVideoElement | null>(null)
     const quadroRef = useRef<HTMLCanvasElement | null>(null)
@@ -356,13 +359,13 @@ export default function CameraDoRosto({
     if (erro) {
         return (
             <div data-camera-rosto="erro" role="alert" className="mx-auto w-full max-w-sm rounded-2xl p-6 text-center space-y-4" style={{ border: `1px solid ${cor}55` }}>
-                <p className="text-sm leading-relaxed">{erro}</p>
+                <p className="text-sm leading-relaxed">{t(erro)}</p>
                 <button type="button" onClick={tentarDeNovo} className="min-h-11 rounded-xl px-6 text-sm font-semibold text-white" style={{ background: cor }}>
-                    Tentar de novo
+                    {t('Tentar de novo')}
                 </button>
                 {permitirArquivo && (
                     <label className="relative block min-h-11 cursor-pointer rounded-xl px-6 py-3 text-sm font-semibold focus-within:ring-2" style={{ border: `1px solid ${cor}` }}>
-                        {lendoArquivo ? 'Conferindo a foto…' : 'Usar a câmera do celular'}
+                        {t(lendoArquivo ? 'Conferindo a foto…' : 'Usar a câmera do celular')}
                         <input
                             type="file" accept="image/*" capture="user" disabled={lendoArquivo}
                             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
@@ -371,7 +374,7 @@ export default function CameraDoRosto({
                     </label>
                 )}
                 {onCancelar && (
-                    <button type="button" onClick={onCancelar} className="block mx-auto min-h-11 px-4 text-xs underline opacity-70">Voltar</button>
+                    <button type="button" onClick={onCancelar} className="block mx-auto min-h-11 px-4 text-xs underline opacity-70">{t('Voltar')}</button>
                 )}
             </div>
         )
@@ -389,7 +392,7 @@ export default function CameraDoRosto({
                 </svg>
                 <p aria-live="polite" className="absolute left-1/2 top-3 w-[88%] -translate-x-1/2 text-center">
                     <span className="inline-block rounded-2xl px-4 py-2 text-sm font-semibold text-white" style={{ background: progresso ? 'rgba(6,95,70,.92)' : 'rgba(0,0,0,.72)' }}>
-                        {aviso}
+                        {t(aviso)}
                     </span>
                 </p>
                 {manual !== 'nao' && (
@@ -400,18 +403,18 @@ export default function CameraDoRosto({
                         className="absolute bottom-4 left-1/2 min-h-11 -translate-x-1/2 whitespace-nowrap rounded-full px-6 text-sm font-semibold text-white disabled:opacity-40"
                         style={{ background: cor }}
                     >
-                        Tirar a foto agora
+                        {t('Tirar a foto agora')}
                     </button>
                 )}
             </div>
             <p className="text-center text-xs leading-relaxed opacity-70">
-                {manual === 'sem-detector'
+                {t(manual === 'sem-detector'
                     ? 'A conferência automática não abriu neste aparelho. Toque no botão quando o rosto estiver inteiro e claro.'
-                    : 'A foto sai sozinha quando o rosto estiver inteiro e bem iluminado.'}
+                    : 'A foto sai sozinha quando o rosto estiver inteiro e bem iluminado.')}
             </p>
             {onCancelar && (
                 <button type="button" onClick={onCancelar} className="mx-auto block min-h-11 px-4 text-xs underline opacity-70">
-                    Fechar a câmera
+                    {t('Fechar a câmera')}
                 </button>
             )}
         </div>

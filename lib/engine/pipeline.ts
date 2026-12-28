@@ -46,7 +46,8 @@ import * as fs from 'fs'
 import * as path from 'path'
 import * as triagem from '@/lib/triagem'
 import { ANOTACAO_RECEBIDO_WHATSAPP } from '@/lib/midia-na-conversa'
-import { idiomaDaPaciente, normalizarIdioma } from './idioma'
+import { detectarLingua, idiomaDaMensagem, idiomaDaPaciente, linguaDaFicha, normalizarIdioma } from './idioma'
+import { naLingua } from '@/lib/lingua'
 import { midiaRecebida, midiaParaTriagem, semOuvirAudio } from '@/lib/mensagens-paciente'
 import { jaInternacional } from '@/lib/telefone'
 import { numeroBloqueado } from '@/lib/numeros-bloqueados'
@@ -482,6 +483,7 @@ export async function processMessage(msg: MensagemRecebida): Promise<void> {
     const systemPrompt = aiEngine.buildSystemPromptPartes({
         clinica,
         canal: msg.canal,
+        linguaDaFicha: await linguaDaFicha(clinica.id, msg.telefone),
         anexosJaEnviados,
         mensagem: textoMensagem,
         pushName: msg.pushName,
@@ -801,11 +803,16 @@ async function assumirConversa(userId: number, telefone: string): Promise<'prime
     }
 }
 
-async function checkPausa(userId: number, telefone: string, seNaoDerParaLer = false): Promise<boolean> {
+/**
+ * A clínica pausou a IARA para esta paciente? Na dúvida (banco falhou), SIM: falar por
+ * cima da profissional é pior do que calar, e o erro fica no log.
+ */
+export async function checkPausa(userId: number, telefone: string): Promise<boolean> {
     try {
         // 1. Verificar se a clínica pausou individualmente este contato no CRM
         const contato = await prisma.contato.findFirst({
-            where: { clinicaId: userId, telefone }
+            where: { clinicaId: userId, telefone },
+            select: { iaPausada: true },
         })
         if (contato?.iaPausada) {
             console.log(`[Pipeline] 👩‍⚕️ IA pausada individualmente no CRM para o paciente ${telefone}`)
@@ -822,8 +829,8 @@ async function checkPausa(userId: number, telefone: string, seNaoDerParaLer = fa
             return new Date() < new Date(result[0].pausa_ate)
         }
     } catch (err) {
-        console.error(`[Pipeline] ⚠️ não consegui ler a pausa de ${telefone} (clínica ${userId})`, err)
-        return seNaoDerParaLer
+        console.error(`[Pipeline] ❌ não consegui ler a pausa de ${telefone} (clínica ${userId}) — a IARA NÃO vai responder esta mensagem:`, err)
+        return true
     }
     return false
 }
@@ -847,7 +854,8 @@ async function handleMediaTriage(clinica: DadosClinica, msg: MensagemRecebida): 
 
     // 1. Encontrar ou criar o contato no banco de dados para obter seu ID
     let contato = await prisma.contato.findFirst({
-        where: { clinicaId: clinica.id, telefone: msg.telefone }
+        where: { clinicaId: clinica.id, telefone: msg.telefone },
+        select: { id: true },
     })
     if (!contato) {
         contato = await prisma.contato.create({
@@ -855,7 +863,8 @@ async function handleMediaTriage(clinica: DadosClinica, msg: MensagemRecebida): 
                 clinicaId: clinica.id,
                 telefone: msg.telefone,
                 nome: msg.pushName || 'Paciente Novo'
-            }
+            },
+            select: { id: true },
         })
     }
 
@@ -1114,10 +1123,16 @@ const HORAS_ENTRE_AVISOS_DE_FECHADO = 12
 /** Quem escreve durante as férias recebe o aviso uma vez a cada 30 dias. */
 const HORAS_ENTRE_AVISOS_DE_FERIAS = 30 * 24
 
+/** A língua da mensagem que ela acabou de mandar; sem pista nela, a da ficha ou a da conversa. */
+async function idiomaDeQuemEscreveu(clinica: DadosClinica, msg: MensagemRecebida) {
+    return detectarLingua(msg.mensagem) ? idiomaDaMensagem(clinica.idioma, msg.mensagem) : idiomaDaPaciente(clinica.id, msg.telefone, clinica.idioma)
+}
+
 async function avisarClinicaFechada(clinica: DadosClinica, msg: MensagemRecebida): Promise<void> {
     if (!clinica.mensagemForaHorario?.trim()) return
-    const expediente = checkBusinessHours(clinica)
-    if (expediente.aberto) return
+    if (checkBusinessHours(clinica).aberto) return
+    const idioma = await idiomaDeQuemEscreveu(clinica, msg)
+    const expediente = checkBusinessHours({ ...clinica, idioma, mensagemForaHorario: naLingua(clinica, idioma, 'clinica', 'mensagemForaHorario', clinica.mensagemForaHorario) })
     const agora = new Date(new Date().toLocaleString('en-US', { timeZone: clinica.timezone || 'America/Sao_Paulo' }))
     // Fim de semana inteiro fechado é um aviso só, não um por dia.
     const horas = Math.max(HORAS_ENTRE_AVISOS_DE_FECHADO, Math.ceil(proximaAbertura(clinica, agora).horas))
@@ -1137,7 +1152,7 @@ async function responderDeFerias(clinica: DadosClinica, msg: MensagemRecebida): 
     // Foto, vídeo ou áudio sem legenda chega com texto vazio.
     await registrarForaDoTurno(clinica, msg.mensagem?.trim() ? msg : { ...msg, mensagem: `[${msg.tipoMensagem.toUpperCase()} ENVIADO]` })
     // Alguém da clínica está falando com ela: o aviso automático atropelaria.
-    if (await checkPausa(clinica.id, msg.telefone, true)) return
+    if (await checkPausa(clinica.id, msg.telefone)) return
     const escrita = (clinica.configuracoes as Record<string, unknown> | null)?.mensagemFerias
     if (typeof escrita !== 'string' || !escrita.trim()) {
         console.warn(`[Pipeline] 🏖️ clínica ${clinica.id} de férias SEM mensagem escrita — ${msg.telefone} ficou sem resposta`)

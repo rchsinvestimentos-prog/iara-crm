@@ -3,6 +3,11 @@ import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { criarLinkDaAnamnese } from '@/lib/anamnese-prova'
+import { conviteDaAnamnese, preencherConvite } from '@/lib/anamnese-convite'
+import { fichaDoTelefone } from '@/lib/contatos'
+import { idiomaDaPaciente } from '@/lib/engine/idioma'
+import { linguaDoIdioma, linguaEscolhida, traducaoEmDia, traducoesDe } from '@/lib/lingua'
+import { numeroParaGravar, numeroParaWhatsapp } from '@/lib/telefone'
 
 export async function POST(request: NextRequest) {
     try {
@@ -29,36 +34,34 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Modelo de anamnese não encontrado' }, { status: 404 })
         }
 
-        // 2. Limpar telefone
-        const cleanedPhone = telefone.replace(/\D/g, '')
-        if (!cleanedPhone || cleanedPhone.length < 8) {
+        // 2. O número vem com o código do país ("+34…"); sem ele, vale a regra de lib/telefone.ts
+        const destino = numeroParaWhatsapp(String(telefone))
+        if (destino.length < 8) {
             return NextResponse.json({ error: 'Número de WhatsApp inválido' }, { status: 400 })
         }
+        const escolhida = linguaEscolhida(body.idioma)
+        const clinica = await prisma.clinica.findUnique({
+            where: { id: cid },
+            select: { evolutionInstance: true, evolutionApikey: true, idioma: true, configuracoes: true }
+        })
 
         // 3. Buscar ou criar contato no CRM
-        let contato = null
-        if (contatoId) {
-            contato = await prisma.contato.findFirst({
-                where: { id: Number(contatoId), clinicaId: cid }
-            })
-        }
+        let contato = contatoId
+            ? await prisma.contato.findFirst({ where: { id: Number(contatoId), clinicaId: cid } })
+            : null
+        contato ??= await fichaDoTelefone(prisma, cid, String(telefone))
 
         if (!contato) {
-            // Tentar achar pelo telefone limpo
-            contato = await prisma.contato.findFirst({
-                where: { telefone: cleanedPhone, clinicaId: cid }
-            })
-        }
-
-        if (!contato) {
-            // Criar contato no CRM automaticamente
+            const paraGravar = numeroParaGravar(String(telefone))
+            if (!paraGravar) return NextResponse.json({ error: 'Número de WhatsApp inválido' }, { status: 400 })
             contato = await prisma.contato.create({
                 data: {
                     clinicaId: cid,
                     nome: nome?.trim() || 'Paciente',
-                    telefone: cleanedPhone,
+                    telefone: paraGravar,
                     origem: 'painel_anamnese',
-                    etapa: 'novo'
+                    etapa: 'novo',
+                    idioma: escolhida,
                 }
             })
         } else if (nome && nome.trim() && contato.nome === 'Paciente') {
@@ -69,27 +72,24 @@ export async function POST(request: NextRequest) {
             })
         }
 
-        // 4. Gerar o link de anamnese seguro
-        const linkAnamnese = criarLinkDaAnamnese(modelo.id, contato.id)
+        // 4. Língua: a escolhida agora; senão a da ficha; senão a que a paciente usa
+        const lingua = escolhida || linguaDoIdioma(await idiomaDaPaciente(cid, contato.telefone, clinica?.idioma))
+        const linkAnamnese = criarLinkDaAnamnese(modelo.id, contato.id, lingua)
 
         // 5. Preparar mensagem
-        let textoMensagem = mensagemCustomizada || modelo.mensagemEnvio || 'Olá! Por favor, preencha sua Ficha de Anamnese pelo link seguro: {link_anamnese}'
-        textoMensagem = textoMensagem
-            .replace(/{nome_cliente}/g, contato.nome || 'Paciente')
-            .replace(/{link_anamnese}/g, linkAnamnese)
+        const traducao = traducaoEmDia(traducoesDe(clinica?.configuracoes, `anamnese:${modelo.id}`)[lingua], 'mensagemEnvio', modelo.mensagemEnvio)
+        const textoMensagem = preencherConvite(
+            (typeof mensagemCustomizada === 'string' && mensagemCustomizada.trim()) || conviteDaAnamnese(modelo.mensagemEnvio, traducao, clinica?.idioma, lingua),
+            contato.nome && contato.nome !== 'Paciente' ? contato.nome : '',
+            linkAnamnese,
+        )
 
         // 6. Tentar enviar via Evolution API (WhatsApp IARA) se a clínica estiver conectada
-        const clinica = await prisma.clinica.findUnique({
-            where: { id: cid },
-            select: { evolutionInstance: true, evolutionApikey: true }
-        })
-
         let enviadoIA = false
         let erroIA = null
 
         if (clinica?.evolutionInstance && process.env.EVOLUTION_API_URL) {
             try {
-                const whatsNumber = cleanedPhone.startsWith('55') ? cleanedPhone : `55${cleanedPhone}`
                 const apiKey = clinica.evolutionApikey || process.env.EVOLUTION_API_KEY || ''
                 
                 const evoRes = await fetch(`${process.env.EVOLUTION_API_URL}/message/sendText/${clinica.evolutionInstance}`, {
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
                         'apikey': apiKey
                     },
                     body: JSON.stringify({
-                        number: whatsNumber,
+                        number: destino,
                         text: textoMensagem
                     })
                 })
@@ -129,6 +129,8 @@ export async function POST(request: NextRequest) {
             mensagemFormatada: textoMensagem,
             enviadoIA,
             erroIA,
+            numero: destino,
+            lingua,
             contatoId: contato.id
         })
     } catch (err: any) {

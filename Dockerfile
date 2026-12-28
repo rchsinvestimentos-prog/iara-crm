@@ -75,4 +75,12 @@ RUN chmod +x ./entrypoint.sh
 
 EXPOSE 3000
 
+# A atualização liga o contêiner novo antes de desligar o antigo. Sem isto o
+# Docker dá o novo por pronto assim que o processo nasce, ainda conferindo o
+# banco, e já tira o antigo do ar. Com isto, só quando o app responde.
+# /login não consulta o banco: banco fora não pode reiniciar o app em círculo.
+# start-period cobre o pior boot (até 120s + 60s + 120s de scripts/banco-no-boot.js).
+HEALTHCHECK --interval=15s --timeout=10s --start-period=330s --retries=8 \
+  CMD wget -q -T 8 -O /dev/null "http://127.0.0.1:${PORT:-3000}/login" || exit 1
+
 CMD ["./entrypoint.sh"]

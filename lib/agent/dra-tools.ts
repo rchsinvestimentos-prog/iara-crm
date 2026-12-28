@@ -325,12 +325,14 @@ async function toolMoverContato(clinicaId: number, args: any): Promise<string> {
     try {
         const contato = await prisma.contato.findFirst({
             where: { clinicaId, telefone: { contains: args.telefone.replace(/\D/g, '') } },
+            select: { id: true, nome: true, telefone: true },
         })
         if (!contato) return `Contato com telefone ${args.telefone} não encontrado.`
 
         await prisma.contato.update({
             where: { id: contato.id },
             data: { etapa: args.nova_etapa },
+            select: { id: true },
         })
         return `✅ ${contato.nome || contato.telefone} movido para etapa "${args.nova_etapa}".`
     } catch (err) {
@@ -344,6 +346,7 @@ async function toolAgendarRetorno(clinicaId: number, args: any): Promise<string>
     try {
         const contato = await prisma.contato.findFirst({
             where: { clinicaId, telefone: { contains: args.telefone.replace(/\D/g, '') } },
+            select: { id: true, nome: true, telefone: true },
         })
         if (!contato) return `Contato com telefone ${args.telefone} não encontrado.`
 
@@ -354,6 +357,7 @@ async function toolAgendarRetorno(clinicaId: number, args: any): Promise<string>
                 retornoMensagem: args.mensagem,
                 retornoEnviado: false,
             },
+            select: { id: true },
         })
         return `✅ Retorno agendado para ${contato.nome || contato.telefone} em ${new Date(args.data).toLocaleDateString('pt-BR')}.`
     } catch (err) {

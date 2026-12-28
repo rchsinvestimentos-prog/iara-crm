@@ -7,6 +7,7 @@ import type { Falta, Pendencia } from '@/lib/agenda/pendencias'
 const FRASE: Record<Falta, string> = {
     incompleto: 'Os avisos deste horário pararam no meio. Confira com a paciente e no seu Google ou Apple Agenda.',
     naoAvisei: 'A paciente não recebeu a mensagem. Avise você, por favor.',
+    ficouNaAntiga: 'Trocou de profissional, mas o compromisso continua no Google ou Apple Agenda da anterior. Apague lá.',
     naoGravei: 'Não entrou no seu Google ou Apple Agenda. Confira lá.',
     naoLi: 'O Google ou Apple Agenda não respondeu na hora de marcar. Confira se o horário está mesmo livre.',
     clinicaNaoSoube: 'A paciente mudou ou desmarcou, e o aviso não chegou no WhatsApp da clínica.',

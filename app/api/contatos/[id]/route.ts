@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { editarContato } from '@/lib/contatos'
 
 // PATCH /api/contatos/[id] — Editar contato
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -11,30 +12,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         const clinicaId = await getClinicaId(session)
         if (!clinicaId) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
-        const body = await request.json()
-        const { nome, telefone, email, notas, tags, etapa, cpf, dataNascimento, memoriaIA } = body
-
-        const contato = await prisma.contato.updateMany({
-            where: { id: parseInt(params.id), clinicaId },
-            data: {
-                ...(nome !== undefined && { nome }),
-                ...(telefone !== undefined && { telefone }),
-                ...(email !== undefined && { email }),
-                ...(cpf !== undefined && { cpf }),
-                ...(dataNascimento !== undefined && { dataNascimento: dataNascimento ? new Date(dataNascimento) : null }),
-                ...(memoriaIA !== undefined && { memoriaIA }),
-                ...(notas !== undefined && { notas }),
-                ...(tags !== undefined && { tags }),
-                ...(etapa !== undefined && { etapa }),
-                updatedAt: new Date(),
-            },
-        })
-
-        if (contato.count === 0) {
-            return NextResponse.json({ error: 'Contato não encontrado' }, { status: 404 })
-        }
-
-        return NextResponse.json({ ok: true })
+        const r = await editarContato(prisma, clinicaId, parseInt(params.id), await request.json())
+        return NextResponse.json(r.corpo, { status: r.status })
     } catch (err) {
         console.error('Erro PATCH /api/contatos/[id]:', err)
         return NextResponse.json({ error: 'Erro interno' }, { status: 500 })

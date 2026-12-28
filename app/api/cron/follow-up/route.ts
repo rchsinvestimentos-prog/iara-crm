@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { criarLinkDaAnamnese } from '@/lib/anamnese-prova'
+import { conviteAutomatico, preencherConvite } from '@/lib/anamnese-convite'
+import { idiomaDaPaciente, linguaDaFicha } from '@/lib/engine/idioma'
+import { linguaDoIdioma, traducaoEmDia, traducoesDe } from '@/lib/lingua'
 import { prisma } from '@/lib/prisma'
 import { guardarEnviados } from '@/lib/envio-automatico'
 import { sendText } from '@/lib/engine/sender'
@@ -24,9 +27,6 @@ export async function GET(request: NextRequest) {
                 nivel: { gte: 2 },
                 evolutionInstance: { not: null }
             },
-            include: {
-                contatos: true
-            }
         })
 
         let totalEnviados = 0
@@ -95,13 +95,15 @@ export async function GET(request: NextRequest) {
                         totalErros++
                         continue
                     }
-                    const linkAnamnese = criarLinkDaAnamnese(modeloVinculado.id, ag.contatoId)
+                    const escolhida = await linguaDaFicha(cid, ag.telefone)
+                    const lingua = escolhida || linguaDoIdioma(await idiomaDaPaciente(cid, ag.telefone, clinica.idioma))
+                    const linkAnamnese = criarLinkDaAnamnese(modeloVinculado.id, ag.contatoId, lingua)
 
                     // Format message
                     const primeiroNome = ag.nomePaciente.split(' ')[0]
-                    let msg = configAnamnese.mensagem
-                        .replace(/{nome_cliente}/g, primeiroNome)
-                        .replace(/{link_anamnese}/g, linkAnamnese)
+                    const traducao = traducaoEmDia(traducoesDe(clinica.configuracoes, `anamnese:${modeloVinculado.id}`)[lingua], 'mensagemEnvio', modeloVinculado.mensagemEnvio)
+                    const texto = conviteAutomatico(configAnamnese.mensagem, traducao, clinica.idioma, escolhida, lingua)
+                    const msg = preencherConvite(texto, primeiroNome, linkAnamnese)
 
                     // Enviar
                     const sent = await sendText({ instancia: instance, telefone: ag.telefone, apikey }, msg)

@@ -129,6 +129,7 @@ export async function GET(request: NextRequest) {
                                 await prisma.contato.update({
                                     where: { id: lead.id },
                                     data: { etapa: 'followup', updatedAt: new Date() },
+                                    select: { id: true },
                                 })
                             }
                             else {

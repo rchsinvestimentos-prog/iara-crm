@@ -8,6 +8,8 @@ import {
     Stethoscope, DollarSign, Clock, ChevronDown, ChevronUp, Users, UserPlus
 } from 'lucide-react'
 import AnexosProcedimento from '@/components/tools/AnexosProcedimento'
+import { comCampo, doCampo, TextoEmIdiomas, velhasDoCampo } from '@/components/IdiomaDaPaciente'
+import type { Lingua, Traducoes } from '@/lib/lingua'
 
 interface ProfissionalInfo {
     id: string; nome: string; tratamento: string | null
@@ -27,6 +29,7 @@ interface Procedimento {
     profissionalIds: string[]
     profissionalId: string | null
     profissionaisInfo: ProfissionalInfo[]
+    traducoes?: Traducoes
 }
 
 interface ProfissionalSimples {
@@ -57,16 +60,21 @@ export default function MeusProcedimentosPage() {
         nome: '', valor: '', desconto: '', parcelas: '',
         duracao: '', descricao: '', posProcedimento: '',
         profissionalIds: [] as string[],
-        tipoValor: 'fixo' as TipoValor, valorAte: '',
+        tipoValor: 'fixo' as TipoValor, valorAte: '', traducoes: {} as Traducoes,
     })
     // Moeda da clínica (Espanha = €). Antes a tela mostrava R$ para todas.
     const [moeda, setMoeda] = useState('R$')
+    const [idiomaClinica, setIdiomaClinica] = useState<string | null>(null)
+    const emIdiomas = (campo: 'nome' | 'descricao' | 'posProcedimento') => ({
+        idiomaClinica, original: form[campo], className: 'input-field', traducoes: doCampo(form.traducoes, campo), velhas: velhasDoCampo(form.traducoes, campo, form[campo]),
+        onMudar: (l: Lingua, texto: string) => setForm(f => ({ ...f, traducoes: comCampo(f.traducoes, l, campo, texto, f[campo]) })),
+    })
     useEffect(() => {
-        fetch('/api/clinica').then(r => (r.ok ? r.json() : null)).then(d => { if (d?.moeda) setMoeda(simboloMoeda(d.moeda)) }).catch(() => {})
+        fetch('/api/clinica').then(r => (r.ok ? r.json() : null)).then(d => { if (d?.moeda) setMoeda(simboloMoeda(d.moeda)); if (d?.idioma) setIdiomaClinica(d.idioma) }).catch(() => {})
     }, [])
 
     const resetForm = () => {
-        setForm({ nome: '', valor: '', desconto: '', parcelas: '', duracao: '', descricao: '', posProcedimento: '', profissionalIds: [], tipoValor: 'fixo', valorAte: '' })
+        setForm({ nome: '', valor: '', desconto: '', parcelas: '', duracao: '', descricao: '', posProcedimento: '', profissionalIds: [], tipoValor: 'fixo', valorAte: '', traducoes: {} })
         setEditId(null)
         setShowForm(false)
         setAcabouDeCriar(false)
@@ -115,6 +123,7 @@ export default function MeusProcedimentosPage() {
             descricao: form.descricao || null,
             posProcedimento: form.posProcedimento || null,
             profissionalIds: comEquipe ? form.profissionalIds : [],
+            traducoes: form.traducoes,
         }
 
         try {
@@ -160,6 +169,7 @@ export default function MeusProcedimentosPage() {
             descricao: p.descricao || '',
             posProcedimento: p.posProcedimento || '',
             profissionalIds: p.profissionalIds || [],
+            traducoes: p.traducoes || {},
         })
         setEditId(p.id)
         setShowForm(true)
@@ -390,7 +400,9 @@ export default function MeusProcedimentosPage() {
                     <div className="space-y-3">
                         <div>
                             <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Nome *</label>
-                            <input value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} placeholder="Ex: Toxina Botulínica" className="input-field" />
+                            <TextoEmIdiomas {...emIdiomas('nome')}>
+                                <input value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} placeholder="Ex: Toxina Botulínica" className="input-field" />
+                            </TextoEmIdiomas>
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <div className="col-span-2">
@@ -425,11 +437,15 @@ export default function MeusProcedimentosPage() {
                         </div>
                         <div>
                             <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Descrição</label>
-                            <textarea value={form.descricao} onChange={e => setForm({ ...form, descricao: e.target.value })} rows={2} placeholder="Descreva o procedimento..." className="input-field" />
+                            <TextoEmIdiomas {...emIdiomas('descricao')} linhas={2}>
+                                <textarea value={form.descricao} onChange={e => setForm({ ...form, descricao: e.target.value })} rows={2} placeholder="Descreva o procedimento..." className="input-field" />
+                            </TextoEmIdiomas>
                         </div>
                         <div>
                             <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Cuidados Pós-Procedimento</label>
-                            <textarea value={form.posProcedimento} onChange={e => setForm({ ...form, posProcedimento: e.target.value })} rows={2} placeholder="Orientações pós-procedimento..." className="input-field" />
+                            <TextoEmIdiomas {...emIdiomas('posProcedimento')} linhas={2}>
+                                <textarea value={form.posProcedimento} onChange={e => setForm({ ...form, posProcedimento: e.target.value })} rows={2} placeholder="Orientações pós-procedimento..." className="input-field" />
+                            </TextoEmIdiomas>
                         </div>
 
                         {/* Fotos e vídeos que a IARA manda para a paciente. Sobem

@@ -459,6 +459,7 @@ model Contato {
   iaPausada       Boolean   @default(false) @map("ia_pausada")
   resumoClinico   String?   @map("resumo_clinico") @db.Text
   pacotes         Json?     @default("[]") @db.JsonB
+  idioma          String?   @db.VarChar(5) // pt, es ou en: escolha da clínica. null = Automático (a língua em que ela escreve)
   createdAt       DateTime? @default(now()) @map("created_at")
   updatedAt       DateTime? @default(now()) @map("updated_at")
 

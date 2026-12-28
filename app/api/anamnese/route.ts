@@ -3,6 +3,8 @@ import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
+import { traducoesDe } from '@/lib/lingua'
+import { juntarTraducoes } from '@/lib/traducoes'
 
 const AnamneseSchema = z.object({
     id: z.string().optional(),
@@ -13,11 +15,17 @@ const AnamneseSchema = z.object({
         label: z.string().min(1),
         opcoes: z.array(z.string()).optional(),
         obrigatorio: z.boolean().optional().default(false),
+        // A pergunta nas outras línguas: { es: { label, opcoes } }. As opções seguem a ordem das originais.
+        traducoes: z.partialRecord(z.enum(['pt', 'es', 'en']), z.object({
+            label: z.string().max(2000).optional(), opcoes: z.array(z.string().trim().max(500)).optional(),
+            de: z.string().max(20).optional(), opcoesDe: z.array(z.string().max(20)).optional(),
+        })).optional(),
     })),
     procedimentoIds: z.array(z.number()).optional().default([]),
     mensagemEnvio: z.string().max(5000).optional().nullable(),
     horasAntecedencia: z.number().int().min(1).max(720).optional().default(24),
     ativo: z.boolean().optional().default(true),
+    traducoes: z.record(z.string(), z.record(z.string(), z.string().max(5000))).optional(),
 })
 
 // GET /api/anamnese
@@ -58,8 +66,11 @@ export async function GET() {
             contato: contatoMap.get(f.contatoId) || { nome: 'Paciente', telefone: '' }
         }))
 
+        const clinica = await prisma.clinica.findUnique({ where: { id: cid }, select: { configuracoes: true, idioma: true, pais: true } })
+
         return NextResponse.json({
-            modelos,
+            idiomaClinica: clinica?.idioma || null, paisClinica: clinica?.pais || null,
+            modelos: modelos.map(m => ({ ...m, traducoes: traducoesDe(clinica?.configuracoes, `anamnese:${m.id}`) })),
             fichas: fichasFormatadas,
         })
     } catch (err) {
@@ -105,19 +116,26 @@ export async function POST(request: NextRequest) {
                 }
             })
 
+            if (validated.traducoes) await juntarTraducoes(cid, `anamnese:${updated.id}`, validated.traducoes, ['titulo', 'mensagemEnvio'])
+
             return NextResponse.json({ ok: true, modelo: updated })
         } else {
             // Criar novo
-            const created = await prisma.modeloAnamnese.create({
-                data: {
-                    clinicaId: cid,
-                    titulo: validated.titulo,
-                    perguntas: validated.perguntas as any,
-                    procedimentoIds: validated.procedimentoIds as any,
-                    mensagemEnvio: validated.mensagemEnvio,
-                    horasAntecedencia: validated.horasAntecedencia,
-                    ativo: validated.ativo,
-                }
+            // Junto com as traduções: se elas falharem, a ficha não fica criada pela metade (e repetida ao salvar de novo).
+            const created = await prisma.$transaction(async tx => {
+                const nova = await tx.modeloAnamnese.create({
+                    data: {
+                        clinicaId: cid,
+                        titulo: validated.titulo,
+                        perguntas: validated.perguntas as any,
+                        procedimentoIds: validated.procedimentoIds as any,
+                        mensagemEnvio: validated.mensagemEnvio,
+                        horasAntecedencia: validated.horasAntecedencia,
+                        ativo: validated.ativo,
+                    }
+                })
+                if (validated.traducoes) await juntarTraducoes(cid, `anamnese:${nova.id}`, validated.traducoes, ['titulo', 'mensagemEnvio'], tx)
+                return nova
             })
 
             return NextResponse.json({ ok: true, modelo: created })
@@ -127,7 +145,7 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Dados inválidos', details: JSON.stringify(err.issues) }, { status: 400 })
         }
         console.error('[POST /api/anamnese] Erro:', err)
-        return NextResponse.json({ error: 'Erro ao salvar modelo de anamnese', details: err.message || String(err) }, { status: 500 })
+        return NextResponse.json({ error: 'Erro ao salvar modelo de anamnese' }, { status: 500 })
     }
 }
 

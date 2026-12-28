@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { acharProcedimento, configDoAplicativo, corDoAplicativo } from '@/lib/aplicativo'
 import { numeroParaWhatsapp } from '@/lib/telefone'
 import { diaDo } from '@/lib/agenda/depois'
+import { linguaDaFicha } from '@/lib/engine/idioma'
+import { idiomaDaLingua, linguaEscolhida, naLingua } from '@/lib/lingua'
 import { erro, ipDo, motivoParaNaoMexer, MUITAS, passou, profissionalAberta, STATUS_VIVO } from '@/lib/agenda/publico'
 
 // GET /api/agendamento-publico/detalhe?id — para a tela "meu horário".
@@ -10,7 +12,7 @@ import { erro, ipDo, motivoParaNaoMexer, MUITAS, passou, profissionalAberta, STA
 export async function GET(req: Request) {
     try {
         if (!passou('detalhe', ipDo(req), 60, 60_000)) return MUITAS()
-        const id = new URL(req.url).searchParams.get('id')
+        const busca = new URL(req.url).searchParams, id = busca.get('id')
         if (!id) return erro('Falta o agendamento', 400)
         const ag = await prisma.agendamento.findUnique({
             where: { id },
@@ -22,15 +24,18 @@ export async function GET(req: Request) {
         if (!ag || ag.origem === 'simulador') return erro('Agendamento não encontrado', 404)
         const [proc, prof] = await Promise.all([acharProcedimento(ag.clinicaId, { nome: ag.procedimento }), profissionalAberta(ag.profissionalId)])
         const cuidados = configDoAplicativo(ag.clinica.configuracoes).mostrar.cuidados
+        const lingua = linguaEscolhida(busca.get('l')) || await linguaDaFicha(ag.clinicaId, ag.telefone)
+        const idioma = lingua ? idiomaDaLingua(lingua, ag.clinica.idioma) : ag.clinica.idioma || 'pt-BR'
+        const doProc = (campo: 'nome' | 'cuidadosAntes' | 'posProcedimento', original: string) => proc ? naLingua(ag.clinica, idioma, `procedimento:${proc.id}`, campo, original) : original
         const vivo = STATUS_VIVO.includes(ag.status)
         return NextResponse.json({
-            id: ag.id, nomePaciente: ag.nomePaciente.trim().split(/\s+/)[0], procedimento: ag.procedimento, procedimentoId: proc?.id ?? null,
+            id: ag.id, nomePaciente: ag.nomePaciente.trim().split(/\s+/)[0], procedimento: doProc('nome', ag.procedimento), procedimentoId: proc?.id ?? null,
             data: diaDo(ag), horario: ag.horario, status: ag.status, duracao: ag.duracao, profissionalId: ag.profissionalId,
             nomeProfissional: [ag.profissional?.tratamento, ag.profissional?.nome].filter(Boolean).join(' '),
             nomeClinica: ag.clinica.nomeClinica || ag.clinica.nome || '',
             naoPodeMexer: vivo ? motivoParaNaoMexer(ag) : null,
-            cuidadosAntes: cuidados ? proc?.cuidadosAntes || '' : '', cuidadosDepois: cuidados ? proc?.posProcedimento || '' : '',
-            idioma: ag.clinica.idioma || 'pt-BR', cor: corDoAplicativo(ag.profissional?.linkConfig),
+            cuidadosAntes: cuidados ? doProc('cuidadosAntes', proc?.cuidadosAntes || '') : '', cuidadosDepois: cuidados ? doProc('posProcedimento', proc?.posProcedimento || '') : '',
+            idioma, cor: corDoAplicativo(ag.profissional?.linkConfig),
             whatsapp: numeroParaWhatsapp(ag.clinica.whatsappClinica || ag.profissional?.whatsapp), endereco: ag.clinica.endereco || '',
             hoje: prof?.hoje || null, ultimoDia: prof?.ultimoDia || null,
         })

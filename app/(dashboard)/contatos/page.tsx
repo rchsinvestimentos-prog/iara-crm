@@ -105,6 +105,10 @@ export default function ContatosPage() {
         dataNascimento: '', memoriaIA: '', notas: '', etapa: 'novo',
     })
     const [saving, setSaving] = useState(false)
+    const [telOriginal, setTelOriginal] = useState('')
+    const [erroForm, setErroForm] = useState('')
+    // Ficha que já tem o telefone digitado: a pessoa decide o que fazer
+    const [repetida, setRepetida] = useState<Contato | null>(null)
     const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null)
 
     // Aniversário Config
@@ -194,11 +198,14 @@ export default function ContatosPage() {
     // CRUD handlers
     const openNew = () => {
         setEditingId(null)
+        setErroForm(''); setRepetida(null)
         setForm({ nome: '', telefone: '', cpf: '', email: '', dataNascimento: '', memoriaIA: '', notas: '', etapa: 'novo' })
         setModalOpen(true)
     }
     const openEdit = (c: Contato) => {
         setEditingId(c.id)
+        setErroForm(''); setRepetida(null)
+        setTelOriginal(c.telefone.startsWith('55') ? c.telefone.slice(2) : c.telefone)
         setForm({
             nome: c.nome || '', telefone: c.telefone.startsWith('55') ? c.telefone.slice(2) : c.telefone,
             cpf: c.cpf || '', email: c.email || '',
@@ -207,23 +214,32 @@ export default function ContatosPage() {
         })
         setModalOpen(true)
     }
-    const handleSave = async () => {
+    const handleSave = async (corrigirId?: number) => {
         if (!form.nome.trim() || !form.telefone.trim()) return
         setSaving(true)
+        setErroForm(''); setRepetida(null)
         try {
             const payload = {
-                nome: form.nome.trim(), telefone: '55' + form.telefone.replace(/\D/g, ''),
+                nome: form.nome.trim(),
+                // Telefone que ninguém mexeu não é reenviado: o +55 da frente estragaria número de outro país.
+                telefone: editingId && form.telefone === telOriginal ? undefined : '55' + form.telefone.replace(/\D/g, ''),
                 cpf: form.cpf.trim() || null, email: form.email.trim() || null,
                 dataNascimento: form.dataNascimento || null, memoriaIA: form.memoriaIA.trim() || null,
                 notas: form.notas.trim() || null, etapa: form.etapa,
             }
-            if (editingId) {
-                await fetch(`/api/contatos/${editingId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
-            } else {
-                await fetch('/api/contatos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+            const res = await fetch(editingId ? `/api/contatos/${editingId}` : '/api/contatos', {
+                method: editingId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...payload, corrigirId }),
+            })
+            if (!res.ok) {
+                const d = await res.json().catch(() => ({}))
+                if (d.existente && !editingId) setRepetida(d.existente)
+                else setErroForm(d.error || 'Não deu para salvar. Tente de novo.')
+                return
             }
             setModalOpen(false); setLoading(true); fetchContatos()
-        } finally { setSaving(false) }
+        } catch { setErroForm('Sem conexão. Nada foi salvo.') }
+        finally { setSaving(false) }
     }
     const handleDelete = async (id: number) => {
         await fetch(`/api/contatos/${id}`, { method: 'DELETE' })
@@ -746,7 +762,7 @@ export default function ContatosPage() {
                                 <label className="text-xs font-semibold mb-1 block" style={{ color: 'var(--text-muted)' }}>Telefone *</label>
                                 <div className="flex items-center rounded-xl overflow-hidden" style={{ ...inputStyle, padding: 0 }}>
                                     <span className="px-3 py-2.5 text-xs font-semibold shrink-0" style={{ background: 'rgba(99,102,241,0.15)', color: '#818cf8' }}>+55</span>
-                                    <input value={form.telefone} onChange={e => setForm(f => ({ ...f, telefone: e.target.value.replace(/\D/g, '') }))}
+                                    <input value={form.telefone} onChange={e => { setRepetida(null); setForm(f => ({ ...f, telefone: e.target.value.replace(/\D/g, '') })) }}
                                         className="flex-1 bg-transparent border-none outline-none px-3 py-2.5 text-sm" style={{ color: 'var(--text-primary)' }}
                                         placeholder="11999998888" maxLength={11} type="tel" />
                                 </div>
@@ -800,11 +816,22 @@ export default function ContatosPage() {
                             </div>
                         </div>
 
+                        {erroForm && <p role="alert" className="text-xs text-red-500 mt-4">{erroForm}</p>}
+                        {repetida && (
+                            <div role="alert" className="rounded-xl p-3 mt-4" style={{ border: '1px solid #D99773' }}>
+                                <p className="text-sm" style={{ color: 'var(--text-primary)' }}>Já existe {repetida.nome || repetida.telefone} com este telefone</p>
+                                <div className="flex flex-wrap gap-2 mt-3">
+                                    <button onClick={() => openEdit(repetida)} className="px-4 py-2 rounded-xl text-sm font-semibold" style={{ background: '#D99773', color: '#fff' }}>Usar a ficha que já existe</button>
+                                    <button onClick={() => handleSave(repetida.id)} disabled={saving} className="px-4 py-2 rounded-xl text-sm font-medium" style={{ color: 'var(--text-primary)', border: cardBorder }}>Corrigir o nome para {form.nome.trim()}</button>
+                                </div>
+                            </div>
+                        )}
+
                         <div className="flex justify-end gap-2 mt-6">
                             <button onClick={() => setModalOpen(false)}
                                 className="px-4 py-2 rounded-xl text-sm font-medium transition-all hover:bg-white/10"
                                 style={{ color: 'var(--text-muted)', border: cardBorder }}>Cancelar</button>
-                            <button onClick={handleSave} disabled={saving || !form.nome.trim() || !form.telefone.trim()}
+                            <button onClick={() => handleSave()} disabled={saving || !!repetida || !form.nome.trim() || !form.telefone.trim()}
                                 className="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition-all hover:scale-105 disabled:opacity-50"
                                 style={{ background: 'linear-gradient(135deg, #D99773, #c17f5f)', color: '#fff' }}>
                                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}

@@ -186,6 +186,7 @@ export async function GET(request: NextRequest) {
                     await prisma.contato.update({
                         where: { id: contato.id },
                         data: { memoriaIA: resumo },
+                        select: { id: true },
                     })
                     resumidas++
                 } else {

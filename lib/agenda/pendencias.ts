@@ -13,13 +13,14 @@ import { prisma } from '@/lib/prisma'
  * incompleto    — o servidor parou no meio dos avisos.
  * naoAvisei     — a mensagem não saiu para a paciente.
  * naoGravei     — Google/Apple não recebeu.
+ * ficouNaAntiga — trocou de profissional e o compromisso continua no Google/Apple da anterior.
  * naoLi         — Google/Apple não respondeu na hora de conferir.
  * clinicaNaoSoube — a paciente mudou ou desmarcou e o aviso não chegou na clínica.
  * outras        — ela já tem outros horários do mesmo procedimento.
  * trocou        — a IARA tirou o horário anterior sem a paciente ter dito qual.
  * naoMarquei    — a IARA combinou e não conseguiu gravar.
  */
-export type Falta = 'incompleto' | 'naoAvisei' | 'naoGravei' | 'naoLi' | 'clinicaNaoSoube' | 'outras' | 'trocou' | 'naoMarquei'
+export type Falta = 'incompleto' | 'naoAvisei' | 'naoGravei' | 'ficouNaAntiga' | 'naoLi' | 'clinicaNaoSoube' | 'outras' | 'trocou' | 'naoMarquei'
 
 export interface Pendencia {
     id: number; agendamentoId: string | null; faltas: Falta[]; nome: string; telefone: string; procedimento: string; data: string; horario: string

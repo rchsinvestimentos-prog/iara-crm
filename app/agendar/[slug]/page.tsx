@@ -1,15 +1,17 @@
 import { prisma } from '@/lib/prisma'
 import { redirect, notFound } from 'next/navigation'
+import { linguaEscolhida, linkNaLingua } from '@/lib/lingua'
 
 interface PageProps {
     params: Promise<{ slug: string }>
+    searchParams: Promise<{ l?: string | string[] }>
 }
 
 /**
  * /agendar/[slug] — Busca por link_agendamento e redireciona para /a/[slug]
  * Se o profissional existe mas o link_config não tem slug, sincroniza automaticamente.
  */
-export default async function RedirectAgendar({ params }: PageProps) {
+export default async function RedirectAgendar({ params, searchParams }: PageProps) {
     const { slug } = await params
 
     // Verificar se existe profissional com esse slug em link_agendamento
@@ -38,6 +40,6 @@ export default async function RedirectAgendar({ params }: PageProps) {
         }
     }
 
-    // Redirect para a página canônica
-    redirect(`/a/${slug}`)
+    // Redirect para a página canônica, no idioma que a clínica escolheu no link
+    redirect(linkNaLingua(`/a/${slug}`, linguaEscolhida((await searchParams).l)))
 }

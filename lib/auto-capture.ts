@@ -1,11 +1,15 @@
 import { prisma } from '@/lib/prisma'
+import { nomeGenerico } from '@/lib/contatos'
+
+// Só o que se usa: coluna nova que ainda não chegou ao banco não derruba a captura.
+const CAMPOS = { id: true, nome: true, telefone: true, etapa: true } as const
 
 // Cache para evitar buscar foto repetidamente na mesma sessão
 const fotoCache = new Map<string, boolean>()
 
 /**
  * Auto-capture: cria ou atualiza contato no CRM quando recebe mensagem WhatsApp/Instagram.
- * Usa upsert no telefone pra não duplicar. Atualiza ultimoContato e pushName.
+ * Usa upsert no telefone pra não duplicar. Atualiza ultimoContato e, em ficha sem nome, o nome.
  * Também busca foto de perfil do WhatsApp/Instagram.
  */
 export async function autoCaptureCRM(opts: {
@@ -19,7 +23,7 @@ export async function autoCaptureCRM(opts: {
     if (!opts.telefone || opts.telefone.length < 8) return null
 
     try {
-        const contato = await prisma.contato.upsert({
+        let contato = await prisma.contato.upsert({
             where: {
                 clinicaId_telefone: {
                     clinicaId: opts.clinicaId,
@@ -36,19 +40,22 @@ export async function autoCaptureCRM(opts: {
             },
             update: {
                 ultimoContato: new Date(),
-                // Só atualizar nome se veio pushName e o contato ainda tem nome genérico
-                ...(opts.pushName ? {
-                    nome: opts.pushName,
-                } : {}),
             },
+            select: CAMPOS,
         })
+
+        // O nome do WhatsApp só entra em ficha sem nome: o que a clínica escreveu ou corrigiu fica.
+        if (opts.pushName && contato.nome !== opts.pushName && nomeGenerico(contato.nome, contato.telefone)) {
+            contato = await prisma.contato.update({ where: { id: contato.id }, data: { nome: opts.pushName }, select: CAMPOS })
+        }
 
         // Auto-mover: 'novo' ou 'importado' → 'em-conversa' (conversa iniciada)
         if (contato.etapa === 'novo' || contato.etapa === 'importado') {
             await prisma.contato.update({
                 where: { id: contato.id },
                 data: { etapa: 'em_conversa' },
-            }).catch(() => {})
+                select: { id: true },
+            }).catch(err => console.error(`[AutoCapture] Contato ${contato.id} não mudou para "em conversa":`, err))
         }
 
         // Buscar foto de perfil (se ainda não tem e não buscou recentemente)
@@ -123,6 +130,7 @@ async function fetchAndSaveProfilePhoto(
             await prisma.contato.update({
                 where: { id: existente.id },
                 data: { fotoUrl },
+                select: { id: true },
             })
             console.log(`[AutoCapture] ✅ Foto salva para ${telefone}: ${fotoUrl.slice(0, 60)}...`)
         }

@@ -8,7 +8,7 @@
 
 import type { Agendamento, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { diaNoFuso, minutosDaHora, motivoParaNaoMarcar, horaDosMinutos, dataExiste, type Motivo, type Ocupacao } from './calculo'
+import { diaNoFuso, minutosDaHora, motivoParaNaoMarcar, horaDosMinutos, dataExiste, pedeConfirmacao, type Motivo, type Ocupacao } from './calculo'
 import { carregarAgenda, livresNoPeriodo, ocupacoesDeFora, ocupacoesInternas, type AgendaDaProfissional, type AgendaDeFora } from './horarios'
 
 /**
@@ -20,8 +20,9 @@ import { carregarAgenda, livresNoPeriodo, ocupacoesDeFora, ocupacoesInternas, ty
 export type Porta = 'pagina' | 'conversa' | 'painel'
 
 export type Sugestao = { data: string; horarios: string[] }
-export type Recusa = { ok: false; motivo: Motivo | 'profissional'; sugestoes: Sugestao[] }
-export type Aceite = { ok: true; agendamento: Agendamento; repetido: boolean; agendaDeForaFalhou: boolean }
+/** 'mudou' = outra pessoa mexeu nela enquanto esta tela estava aberta. */
+export type Recusa = { ok: false; motivo: Motivo | 'profissional' | 'mudou'; sugestoes: Sugestao[]; precisaConfirmar?: true }
+export type Aceite = { ok: true; agendamento: Agendamento; repetido: boolean; agendaDeForaFalhou: boolean; /** Na mudança: como estava gravada antes, lida já com a trava. */ antes?: Agendamento }
 
 function recusado(porta: Porta, motivo: Motivo | null): Motivo | null {
     if (motivo === null || motivo === 'invalido' || motivo === 'ocupado') return motivo
@@ -66,9 +67,10 @@ export async function sugerir(a: AgendaDaProfissional, data: string, hora: strin
 }
 
 /** Quem marca nesta profissional espera a vez. Solta sozinha no fim da transação. */
-async function comATrava<T>(profissionalId: string, fazer: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+async function comATrava<T>(profissionais: string[], fazer: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     return prisma.$transaction(async tx => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'agenda:' + profissionalId}))`
+        // Sempre na mesma ordem: duas trocas cruzadas não ficam uma esperando a outra.
+        for (const p of [...new Set(profissionais)].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'agenda:' + p}))`
         return fazer(tx)
     }, { maxWait: 10_000, timeout: 15_000 })
 }
@@ -90,6 +92,8 @@ interface NovoAgendamento {
     pixPago?: boolean
     /** Consultas dela que esta substitui: não contam como ocupadas e saem da agenda junto. */
     substitui?: string[]
+    /** Só no painel: data no passado ou dia fechado volta pedindo confirmação. */
+    perguntar?: boolean
 }
 
 export async function marcar(n: NovoAgendamento): Promise<Aceite | Recusa> {
@@ -100,11 +104,13 @@ export async function marcar(n: NovoAgendamento): Promise<Aceite | Recusa> {
     const horario = horaDosMinutos(min)
     const duracao = Math.round(n.duracao) > 0 ? Math.round(n.duracao) : 30
     const substitui = n.substitui || []
+    const duvida = n.perguntar ? pedeConfirmacao(a.regras, n.data, horario, Date.now()) : null
+    if (duvida) return { ok: false, motivo: duvida, sugestoes: [], precisaConfirmar: true }
 
     // A agenda de fora é lida antes da trava: internet lenta não pode segurar a fila.
     const fora = await deFora(a, n.porta, n.data)
 
-    const feito = await comATrava(n.profissionalId, async tx => {
+    const feito = await comATrava([n.profissionalId], async tx => {
         const dia = new Date(`${n.data}T00:00:00Z`)
         // Dois toques no botão: devolve a mesma consulta, não marca duas.
         const igual = await tx.agendamento.findFirst({
@@ -142,33 +148,70 @@ export async function marcar(n: NovoAgendamento): Promise<Aceite | Recusa> {
     return { ok: true, agendamento: feito.agendamento, repetido: feito.repetido, agendaDeForaFalhou: fora.falhou }
 }
 
-/** Muda a data, a hora ou a duração de uma consulta que já existe, com a mesma conferência. */
+interface NovoHorario {
+    data: string
+    horario: string
+    duracao?: number
+    /** Outra profissional da mesma clínica. */
+    profissionalId?: string
+    /** Só no painel: data no passado ou dia fechado volta pedindo confirmação. */
+    perguntar?: boolean
+}
+
+/** O que a clínica vê no cartão. Mudou qualquer um destes = é outra consulta para quem está com a tela aberta. */
+export const impressao = (ag: Agendamento) => ({
+    status: ag.status, data: ag.data, horario: ag.horario, duracao: ag.duracao, profissionalId: ag.profissionalId, procedimento: ag.procedimento, observacao: ag.observacao,
+})
+const igualA = (x: Agendamento, y: Agendamento) => JSON.stringify(impressao(x)) === JSON.stringify(impressao(y))
+
+/** O lembrete que já saiu falava do dia antigo: a consulta volta para a fila dos lembretes. */
+async function esquecerLembretes(tx: Prisma.TransactionClient, clinicaId: number, id: string): Promise<void> {
+    for (const chave of ['lembretes', 'lembretes_2h', 'lembretesDia']) await tx.$executeRaw`
+        UPDATE users SET configuracoes = jsonb_set(configuracoes, ARRAY[${chave}]::text[], (configuracoes -> ${chave}::text) - ${id}::text)
+        WHERE id = ${clinicaId} AND jsonb_typeof(configuracoes -> ${chave}::text) = 'array' AND jsonb_exists(configuracoes -> ${chave}::text, ${id}::text)`
+}
+
+/**
+ * Muda a data, a hora, a duração ou a profissional de uma consulta que já
+ * existe, com a mesma conferência. `vista` = como ela estava quando quem está
+ * mexendo a leu: se mudou de lá para cá, volta 'mudou' e nada é gravado.
+ */
 export async function remarcar(
-    porta: Porta, id: string, novo: { data: string; horario: string; duracao?: number }, outros: Prisma.AgendamentoUncheckedUpdateInput = {},
+    porta: Porta, id: string, novo: NovoHorario, outros: Prisma.AgendamentoUncheckedUpdateInput = {}, vista?: Agendamento,
 ): Promise<Aceite | Recusa> {
-    const atual = await prisma.agendamento.findUnique({ where: { id } })
-    const a = atual && await carregarAgenda(atual.profissionalId)
-    if (!atual || !a) return { ok: false, motivo: 'profissional', sugestoes: [] }
+    const atual = vista || await prisma.agendamento.findUnique({ where: { id } })
+    const profissionalId = novo.profissionalId || atual?.profissionalId
+    const a = profissionalId && await carregarAgenda(profissionalId)
+    if (!atual || !a || a.clinicaId !== atual.clinicaId) return { ok: false, motivo: 'profissional', sugestoes: [] }
     const min = minutosDaHora(novo.horario)
     if (min === null || !dataExiste(novo.data)) return { ok: false, motivo: 'invalido', sugestoes: [] }
     const horario = horaDosMinutos(min)
     const duracao = novo.duracao && novo.duracao > 0 ? Math.round(novo.duracao) : atual.duracao
+    const outroDia = novo.data !== atual.data.toISOString().slice(0, 10) || horario !== atual.horario
+    const duvida = novo.perguntar && (outroDia || a.profissionalId !== atual.profissionalId) ? pedeConfirmacao(a.regras, novo.data, horario, Date.now()) : null
+    if (duvida) return { ok: false, motivo: duvida, sugestoes: [], precisaConfirmar: true }
     const fora = await deFora(a, porta, novo.data)
 
-    const feito = await comATrava(atual.profissionalId, async tx => {
-        // Desmarcada em outro aparelho enquanto esta tela estava aberta: não volta à vida.
+    const feito = await comATrava([atual.profissionalId, a.profissionalId], async tx => {
+        // Desmarcada ou mudada em outro aparelho enquanto esta tela estava aberta: vale o que está gravado.
         // FOR UPDATE: um desmarcar que chegue agora espera esta troca terminar.
-        const [linha] = await tx.$queryRaw<{ status: string }[]>`SELECT status FROM agendamentos_v2 WHERE id = ${id} FOR UPDATE`
-        if (linha?.status !== atual.status) return { motivo: 'invalido' as const }
+        await tx.$queryRaw`SELECT id FROM agendamentos_v2 WHERE id = ${id} FOR UPDATE`
+        const linha = await tx.agendamento.findUnique({ where: { id } })
+        if (!linha || !igualA(linha, atual)) return { motivo: 'mudou' as const }
         const dentro = await ocupacoesInternas(tx, a, novo.data, novo.data, [id])
         const motivo = conferir(a, porta, [...dentro, ...fora.ocupacoes], novo.data, horario, duracao)
         if (motivo) return { motivo }
         const agendamento = await tx.agendamento.update({
             where: { id },
-            data: { ...outros, data: new Date(`${novo.data}T00:00:00Z`), horario, duracao },
+            data: {
+                ...outros, data: new Date(`${novo.data}T00:00:00Z`), horario, duracao, profissionalId: a.profissionalId,
+                // O compromisso do Google/Apple está na agenda da outra: quem chamou troca de lugar (trocarDeAgenda).
+                ...(a.profissionalId !== linha.profissionalId ? { googleEventId: null } : {}),
+            },
         })
-        return { agendamento }
+        if (outroDia) await esquecerLembretes(tx, atual.clinicaId, id)
+        return { agendamento, antes: linha }
     })
-    if ('motivo' in feito) return { ok: false, motivo: feito.motivo!, sugestoes: await sugerir(a, novo.data, horario, duracao, [id]) }
-    return { ok: true, agendamento: feito.agendamento, repetido: false, agendaDeForaFalhou: fora.falhou }
+    if ('motivo' in feito) return { ok: false, motivo: feito.motivo!, sugestoes: feito.motivo === 'mudou' ? [] : await sugerir(a, novo.data, horario, duracao, [id]) }
+    return { ok: true, agendamento: feito.agendamento, repetido: false, agendaDeForaFalhou: fora.falhou, antes: feito.antes }
 }

@@ -7,6 +7,8 @@ import {
     ChevronDown, Check, Sparkles, AlertCircle
 } from 'lucide-react'
 import { useT } from '@/components/IdiomaProvider'
+import { BotaoTraduzir, EscolhaDeIdioma } from '@/components/IdiomaDaPaciente'
+import { linguaDoIdioma, linguaEscolhida, type Lingua } from '@/lib/lingua'
 
 // ============================================
 // TYPES
@@ -16,7 +18,7 @@ interface Contato {
     id: string; nome: string; telefone: string; email?: string
     etapa: string; tags: string[]; notas?: string; origem: string
     ultimoContato?: string; retornoData?: string; retornoMensagem?: string
-    retornoEnviado?: boolean; createdAt: string
+    retornoEnviado?: boolean; createdAt: string; idioma?: string | null
 }
 
 // Paleta de cores para tags (hash da string → cor)
@@ -38,13 +40,39 @@ function getTagColor(tag: string) {
 }
 
 // Templates de mensagem rápida
-const MSG_TEMPLATES = [
-    { emoji: '👋', label: 'Retorno padrão', texto: 'Oi {nome}! 😊 Passando para ver se ficou com alguma dúvida e se posso te ajudar em algo. Como você está se sentindo?' },
-    { emoji: '📅', label: 'Lembrete de agendamento', texto: 'Oi {nome}! Passando para lembrar do seu agendamento amanhã. Qualquer dúvida estou aqui! 💜' },
-    { emoji: '⭐', label: 'Pós-procedimento', texto: 'Oi {nome}! Como você está se sentindo após seu procedimento? Tem alguma dúvida sobre os cuidados? 💆‍♀️' },
-    { emoji: '🎁', label: 'Oferta especial', texto: 'Oi {nome}! Tenho uma novidade especial que pode te interessar. Posso te contar?' },
-    { emoji: '🔄', label: 'Retomar conversa', texto: 'Oi {nome}! Vi que conversamos há um tempo e queria saber se ainda posso te ajudar com alguma coisa. 😊' },
+// Cada um no idioma escolhido para a paciente; {nome} vira " Ana" ou nada.
+const MSG_TEMPLATES: { emoji: string; label: string; texto: Record<Lingua, string> }[] = [
+    { emoji: '👋', label: 'Retorno padrão', texto: {
+        pt: 'Oi{nome}! 😊 Passando para ver se ficou com alguma dúvida e se posso te ajudar em algo. Como você está se sentindo?',
+        es: '¡Hola{nome}! 😊 Te escribo para saber si te ha quedado alguna duda y si puedo ayudarte en algo. ¿Cómo te encuentras?',
+        en: 'Hi{nome}! 😊 Just checking whether you have any questions and if I can help with anything. How are you feeling?',
+    } },
+    { emoji: '📅', label: 'Lembrete de agendamento', texto: {
+        pt: 'Oi{nome}! Passando para lembrar do seu agendamento amanhã. Qualquer dúvida estou aqui! 💜',
+        es: '¡Hola{nome}! Te recuerdo que tienes cita mañana. Si tienes cualquier duda, aquí estoy. 💜',
+        en: 'Hi{nome}! A quick reminder of your appointment tomorrow. If you have any questions, I am here! 💜',
+    } },
+    { emoji: '⭐', label: 'Pós-procedimento', texto: {
+        pt: 'Oi{nome}! Como você está se sentindo após seu procedimento? Tem alguma dúvida sobre os cuidados? 💆‍♀️',
+        es: '¡Hola{nome}! ¿Cómo te encuentras después de tu tratamiento? ¿Tienes alguna duda sobre los cuidados? 💆‍♀️',
+        en: 'Hi{nome}! How are you feeling after your treatment? Do you have any questions about the aftercare? 💆‍♀️',
+    } },
+    { emoji: '🎁', label: 'Oferta especial', texto: {
+        pt: 'Oi{nome}! Tenho uma novidade especial que pode te interessar. Posso te contar?',
+        es: '¡Hola{nome}! Tengo una novedad especial que puede interesarte. ¿Te la cuento?',
+        en: 'Hi{nome}! I have something special that may interest you. Can I tell you about it?',
+    } },
+    { emoji: '🔄', label: 'Retomar conversa', texto: {
+        pt: 'Oi{nome}! Vi que conversamos há um tempo e queria saber se ainda posso te ajudar com alguma coisa. 😊',
+        es: '¡Hola{nome}! Hablamos hace un tiempo y quería saber si todavía puedo ayudarte en algo. 😊',
+        en: 'Hi{nome}! We talked a while ago and I wanted to know if I can still help you with anything. 😊',
+    } },
 ]
+const OI: Record<Lingua, string> = { pt: 'Oi{nome}! 😊 ', es: '¡Hola{nome}! 😊 ', en: 'Hi{nome}! 😊 ' }
+const comNome = (texto: string, contato: { nome?: string | null } | null) => {
+    const nome = contato?.nome?.trim().split(' ')[0] || ''
+    return texto.replace('{nome}', nome && ` ${nome}`)
+}
 
 // ============================================
 // TAG INPUT COMPONENT
@@ -179,6 +207,8 @@ function TagInput({
 // ============================================
 export default function CrmPage() {
     const { t, locale } = useT()
+    // No Automático, a mensagem pronta sai na língua da clínica, não na do painel.
+    const [linguaClinica, setLinguaClinica] = useState<Lingua>('pt')
     const [colunas, setColunas] = useState<Coluna[]>([])
     const [contatos, setContatos] = useState<Contato[]>([])
     const [loading, setLoading] = useState(true)
@@ -200,13 +230,18 @@ export default function CrmPage() {
     const [formEmail, setFormEmail] = useState('')
     const [formNotas, setFormNotas] = useState('')
     const [formTags, setFormTags] = useState<string[]>([])
+    const [formIdioma, setFormIdioma] = useState<Lingua | null>(null)
     const [importText, setImportText] = useState('')
     const [msgData, setMsgData] = useState('')
     const [msgTexto, setMsgTexto] = useState('')
+    const [msgIdioma, setMsgIdioma] = useState<Lingua | null>(null)
     const [newColNome, setNewColNome] = useState('')
     const [newColCor, setNewColCor] = useState('#D99773')
     const [saving, setSaving] = useState(false)
     const [formError, setFormError] = useState('')
+    // Ficha que já tem o telefone digitado: a pessoa decide o que fazer
+    const [repetida, setRepetida] = useState<Contato | null>(null)
+    const [importou, setImportou] = useState('')
 
     const fetchData = useCallback(async () => {
         try {
@@ -227,20 +262,28 @@ export default function CrmPage() {
     }, [])
 
     useEffect(() => { fetchData() }, [fetchData])
+    useEffect(() => {
+        fetch('/api/clinica')
+            .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
+            .then(c => setLinguaClinica(linguaDoIdioma(c?.idioma)))
+            .catch(err => console.error('[CRM] Não consegui ler o idioma da clínica, mensagens prontas em português:', err))
+    }, [])
 
     // ── Contato — Add ──────────────────────
-    const addContact = async () => {
+    const addContact = async (corrigirId?: string) => {
         if (!formNome || !formTel) { setFormError('Nome e Telefone são obrigatórios.'); return }
         setFormError('')
+        setRepetida(null)
         setSaving(true)
         try {
             const res = await fetch('/api/contatos', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ nome: formNome, telefone: formTel.replace(/\D/g, ''), email: formEmail, notas: formNotas, tags: formTags }),
+                body: JSON.stringify({ nome: formNome, telefone: formTel.replace(/\D/g, ''), email: formEmail, notas: formNotas, tags: formTags, idioma: formIdioma, corrigirId }),
             })
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}))
+                if (data.existente) { setRepetida(data.existente); return }
                 setFormError(data.error || t('Erro {status}', { status: res.status }))
                 return
             }
@@ -260,11 +303,13 @@ export default function CrmPage() {
             const res = await fetch(`/api/contatos/${showEditModal.id}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ nome: formNome, telefone: formTel, email: formEmail, notas: formNotas, tags: formTags }),
+                body: JSON.stringify({ nome: formNome, telefone: formTel, email: formEmail, notas: formNotas, tags: formTags, idioma: formIdioma }),
             })
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}))
-                setFormError(data.error || t('Erro {status}', { status: res.status }))
+                setFormError(data.existente
+                    ? t('Já existe {nome} com este telefone', { nome: data.existente.nome || data.existente.telefone })
+                    : data.error || t('Erro {status}', { status: res.status }))
                 return
             }
             setShowEditModal(null)
@@ -282,6 +327,8 @@ export default function CrmPage() {
 
     // ── Import ─────────────────────────────
     const importContacts = async () => {
+        setFormError('')
+        setImportou('')
         setSaving(true)
         const lines = importText.split('\n').map(l => l.trim()).filter(Boolean)
         const parsed = lines.map(line => {
@@ -289,15 +336,17 @@ export default function CrmPage() {
             return { nome: parts[0] || '', telefone: (parts[1] || parts[0] || '').replace(/\D/g, '') }
         })
         try {
-            await fetch('/api/contatos/importar', {
+            const res = await fetch('/api/contatos/importar', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ contatos: parsed }),
             })
-            setShowImportModal(false)
+            const r = await res.json().catch(() => ({}))
+            if (!res.ok) { setFormError(r.error || t('Erro {status}', { status: res.status })); return }
             setImportText('')
+            setImportou(t('{n} novos, {d} já existiam, {f} não entraram', { n: r.importados, d: r.duplicados, f: r.falharam }))
             fetchData()
-        } catch { /* */ }
+        } catch { setFormError('Erro de conexão.') }
         finally { setSaving(false) }
     }
 
@@ -380,24 +429,37 @@ export default function CrmPage() {
         setFormEmail(c.email || '')
         setFormNotas(c.notas || '')
         setFormTags(c.tags || [])
+        setFormIdioma(linguaEscolhida(c.idioma))
         setFormError('')
         setShowEditModal(c)
     }
 
     const openMsgModal = (c: Contato) => {
-        setMsgTexto(c.nome ? `Oi ${c.nome.split(' ')[0]}! 😊 ` : '')
+        const lingua = linguaEscolhida(c.idioma)
+        setMsgIdioma(lingua)
+        setMsgTexto(c.nome ? comNome(OI[lingua || linguaClinica], c) : '')
         setMsgData('')
         setFormError('')
         setShowMsgModal(c)
     }
 
     const resetForm = () => {
-        setFormNome(''); setFormTel(''); setFormEmail(''); setFormNotas(''); setFormTags([]); setFormError('')
+        setFormNome(''); setFormTel(''); setFormEmail(''); setFormNotas(''); setFormTags([]); setFormIdioma(null); setFormError(''); setRepetida(null)
     }
 
+    const linguaDaMsg = msgIdioma || linguaClinica
+
     const applyTemplate = (template: typeof MSG_TEMPLATES[0]) => {
-        const firstName = showMsgModal?.nome?.split(' ')[0] || 'você'
-        setMsgTexto(template.texto.replace(/{nome}/g, firstName))
+        setMsgTexto(comNome(template.texto[linguaDaMsg], showMsgModal))
+    }
+
+    /** Texto pronto troca de língua sozinho; o que a pessoa escreveu só muda se ela pedir. */
+    const trocarIdiomaDaMsg = (nova: Lingua | null) => {
+        const lingua = nova || linguaClinica
+        const pronto = [OI, ...MSG_TEMPLATES.map(m => m.texto)]
+            .find(p => Object.values(p).some(x => comNome(x, showMsgModal).trim() === msgTexto.trim()))
+        if (pronto) setMsgTexto(comNome(pronto[lingua], showMsgModal))
+        setMsgIdioma(nova)
     }
 
     // ── Filtros ────────────────────────────
@@ -448,7 +510,7 @@ export default function CrmPage() {
                     </div>
 
                     {/* Botões */}
-                    <button onClick={() => setShowImportModal(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-semibold transition-all" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}>
+                    <button onClick={() => { setFormError(''); setImportou(''); setShowImportModal(true) }} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-semibold transition-all" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}>
                         <Upload size={13} /> {t('Importar')}
                     </button>
                     <button onClick={() => { resetForm(); setShowAddModal(true) }} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-semibold bg-[#D99773] text-white hover:bg-[#C4875F] transition-all">
@@ -682,7 +744,7 @@ export default function CrmPage() {
             {showAddModal && (
                 <Modal title={t('Novo Contato')} onClose={() => setShowAddModal(false)}>
                     <MInput label={t('Nome *')} value={formNome} onChange={setFormNome} />
-                    <MInput label={t('Telefone *')} value={formTel} onChange={setFormTel} placeholder="5511999998888" />
+                    <MInput label={t('Telefone *')} value={formTel} onChange={v => { setFormTel(v); setRepetida(null) }} placeholder="5511999998888" />
                     <MInput label={t('Email')} value={formEmail} onChange={setFormEmail} />
                     <MInput label={t('Notas')} value={formNotas} onChange={setFormNotas} textarea />
                     <div className="mb-3">
@@ -691,8 +753,19 @@ export default function CrmPage() {
                         </label>
                         <TagInput tags={formTags} onChange={setFormTags} sugestoes={sugestoesTags} />
                     </div>
+                    <EscolhaDeIdioma valor={formIdioma} onChange={setFormIdioma} className="mb-3" />
                     {formError && <p className="text-[11px] text-red-400 mb-2">{t(formError)}</p>}
-                    <MBtn onClick={addContact} loading={saving}>{t('Salvar Contato')}</MBtn>
+                    {repetida ? (
+                        <div role="alert" className="rounded-xl p-3 mt-2" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid #D99773' }}>
+                            <p className="text-[12px]" style={{ color: 'var(--text-primary)' }}>
+                                {t('Já existe {nome} com este telefone', { nome: repetida.nome || repetida.telefone })}
+                            </p>
+                            <MBtn onClick={() => { setShowAddModal(false); openEdit(repetida) }}>{t('Usar a ficha que já existe')}</MBtn>
+                            <button onClick={() => addContact(repetida.id)} disabled={saving} className="w-full mt-2 py-2 rounded-xl text-[12px]" style={{ color: 'var(--text-secondary)', border: '1px solid var(--border-default)' }}>
+                                {t('Corrigir o nome para {nome}', { nome: formNome })}
+                            </button>
+                        </div>
+                    ) : <MBtn onClick={() => addContact()} loading={saving}>{t('Salvar Contato')}</MBtn>}
                 </Modal>
             )}
 
@@ -709,6 +782,7 @@ export default function CrmPage() {
                         </label>
                         <TagInput tags={formTags} onChange={setFormTags} sugestoes={sugestoesTags} />
                     </div>
+                    <EscolhaDeIdioma valor={formIdioma} onChange={setFormIdioma} className="mb-3" />
                     {formError && <p className="text-[11px] text-red-400 mb-2">{t(formError)}</p>}
                     <MBtn onClick={editContact} loading={saving}>{t('Salvar Alterações')}</MBtn>
                 </Modal>
@@ -750,7 +824,7 @@ export default function CrmPage() {
                                     className="text-left px-3 py-2 rounded-xl text-[11px] transition-all hover:scale-[1.01]"
                                     style={{
                                         backgroundColor: 'var(--bg-subtle)',
-                                        border: msgTexto === tpl.texto.replace(/{nome}/g, showMsgModal?.nome?.split(' ')[0] || 'você')
+                                        border: msgTexto === comNome(tpl.texto[linguaDaMsg], showMsgModal)
                                             ? '1px solid #D99773'
                                             : '1px solid var(--border-subtle)',
                                         color: 'var(--text-secondary)',
@@ -771,13 +845,15 @@ export default function CrmPage() {
                             value={msgTexto}
                             onChange={e => setMsgTexto(e.target.value)}
                             rows={4}
-                            placeholder={`Oi ${showMsgModal?.nome?.split(' ')[0] || ''}! 😊`}
+                            placeholder={comNome(OI[linguaDaMsg], showMsgModal)}
                             className="w-full rounded-xl px-4 py-3 text-[12px] focus:outline-none resize-none"
                             style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}
                         />
                         <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>
                             {t('{n} caracteres', { n: msgTexto.length })}
                         </p>
+                        <EscolhaDeIdioma valor={msgIdioma} onChange={trocarIdiomaDaMsg} className="my-2" />
+                        <BotaoTraduzir texto={msgTexto} para={msgIdioma} onTexto={setMsgTexto} />
                     </div>
 
                     {formError && (
@@ -820,6 +896,8 @@ export default function CrmPage() {
                     <p className="text-[10px] mt-1 mb-3" style={{ color: 'var(--text-muted)' }}>
                         {t('{n} linhas detectadas', { n: importText.split('\n').filter(Boolean).length })}
                     </p>
+                    {formError && <p className="text-[11px] text-red-400 mb-2">{t(formError)}</p>}
+                    {importou && <p role="status" className="text-[12px] mb-2" style={{ color: 'var(--text-primary)' }}>{importou}</p>}
                     <MBtn onClick={importContacts} loading={saving}>{t('Importar')}</MBtn>
                 </Modal>
             )}

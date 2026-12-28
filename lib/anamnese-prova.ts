@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto'
+import { linkNaLingua, type Lingua } from './lingua'
 
 // ---------------------------------------------------------------------------
 // Link da ficha: um por paciente, assinado, com vencimento e de um uso só.
@@ -23,9 +24,10 @@ export function criarCodigoDoLink(modeloId: string, contatoId: number): string {
     return `${corpo}.${assinaturaDoLink(modeloId, corpo)}`
 }
 
-export function criarLinkDaAnamnese(modeloId: string, contatoId: number): string {
+/** Com `lingua`, a ficha abre nela. Sem, vale o idioma da ficha da paciente e depois o da clínica. */
+export function criarLinkDaAnamnese(modeloId: string, contatoId: number, lingua?: Lingua | null): string {
     const base = process.env.NEXTAUTH_URL || 'https://app.iara.click'
-    return `${base}/anamnese/${modeloId}?c=${criarCodigoDoLink(modeloId, contatoId)}`
+    return linkNaLingua(`${base}/anamnese/${modeloId}?c=${criarCodigoDoLink(modeloId, contatoId)}`, lingua)
 }
 
 export type LeituraDoLink =

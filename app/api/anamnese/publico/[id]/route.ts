@@ -4,6 +4,7 @@ import { fazerBackupNoGoogleDrive } from '@/lib/google-drive'
 import { z } from 'zod'
 import { lerCodigoDoLink, selarFicha } from '@/lib/anamnese-prova'
 import { fotoTemLuz } from '@/lib/foto-tem-luz'
+import { linguaDoIdioma, linguaEscolhida, LINGUAS, opcaoNaLingua, perguntaNaLingua, traducaoEmDia, traducoesDe } from '@/lib/lingua'
 
 const JA_ASSINADA = 'Sua ficha já foi assinada e a clínica já recebeu. Se precisar mudar algo, peça um link novo.'
 const FOTO_SEM_CONFERENCIA = 'O aparelho não conseguiu conferir o rosto nesta foto. Compare com a paciente no atendimento.'
@@ -17,6 +18,7 @@ const SubmitAnamneseSchema = z.object({
     respostas: z.record(z.string(), z.any()), // {perguntaId: resposta}
     assinaturaPng: z.string(), // Base64 da assinatura
     selfiePng: z.string().max(8_000_000).optional(), // Foto da paciente em Base64 (hoje JPEG, o nome ficou)
+    idioma: z.string().max(10).optional(), // a língua em que ela leu a ficha
     fotoConferida: z.boolean().optional(), // o detector do aparelho viu o rosto
     pdfBase64: z.string().optional(), // PDF em base64 opcional enviado pelo client
 })
@@ -59,11 +61,26 @@ export async function GET(
                 nome: true,
                 avatarFotos: true,
                 timezone: true,
+                idioma: true,
+                configuracoes: true,
             }
         })
 
+        // A língua do link manda; sem ela, a que a clínica escolheu na ficha da paciente; senão a da clínica.
+        const contato = await prisma.contato.findFirst({
+            where: { id: link.contatoId, clinicaId: modelo.clinicaId }, select: { idioma: true },
+        })
+        const lingua = linguaEscolhida(request.nextUrl.searchParams.get('l'))
+            || linguaEscolhida(contato?.idioma) || linguaDoIdioma(clinica?.idioma)
+        const traducoes = traducoesDe(clinica?.configuracoes, `anamnese:${id}`)
+
         return NextResponse.json({
-            modelo,
+            modelo: {
+                ...modelo,
+                titulos: Object.fromEntries(LINGUAS.filter(l => l.valor !== linguaDoIdioma(clinica?.idioma))
+                    .map(l => [l.valor, traducaoEmDia(traducoes[l.valor], 'titulo', modelo.titulo)])),
+            },
+            lingua,
             clinica: {
                 nome: clinica?.nomeClinica || clinica?.nome || 'Clínica',
                 fuso: clinica?.timezone || 'America/Sao_Paulo',
@@ -127,6 +144,20 @@ export async function POST(
         const userAgent = (request.headers.get('user-agent') || 'Desconhecido').substring(0, 500)
         const dataAssinatura = new Date()
 
+        // As respostas ficam com o texto original da clínica. Se ela leu em outra língua, a ficha diz qual e guarda o que ela leu.
+        const daClinica = await prisma.clinica.findUnique({ where: { id: modelo.clinicaId }, select: { idioma: true } })
+        const lida = linguaEscolhida(validated.idioma)
+        const outraLingua = lida && lida !== linguaDoIdioma(daClinica?.idioma) ? lida : null
+        const lidas = (Array.isArray(modelo.perguntas) ? modelo.perguntas : []) as unknown as { label: string; opcoes?: string[] }[]
+        const respostas = {
+            ...validated.respostas,
+            ...(outraLingua ? {
+                'Idioma em que a ficha foi lida': LINGUAS.find(l => l.valor === outraLingua)!.nome,
+                'Perguntas como a paciente leu': lidas.map((q, i) => `${i + 1}. ${perguntaNaLingua(q, outraLingua)}${q.opcoes?.length ? ` (${q.opcoes.map(o => opcaoNaLingua(q, outraLingua, o)).join(' / ')})` : ''}`).join('\n'),
+            } : {}),
+            ...(validated.fotoConferida === true ? {} : { 'Aviso sobre a foto': FOTO_SEM_CONFERENCIA }),
+        }
+
         // 3. Selar e gravar. O número da ficha sai do link: se o mesmo link for
         // enviado duas vezes, o banco recusa a segunda.
         const dados = {
@@ -135,9 +166,7 @@ export async function POST(
             contatoId: contato.id,
             titulo: modelo.titulo,
             // Vai junto das respostas: aparece na ficha, no certificado e entra no selo.
-            respostas: (validated.fotoConferida === true
-                ? validated.respostas
-                : { ...validated.respostas, 'Aviso sobre a foto': FOTO_SEM_CONFERENCIA }) as any,
+            respostas: respostas as any,
             assinaturaPng: validated.assinaturaPng,
             selfiePng: validated.selfiePng,
             ipOrigem,
@@ -182,6 +211,6 @@ export async function POST(
             return NextResponse.json({ error: 'Dados inválidos', details: err.issues }, { status: 400 })
         }
         console.error('[POST /api/anamnese/publico/[id]] Erro:', err)
-        return NextResponse.json({ error: `Erro interno ao salvar prontuário: ${err instanceof Error ? err.message : String(err)}` }, { status: 500 })
+        return NextResponse.json({ error: 'Não consegui salvar a sua ficha agora. Tente de novo em instantes.' }, { status: 500 })
     }
 }

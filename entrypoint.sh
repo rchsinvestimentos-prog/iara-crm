@@ -11,10 +11,22 @@ echo "🔄 Conferindo o banco..."
 if node scripts/banco-no-boot.js; then
   echo "✅ Banco conferido."
 else
+  codigo=$?
   echo ""
+  if [ "$codigo" = 2 ]; then
+    # Falta uma coluna que toda leitura de contatos usa. Subir assim deixaria a
+    # IARA muda com o site no ar. Saindo, a versão antiga continua atendendo
+    # (a hospedagem só tira a antiga quando esta passa no HEALTHCHECK do
+    # Dockerfile) e o contêiner tenta de novo.
+    echo "❌❌❌ FALTA COLUNA ESSENCIAL NO BANCO. O app NÃO vai subir."
+    echo ""
+    exit 1
+  fi
   echo "❌❌❌ FALHA AO CONFERIR O BANCO. O app vai subir mesmo assim."
   echo "❌❌❌ Veja o erro acima e rode GET /api/setup-db depois que o banco responder."
   echo ""
+  # Fica tentando ao lado do app até o banco voltar e as colunas essenciais existirem.
+  node scripts/banco-no-boot.js essenciais &
 fi
 
 echo "🚀 Starting server..."

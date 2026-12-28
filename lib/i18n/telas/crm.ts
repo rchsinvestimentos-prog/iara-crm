@@ -2,6 +2,12 @@
 import type { Dicionario } from '@/components/IdiomaProvider'
 
 export const es: Dicionario = {
+    // Telefone que já tem ficha e resultado da importação
+    'Já existe {nome} com este telefone': 'Ya existe {nome} con este teléfono',
+    'Usar a ficha que já existe': 'Usar la ficha que ya existe',
+    'Corrigir o nome para {nome}': 'Corregir el nombre a {nome}',
+    '{n} novos, {d} já existiam, {f} não entraram': '{n} nuevos, {d} ya existían, {f} no entraron',
+
     // Campo de tags
     'Digite uma tag e pressione Enter...': 'Escribe una etiqueta y pulsa Intro...',
     'Criar tag': 'Crear etiqueta',
@@ -98,6 +104,12 @@ export const es: Dicionario = {
 }
 
 export const en: Dicionario = {
+    // Telefone que já tem ficha e resultado da importação
+    'Já existe {nome} com este telefone': '{nome} already has this phone number',
+    'Usar a ficha que já existe': 'Use the existing record',
+    'Corrigir o nome para {nome}': 'Change the name to {nome}',
+    '{n} novos, {d} já existiam, {f} não entraram': '{n} new, {d} already existed, {f} were not added',
+
     // Campo de tags
     'Digite uma tag e pressione Enter...': 'Type a tag and press Enter...',
     'Criar tag': 'Create tag',

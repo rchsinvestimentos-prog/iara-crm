@@ -20,7 +20,8 @@ export async function getClientMemory(
     try {
         // 1. Tentar carregar os dados reais do Contato do CRM (tabela contatos)
         const contato = await prisma.contato.findFirst({
-            where: { clinicaId, telefone }
+            where: { clinicaId, telefone },
+            select: { id: true, resumoClinico: true, notas: true, memoriaIA: true, tags: true },
         })
 
         if (contato) {
@@ -99,7 +100,7 @@ export async function getClientMemory(
             tags: mem.tags || [],
         }
     } catch (err) {
-        console.log('[Memory] Erro ao buscar memória unificada de clientes:', (err as any).message?.slice(0, 80))
+        console.error(`[Memory] Não consegui ler a memória de ${telefone} (clínica ${clinicaId}) — a IARA responde sem ela:`, err)
         return null
     }
 }

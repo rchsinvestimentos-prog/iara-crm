@@ -1,5 +1,6 @@
 'use client'
 
+import CampoFaixa from '@/components/CampoFaixa'
 import { useState, useEffect } from 'react'
 import {
     Building2, MessageCircle, Clock, Scissors, Wifi,
@@ -38,6 +39,7 @@ export default function SetupPage() {
     const [step, setStep] = useState(0)
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
+    const [erro, setErro] = useState('')
     const [data, setData] = useState<ClinicaData>({
         nomeClinica: '',
         nomeDoutora: '',
@@ -86,18 +88,28 @@ export default function SetupPage() {
         setData(prev => ({ ...prev, [field]: value }))
     }
 
-    const salvarStep = async () => {
+    /** Só passa de passo o que foi mesmo gravado. */
+    const salvarStep = async (): Promise<boolean> => {
         setSaving(true)
-        await fetch('/api/clinica', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data),
-        })
-        setSaving(false)
+        setErro('')
+        try {
+            const res = await fetch('/api/clinica', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            })
+            if (!res.ok) setErro((await res.json().catch(() => null))?.error || 'Não consegui salvar. Tente de novo.')
+            return res.ok
+        } catch {
+            setErro('Erro de conexão')
+            return false
+        } finally {
+            setSaving(false)
+        }
     }
 
     const proximo = async () => {
-        if (step < 3) await salvarStep()
+        if (step < 3 && !(await salvarStep())) return
         if (step === 3) {
             // Salvar procedimentos
             setSaving(true)
@@ -109,8 +121,7 @@ export default function SetupPage() {
                     body: JSON.stringify({ procedimentos: [{ nome: proc.nome, valor: Number(proc.valor) || 0, duracao: Number(proc.duracao) || 60 }] }),
                 }).catch(() => {})
             }
-            await salvarStep()
-            setSaving(false)
+            if (!(await salvarStep())) return
         }
         if (step < STEPS.length - 1) setStep(step + 1)
     }
@@ -177,6 +188,8 @@ export default function SetupPage() {
                 {step === 3 && <StepProcedimentos procs={procs} setProcs={setProcs} />}
                 {step === 4 && <StepConexao />}
             </div>
+
+            {erro && <p role="alert" className="text-sm text-red-400 mt-4">{erro}</p>}
 
             {/* Navigation */}
             <div className="flex items-center justify-between mt-6">
@@ -387,15 +400,15 @@ function StepHorarios({ data, update }: { data: ClinicaData; update: (k: keyof C
             </div>
 
             <div className="space-y-4">
-                <Input label="Horário de Semana" value={data.horarioSemana} onChange={v => update('horarioSemana', v)} placeholder="08:00 às 18:00" />
-                <Input label="Horário de Almoço (opcional)" value={data.almocoSemana} onChange={v => update('almocoSemana', v)} placeholder="12:00 às 13:00" />
+                <Faixa label="Horário de Semana" value={data.horarioSemana} onChange={v => update('horarioSemana', v)} />
+                <Faixa label="Horário de Almoço (opcional)" value={data.almocoSemana} onChange={v => update('almocoSemana', v)} />
 
                 <div className="flex items-center gap-3 py-2">
                     <Toggle checked={data.atendeSabado} onChange={v => update('atendeSabado', v)} />
                     <span className="text-sm" style={{ color: 'var(--text-primary)' }}>Atende aos sábados</span>
                 </div>
                 {data.atendeSabado && (
-                    <Input label="Horário de Sábado" value={data.horarioSabado} onChange={v => update('horarioSabado', v)} placeholder="08:00 às 12:00" />
+                    <Faixa label="Horário de Sábado" value={data.horarioSabado} onChange={v => update('horarioSabado', v)} />
                 )}
 
                 <div className="flex items-center gap-3 py-2">
@@ -587,6 +600,17 @@ function Input({ label, value, onChange, placeholder, helper }: {
                 style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}
             />
             {helper && <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>{helper}</p>}
+        </div>
+    )
+}
+
+function Faixa({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+    return (
+        <div>
+            <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--text-muted)' }}>{label}</label>
+            <CampoFaixa rotulo={label} value={value} onChange={onChange}
+                inputClassName="flex-1 min-w-0 px-4 py-2.5 text-sm rounded-xl focus:outline-none"
+                style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }} />
         </div>
     )
 }

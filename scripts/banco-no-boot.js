@@ -9,24 +9,32 @@
 // que, se rodasse, apagaria as tabelas da memória da IARA que não estão no
 // schema.
 //
-// Termina com código 0 se conseguiu falar com o banco e rodar tudo, 1 se não.
-// O entrypoint sobe o app nos dois casos: o login já não depende de colunas
-// novas (select mínimo em lib/auth.ts).
+// Código de saída (quem decide é o entrypoint.sh):
+//   0 = banco conferido.
+//   1 = não deu para conferir. O app sobe mesmo assim: o login não depende de
+//       colunas novas (select mínimo em lib/auth.ts), e o entrypoint deixa
+//       este script tentando ao lado (ver esperarOBanco).
+//   2 = o banco RESPONDEU que falta uma coluna essencial e não deu para criar.
+//       O app NÃO sobe: sem ela toda leitura de contatos falha e a IARA para
+//       de atender com a cara de quem está no ar.
 // ============================================================================
 const fs = require('fs')
 const path = require('path')
 const { PrismaClient, Prisma } = require('@prisma/client')
-const { executarSetupDb, sincronizarColunasDoSchema } = require('../lib/banco/setup-db.js')
+const { executarSetupDb, sincronizarColunasDoSchema, COLUNAS_ESSENCIAIS } = require('../lib/banco/setup-db.js')
 
 const TENTATIVAS = 3
 const ESPERA_ENTRE_TENTATIVAS_MS = 5000
-// Teto do script inteiro. Banco travado não pode segurar o site fora do ar.
-const LIMITE_TOTAL_MS = 60000
+// Teto da conferência geral. Banco travado não pode segurar o site fora do ar.
+const LIMITE_GERAL_MS = 60000
+// Tempo que se insiste numa coluna essencial, com a tabela travada por outra conexão.
+const LIMITE_ESSENCIAIS_MS = Number(process.env.BANCO_BOOT_LIMITE_ESSENCIAIS_MS) || 120000
+const ESPERA_ESSENCIAIS_MS = 2000
 const RELATORIO = process.env.BANCO_BOOT_RELATORIO || '/tmp/iara-banco-no-boot.json'
 const SCHEMA = path.join(__dirname, '..', 'prisma', 'schema.prisma')
 
 const inicio = Date.now()
-const relatorio = { quando: new Date().toISOString(), ok: false, tentativas: 0, colunasAdicionadas: [], dadosMudados: [], avisos: [], erro: null }
+const relatorio = { quando: new Date().toISOString(), ok: false, tentativas: 0, colunasAdicionadas: [], dadosMudados: [], avisos: [], erro: null, essenciais: null, essenciaisCriadas: [], erroEssencial: null }
 
 function gravarRelatorio() {
   relatorio.duracaoMs = Date.now() - inicio
@@ -41,15 +49,15 @@ function berrar(msg) {
   console.error('')
 }
 
-const teto = setTimeout(() => {
-  relatorio.erro = `tempo esgotado (${LIMITE_TOTAL_MS / 1000}s)`
-  berrar(`[banco-no-boot] ${relatorio.erro} — o banco não respondeu a tempo.`)
-  gravarRelatorio()
-  process.exit(1)
-}, LIMITE_TOTAL_MS)
-teto.unref()
-
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
+const resumoDoErro = (e) => String((e && e.message) || e).trim().split('\n').pop().slice(0, 300)
+
+/** Banco que aceita a conexão e não responde mais não pode pendurar o boot. */
+function comPrazo(promessa, ms) {
+  let relogio
+  const prazo = new Promise((_, nao) => { relogio = setTimeout(() => nao(new Error(`o banco não respondeu em ${ms / 1000}s`)), ms) })
+  return Promise.race([promessa, prazo]).finally(() => clearTimeout(relogio))
+}
 
 // Uma conexão só, para os SET abaixo valerem para todos os comandos.
 function urlComUmaConexao() {
@@ -130,6 +138,58 @@ async function rodarUmaVez(prisma) {
     }
 }
 
+// ----------------------------------------------------------------------------
+// Colunas essenciais: as que derrubam a IARA se faltarem.
+//
+// Na conferência geral, uma tabela travada vira aviso e a vida segue. Aqui não:
+// insiste até criar, mostra cada erro e devolve o que o banco disse por último:
+//   'tem' | 'falta' | 'sem_tabela' (banco novo) | 'nao_sei' (banco não respondeu)
+// Se a coluna já existe (todo boot normal), é uma leitura só, sem trava.
+// ----------------------------------------------------------------------------
+async function garantirEssencial({ tabela, coluna, tipo }, leiturasSemResposta) {
+  const nome = `${tabela}.${coluna}`
+  const fim = Date.now() + LIMITE_ESSENCIAIS_MS
+  let estado = 'nao_sei'
+  let semResposta = 0
+  for (let n = 1; ; n++) {
+    const prisma = new PrismaClient({ datasources: { db: { url: urlComUmaConexao() } } })
+    try {
+      const [r] = await comPrazo(prisma.$queryRawUnsafe(`
+        SELECT to_regclass($1) IS NOT NULL AS tabela,
+               EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass($1) AND attname = $2 AND NOT attisdropped) AS coluna
+      `, tabela, coluna), 15000)
+      semResposta = 0
+      estado = !r.tabela ? 'sem_tabela' : r.coluna ? 'tem' : 'falta'
+      if (estado !== 'falta') return estado
+      await comPrazo((async () => {
+        // Mesmo motivo de umaTentativa(): esperar pela trava enfileira as leituras da tabela.
+        await prisma.$executeRawUnsafe(`SET lock_timeout = '3s'`)
+        await prisma.$executeRawUnsafe(`SET statement_timeout = '20s'`)
+        await prisma.$executeRawUnsafe(`ALTER TABLE "${tabela}" ADD COLUMN IF NOT EXISTS "${coluna}" ${tipo}`)
+      })(), 25000)
+      console.log(`[banco-no-boot] ➕ coluna essencial ${nome} criada (tentativa ${n})`)
+      relatorio.essenciaisCriadas.push(nome)
+      return 'tem'
+    } catch (e) {
+      relatorio.erroEssencial = `${nome}: ${resumoDoErro(e)}`
+      console.error(`[banco-no-boot] coluna essencial ${nome}, tentativa ${n} falhou: ${resumoDoErro(e)}`)
+      // Sem nenhuma resposta do banco não dá para dizer que a coluna falta.
+      if (estado === 'nao_sei' && ++semResposta >= leiturasSemResposta) return estado
+    } finally {
+      prisma.$disconnect().catch(() => {})
+    }
+    if (Date.now() + ESPERA_ESSENCIAIS_MS >= fim) return estado
+    await esperar(ESPERA_ESSENCIAIS_MS)
+  }
+}
+
+/** Confere todas; o pior estado vence. */
+async function garantirEssenciais(leiturasSemResposta) {
+  const estados = []
+  for (const c of COLUNAS_ESSENCIAIS) estados.push(await garantirEssencial(c, leiturasSemResposta))
+  return ['falta', 'nao_sei', 'sem_tabela'].find((e) => estados.includes(e)) || 'tem'
+}
+
 async function umaTentativa() {
   const prisma = new PrismaClient({ datasources: { db: { url: urlComUmaConexao() } } })
   try {
@@ -158,7 +218,7 @@ async function umaTentativa() {
   }
 }
 
-async function main() {
+async function conferenciaGeral() {
   for (let n = 1; n <= TENTATIVAS; n++) {
     relatorio.tentativas = n
     relatorio.avisos = []
@@ -170,9 +230,43 @@ async function main() {
       relatorio.erro = null
       break
     } catch (e) {
-      relatorio.erro = String((e && e.message) || e).trim().split('\n').pop().slice(0, 300)
+      relatorio.erro = resumoDoErro(e)
       console.error(`[banco-no-boot] tentativa ${n}/${TENTATIVAS} falhou: ${relatorio.erro}`)
       if (n < TENTATIVAS) await esperar(ESPERA_ENTRE_TENTATIVAS_MS)
+    }
+  }
+}
+
+function naoSubir() {
+  gravarRelatorio()
+  berrar(`[banco-no-boot] FALTA coluna essencial no banco e não consegui criar em ${LIMITE_ESSENCIAIS_MS / 1000}s: ${relatorio.erroEssencial}`)
+  process.exit(2)
+}
+
+async function main() {
+  // Primeiro as essenciais: com a tabela travada, a conferência geral gastaria
+  // o tempo dela inteiro esperando trava e o app subiria sem a coluna.
+  relatorio.essenciais = await garantirEssenciais(1)
+  if (relatorio.essenciais === 'falta') return naoSubir()
+
+  let relogio
+  const terminou = await Promise.race([
+    conferenciaGeral().then(() => true),
+    new Promise((r) => { relogio = setTimeout(() => r(false), LIMITE_GERAL_MS) }),
+  ])
+  clearTimeout(relogio)
+  if (!terminou) {
+    relatorio.ok = false
+    relatorio.erro = `tempo esgotado (${LIMITE_GERAL_MS / 1000}s)`
+  }
+
+  // De novo no fim: banco novo (a tabela não existia) ou banco que não respondia.
+  if (relatorio.essenciais !== 'tem') {
+    relatorio.essenciais = await garantirEssenciais(3)
+    if (relatorio.essenciais === 'falta') return naoSubir()
+    if (relatorio.essenciais !== 'tem') {
+      relatorio.ok = false
+      relatorio.erro = `coluna essencial não confirmada (${relatorio.essenciais}): ${relatorio.erroEssencial || 'a tabela não existe'}`
     }
   }
 
@@ -187,11 +281,25 @@ async function main() {
 
   gravarRelatorio()
   if (!relatorio.ok) {
-    berrar(`[banco-no-boot] NÃO consegui conferir o banco depois de ${TENTATIVAS} tentativas: ${relatorio.erro}`)
+    berrar(`[banco-no-boot] NÃO consegui conferir o banco (${relatorio.tentativas} de ${TENTATIVAS} tentativas): ${relatorio.erro}`)
     process.exit(1)
   }
   console.log(`[banco-no-boot] ✅ banco conferido em ${Date.now() - inicio}ms (tentativa ${relatorio.tentativas})`)
   process.exit(0)
 }
 
-main()
+// "node scripts/banco-no-boot.js essenciais": o entrypoint deixa rodando ao lado
+// do app quando ele subiu com o banco fora do ar. Quando o banco voltar, cria a
+// coluna que faltar, em vez de esperar o próximo boot.
+async function esperarOBanco() {
+  while ((await garantirEssenciais(1)) !== 'tem') await esperar(15000)
+  console.log('[banco-no-boot] ✅ banco respondeu: colunas essenciais conferidas')
+  process.exit(0)
+}
+
+(process.argv[2] === 'essenciais' ? esperarOBanco() : main()).catch((e) => {
+  relatorio.erro = resumoDoErro(e)
+  berrar(`[banco-no-boot] erro inesperado: ${relatorio.erro}`)
+  gravarRelatorio()
+  process.exit(relatorio.essenciais === 'falta' ? 2 : 1)
+})

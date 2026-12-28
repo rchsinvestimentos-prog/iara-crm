@@ -11,7 +11,7 @@ import { lerAgendaApple } from '@/lib/apple-calendar'
 import { dataDeRetorno } from '@/lib/ferias'
 import { ocupacoesDoIcs } from './ics'
 import {
-    diaNoFuso, fusoValido, horariosLivres, instante, janelasLivres, lerAntecedencia, minutosDaHora, somarDias,
+    diaNoFuso, fusoValido, horariosLivres, instante, janelasLivres, lerAntecedencia, lerFaixa, minutosDaHora, somarDias,
     type Ocupacao, type RegrasDaAgenda,
 } from './calculo'
 
@@ -55,6 +55,10 @@ export async function carregarAgenda(profissionalId: string): Promise<AgendaDaPr
     // A Apple da profissional vale primeiro; a da clínica só se ela não tiver agenda própria.
     const dona = p.appleCalendarEmail && p.calendarProvider === 'apple' ? p
         : !p.googleCalendarToken && c.calendarProvider === 'apple' ? c : null
+
+    for (const texto of [p.horarioSemana || c.horarioSemana, p.horarioSabado || c.horarioSabado, p.horarioDomingo || c.horarioDomingo, p.almocoSemana || c.almocoSemana]) {
+        if (texto?.trim() && !lerFaixa(texto)) console.error(`[Agenda] horário que não dá para ler na clínica ${p.clinicaId}, profissional ${p.id}: "${texto}"`)
+    }
 
     return {
         profissionalId: p.id,

@@ -15,6 +15,7 @@
 
 import { getCofreParaClinica, getLabels } from './cofre'
 import { idiomaDaMensagem, detectarLingua, linguaDoIdioma } from './idioma'
+import { LINGUAS, traducaoEmDia, traducoesDe, type Lingua } from '@/lib/lingua'
 import type { DadosClinica, Procedimento, FeedbackDra, MemoriaCliente, RespostaIA, ProfissionalAtivo } from './types'
 import { textoAnexosParaPrompt, lembreteAnexosPerguntar } from '@/lib/anexos-procedimento'
 import { parseFuncionalidades } from './types'
@@ -46,6 +47,8 @@ interface PromptContext {
     combosAtivos?: { nome: string; descricao: string | null; valorOriginal: number; valorCombo: number; procedimentos: string[] }[]
     /** Só o WhatsApp manda arquivo. Sem canal (simulador), conta como WhatsApp. */
     canal?: 'whatsapp' | 'instagram'
+    /** A língua que a clínica escolheu na ficha desta paciente. Sem escolha (Automático), null. */
+    linguaDaFicha?: Lingua | null
     /** Anexos que já saíram para esta paciente, lidos do banco (conversa inteira). */
     anexosJaEnviados?: Set<string> | null
 }
@@ -67,6 +70,21 @@ const REGRA_IDIOMA = `
 const NOME_LINGUA = { pt: 'PORTUGUÊS', es: 'ESPANHOL', en: 'INGLÊS' } as const
 
 /**
+ * As versões que a clínica escreveu de um texto dela. Vão todas no prompt (e
+ * não só a da mensagem de agora) porque a língua é a da conversa: um "ok" no
+ * meio de uma conversa em espanhol não diz a língua de ninguém.
+ */
+function versoes(clinica: DadosClinica, alvo: string, campo: string, original: string): string {
+    const daClinica = linguaDoIdioma(clinica.idioma)
+    const t = traducoesDe(clinica.configuracoes, alvo)
+    return LINGUAS.filter(l => l.valor !== daClinica).flatMap(l => {
+        const texto = traducaoEmDia(t[l.valor], campo, original)
+        return texto ? [`em ${NOME_LINGUA[l.valor].toLowerCase()}: "${texto}"`] : []
+    }).join('; ')
+}
+const comVersoes = (v: string) => (v ? ` (${v})` : '')
+
+/**
  * Monta o system prompt completo da IARA.
  * 
  * Junta tudo: identidade + procedimentos + feedbacks + memória
@@ -86,13 +104,13 @@ export function buildSystemPromptPartes(ctx: PromptContext): { estavel: string; 
     // --- Idioma da conversa ---
     // A paciente pode escrever num idioma diferente do da clínica (turista no
     // Brasil, brasileira em Madri). Mensagem com pista clara → idioma dela;
-    // sem pista ("ok", "👍") → idioma da clínica. A regra 🌍 IDIOMA, no fim
+    // sem pista ("ok", "👍") → o que a clínica escolheu na ficha dela, senão o idioma da clínica. A regra 🌍 IDIOMA, no fim
     // do prompt, cuida do resto: a IA acompanha a língua da conversa.
     //
     // Antes: a detecção devolvia 'es-ES', que não existe nos rótulos (lá é
     // 'es'), e a paciente que escrevia em espanhol recebia resposta em
     // português. "hablas español?" nem era reconhecido.
-    const idioma = idiomaDaMensagem(clinica.idioma, mensagem)
+    const idioma = idiomaDaMensagem(clinica.idioma, mensagem, ctx.linguaDaFicha)
     const linguaMensagem = detectarLingua(mensagem)
     const linguaClinica = linguaDoIdioma(clinica.idioma)
     const labels = getLabels(idioma)
@@ -190,6 +208,12 @@ export function buildSystemPromptPartes(ctx: PromptContext): { estavel: string; 
             catalogoTexto += `\n- NUNCA invente, estime ou compare com outro procedimento para chegar num número.`
             catalogoTexto += `\n- Diga que o valor é definido na avaliação, porque depende do caso dela, e ofereça agendar.\n`
         }
+    }
+
+    // Nome que a clínica deu ao procedimento em outra língua
+    const nomesTraduzidos = procedimentos.map(p => [p.nome, versoes(clinica, `procedimento:${p.id}`, 'nome', p.nome)]).filter(([, v]) => v)
+    if (nomesTraduzidos.length) {
+        catalogoTexto += `\n🌍 NOMES DOS PROCEDIMENTOS EM OUTRAS LÍNGUAS (fale com a cliente usando o da língua dela; no marcador [AGENDAR: ...] use sempre o nome original da lista):\n${nomesTraduzidos.map(([n, v]) => `- ${n}: ${v}`).join('\n')}\n`
     }
 
     // --- Instrução de Agendamento (OBRIGATÓRIA em todos os modos) ---
@@ -394,7 +418,7 @@ Alguns procedimentos têm preço variável (faixa de/até). Para esses:
     // e só os produtos que a profissional autorizou (lib/cuidados-pos.ts).
     const cuidadosTexto = orientacoesParaIARA(clinica.cuidadosPos, clinica.autorizouCuidadosPos)
     if (cuidadosTexto) infoClinica.push(cuidadosTexto)
-    if (clinica.politicaCancelamento) infoClinica.push(`Política de cancelamento: ${clinica.politicaCancelamento}`)
+    if (clinica.politicaCancelamento) infoClinica.push(`Política de cancelamento: ${clinica.politicaCancelamento}${comVersoes(versoes(clinica, 'clinica', 'politicaCancelamento', clinica.politicaCancelamento))}`)
     // funcionalidades: NÃO injetar JSON bruto — os toggles são usados programaticamente pelo pipeline
     // Bio e especialidade da profissional principal
     if (!multiProf && profissionais && profissionais.length === 1) {
@@ -482,8 +506,9 @@ Alguns procedimentos têm preço variável (faixa de/até). Para esses:
         }
         if (emojiConfig[emojiLevel]) configTom.push(emojiConfig[emojiLevel])
     }
-    if (clinica.mensagemBoasVindas) configTom.push(`Na PRIMEIRA mensagem com uma cliente NOVA, use esta saudação personalizada: "${clinica.mensagemBoasVindas}"`)
-    if (clinica.fraseDespedida) configTom.push(`Ao encerrar a conversa (após confirmar agendamento), finalize com: "${clinica.fraseDespedida}"`)
+    if (clinica.mensagemBoasVindas) configTom.push(`Na PRIMEIRA mensagem com uma cliente NOVA, use esta saudação personalizada: "${clinica.mensagemBoasVindas}"${comVersoes(versoes(clinica, 'clinica', 'mensagemBoasVindas', clinica.mensagemBoasVindas))}`)
+    if (clinica.fraseDespedida) configTom.push(`Ao encerrar a conversa (após confirmar agendamento), finalize com: "${clinica.fraseDespedida}"${comVersoes(versoes(clinica, 'clinica', 'fraseDespedida', clinica.fraseDespedida))}`)
+    if (clinica.mensagemBoasVindas || clinica.fraseDespedida) configTom.push('Saudação e despedida saem na língua em que a cliente está falando: use a versão dessa língua quando houver; se não houver, diga a mesma coisa traduzida. NUNCA cole a frase em outra língua.')
 
     const configTomTexto = configTom.length > 0
         ? `\n🎨 PERSONALIZAÇÃO DE TOM:\n${configTom.map(t => `- ${t}`).join('\n')}\n`
@@ -683,9 +708,12 @@ ${configDonaTexto}`
     // Tudo que muda de conversa para conversa fica aqui, DEPOIS do trecho cacheado.
     // Quando a mensagem é claramente de outra língua, avisa no fim do prompt
     // (o que vem por último pesa mais para a IA).
-    const avisoIdioma = linguaMensagem && linguaMensagem !== linguaClinica
+    const { linguaDaFicha } = ctx
+    const avisoIdioma = linguaMensagem && (linguaMensagem !== linguaClinica || (linguaDaFicha && linguaMensagem !== linguaDaFicha))
         ? `\n🌍 A cliente escreveu esta mensagem em ${NOME_LINGUA[linguaMensagem]}. Responda em ${NOME_LINGUA[linguaMensagem]}.\n`
-        : ''
+        : !linguaMensagem && linguaDaFicha
+            ? `\n🌍 A clínica escolheu ${NOME_LINGUA[linguaDaFicha]} para falar com esta cliente, e esta mensagem não mostra outra língua. Responda em ${NOME_LINGUA[linguaDaFicha]}.\n`
+            : ''
 
     const lembreteFotos = mandaArquivo
         ? lembreteAnexosPerguntar(procedimentos, historico, nomeProfissional, idioma, ctx.anexosJaEnviados)

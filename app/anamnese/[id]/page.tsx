@@ -1,6 +1,8 @@
 'use client'
 
 import { horaNoFuso } from '@/lib/fuso-clinica'
+import { linguaEscolhida, LINGUAS, linkNaLingua, opcaoNaLingua, perguntaNaLingua, type Lingua, type PerguntaTraduzida } from '@/lib/lingua'
+import { tradutorDaFicha } from './textos'
 import QrCode from '@/components/QrCode'
 import CameraDoRosto from '@/components/rosto/CameraDoRosto'
 import { useEffect, useState, useRef } from 'react'
@@ -13,11 +15,13 @@ interface Pergunta {
     label: string
     opcoes?: string[]
     obrigatorio: boolean
+    traducoes?: Partial<Record<Lingua, PerguntaTraduzida>>
 }
 
 interface ModeloAnamnese {
     id: string
     titulo: string
+    titulos?: Partial<Record<Lingua, string>>
     perguntas: Pergunta[]
 }
 
@@ -32,6 +36,10 @@ export default function PublicAnamnesePage() {
     const searchParams = useSearchParams()
     const modeloId = params?.id as string
     const codigo = searchParams?.get('c') || ''
+
+    // A língua que veio no link; sem ela, a rota diz qual é (ficha da paciente ou clínica). Ela pode trocar no topo.
+    const [lingua, setLingua] = useState<Lingua | null>(linguaEscolhida(searchParams?.get('l')))
+    const t = tradutorDaFicha(lingua)
 
     const [modelo, setModelo] = useState<ModeloAnamnese | null>(null)
     const [clinica, setClinica] = useState<ClinicaInfo | null>(null)
@@ -58,6 +66,14 @@ export default function PublicAnamnesePage() {
     const [currentUrl, setCurrentUrl] = useState('')
     const [fotoConfirmada, setFotoConfirmada] = useState(false)
     const [fotoConferida, setFotoConferida] = useState(false)
+
+    useEffect(() => { if (lingua) document.documentElement.lang = lingua }, [lingua])
+
+    // As respostas ficam guardadas com o texto original da clínica; muda só o que ela lê.
+    const rotulo = (q: Pergunta) => perguntaNaLingua(q, lingua)
+    const opcao = (q: Pergunta, valor: string) =>
+        q.tipo === 'sim_nao' ? t(valor) : opcaoNaLingua(q, lingua, valor)
+    const titulo = (lingua && modelo?.titulos?.[lingua]) || modelo?.titulo
 
     useEffect(() => {
         const userAgent = typeof window !== 'undefined' ? window.navigator.userAgent : ''
@@ -102,9 +118,11 @@ export default function PublicAnamnesePage() {
                 const res = await fetch(`/api/anamnese/publico/${modeloId}?c=${encodeURIComponent(codigo)}`)
                 if (!res.ok) {
                     const falha = await res.json().catch(() => null)
+                    setLingua(atual => atual || linguaEscolhida(falha?.lingua))
                     throw new Error(falha?.error || 'Ficha de anamnese não encontrada ou inativa.')
                 }
                 const data = await res.json()
+                setLingua(atual => atual || linguaEscolhida(data.lingua) || 'pt')
                 setModelo(data.modelo)
                 setClinica(data.clinica)
 
@@ -121,7 +139,7 @@ export default function PublicAnamnesePage() {
                 })
                 setRespostas(initialRespostas)
             } catch (err: any) {
-                setError(err.message || 'Erro ao carregar perguntas.')
+                setError(err instanceof TypeError ? 'Houve um erro de conexão. Tente novamente.' : err.message || 'Erro ao carregar perguntas.')
             } finally {
                 setLoading(false)
             }
@@ -309,6 +327,7 @@ export default function PublicAnamnesePage() {
                 assinaturaPng,
                 selfiePng,
                 fotoConferida,
+                idioma: lingua || undefined,
             }
 
             const res = await fetch(`/api/anamnese/publico/${modeloId}`, {
@@ -322,7 +341,7 @@ export default function PublicAnamnesePage() {
                 setHash(data.hash)
                 setSuccess(true)
             } else {
-                const errData = await res.json()
+                const errData = await res.json().catch(() => ({}))
                 if (errData.campo === 'selfie') {
                     // As respostas ficam na tela; só a foto precisa ser refeita.
                     setSelfiePng('')
@@ -334,7 +353,7 @@ export default function PublicAnamnesePage() {
                 throw new Error(errData.error || 'Erro ao enviar a ficha.')
             }
         } catch (err: any) {
-            setError(err.message || 'Houve um erro de conexão. Tente novamente.')
+            setError(err instanceof TypeError ? 'Houve um erro de conexão. Tente novamente.' : err.message || 'Erro ao enviar a ficha.')
         } finally {
             setSubmitting(false)
         }
@@ -344,7 +363,7 @@ export default function PublicAnamnesePage() {
         return (
             <div className="min-h-screen bg-slate-50 dark:bg-[#090D16] flex flex-col items-center justify-center p-4">
                 <div className="w-12 h-12 border-4 border-[#D99773]/20 border-t-[#D99773] rounded-full animate-spin mb-4" />
-                <p className="text-sm text-slate-500 dark:text-slate-400">Carregando prontuário seguro...</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{t('Carregando sua ficha…')}</p>
             </div>
         )
     }
@@ -354,9 +373,9 @@ export default function PublicAnamnesePage() {
             <div className="min-h-screen bg-slate-50 dark:bg-[#090D16] flex flex-col items-center justify-center p-4">
                 <div className="bg-white dark:bg-[#0F172A] p-6 rounded-2xl shadow-xl max-w-md w-full text-center border dark:border-white/10 space-y-4">
                     <AlertCircle className="w-12 h-12 text-red-500 mx-auto" />
-                    <h2 className="text-lg font-bold text-slate-800 dark:text-slate-200">Ficha Indisponível</h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{error}</p>
-                    <p className="text-[10px] text-slate-400">Entre em contato com a clínica para obter um novo link válido.</p>
+                    <h2 className="text-lg font-bold text-slate-800 dark:text-slate-200">{t('Ficha Indisponível')}</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{t(error)}</p>
+                    <p className="text-[10px] text-slate-400">{t('Entre em contato com a clínica para obter um novo link válido.')}</p>
                 </div>
             </div>
         )
@@ -368,21 +387,21 @@ export default function PublicAnamnesePage() {
                 <div className="max-w-2xl w-full space-y-6 relative z-10 print:max-w-none print:shadow-none print:border-none">
                     {/* Header Actions (hidden on print) */}
                     <div className="flex justify-between items-center bg-white dark:bg-[#0F172A] p-4 rounded-2xl border dark:border-white/10 shadow-sm print:hidden">
-                        <span className="text-xs font-bold text-slate-600 dark:text-slate-400">Comprovante de Preenchimento</span>
+                        <span className="text-xs font-bold text-slate-600 dark:text-slate-400">{t('Comprovante de Preenchimento')}</span>
                         <div className="flex items-center gap-2">
                             <button
                                 type="button"
                                 onClick={() => window.print()}
                                 className="py-1.5 px-3 rounded-xl bg-[#D99773] hover:bg-[#C08160] text-white text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
                             >
-                                <Printer size={12} /> Imprimir / PDF
+                                <Printer size={12} /> {t('Imprimir / PDF')}
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setViewReceipt(false)}
                                 className="py-1.5 px-3 rounded-xl border border-slate-200 dark:border-white/10 text-[10px] font-bold hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer"
                             >
-                                Voltar
+                                {t('Voltar')}
                             </button>
                         </div>
                     </div>
@@ -394,8 +413,8 @@ export default function PublicAnamnesePage() {
                                 <img src={clinica.avatar} alt={clinica.nome} className="w-12 h-12 rounded-full mx-auto object-cover print:hidden" />
                             )}
                             <h2 className="text-[10px] uppercase tracking-wider font-bold text-[#D99773]">{clinica?.nome}</h2>
-                            <h1 className="text-lg font-bold text-slate-900 dark:text-white print:text-black uppercase">{modelo?.titulo}</h1>
-                            <p className="text-[10px] text-slate-400">Prontuário assinado eletronicamente pelo paciente.</p>
+                            <h1 className="text-lg font-bold text-slate-900 dark:text-white print:text-black uppercase">{titulo}</h1>
+                            <p className="text-[10px] text-slate-400">{t('Prontuário assinado eletronicamente pelo paciente.')}</p>
                         </div>
 
                         {/* Respostas */}
@@ -404,9 +423,12 @@ export default function PublicAnamnesePage() {
                                 const resp = respostas[q.label]
                                 return (
                                     <div key={q.id} className="p-3 bg-slate-50 dark:bg-black/10 print:bg-white rounded-xl border dark:border-white/5 print:border-slate-100">
-                                        <p className="font-bold text-[10px] text-slate-700 dark:text-slate-300 print:text-black">{q.label}</p>
+                                        <p className="font-bold text-[10px] text-slate-700 dark:text-slate-300 print:text-black">{rotulo(q)}</p>
                                         <p className="text-xs text-slate-600 dark:text-slate-400 print:text-black mt-1">
-                                            {Array.isArray(resp) ? resp.join(', ') : (resp || <span className="italic">Sem resposta</span>)}
+                                            {q.tipo === 'foto' && resp ? <img src={resp} alt={rotulo(q)} className="max-h-40 rounded-lg" />
+                                                : Array.isArray(resp) && resp.length ? resp.map((r: string) => opcao(q, r)).join(', ')
+                                                : resp && !Array.isArray(resp) ? (q.tipo === 'texto' ? resp : opcao(q, resp))
+                                                : <span className="italic">{t('Sem resposta')}</span>}
                                         </p>
                                     </div>
                                 )
@@ -416,18 +438,18 @@ export default function PublicAnamnesePage() {
                         {/* Selo Jurídico */}
                         <div className="mt-8 border-2 border-[#D99773] rounded-2xl p-5 bg-orange-50/20 dark:bg-[#D99773]/5 print:bg-white break-inside-avoid">
                             <div className="flex items-center gap-1.5 text-[#D99773] font-bold text-[11px] mb-4">
-                                <ShieldCheck size={14} /> Certificado de Validade Jurídica
+                                <ShieldCheck size={14} /> {t('Certificado de Validade Jurídica')}
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2 text-[10px] text-slate-500 dark:text-slate-400 print:text-slate-700">
                                     <div>
-                                        <span className="font-bold block text-slate-700 dark:text-slate-300 print:text-black">Preenchido em:</span>
-                                        {horaNoFuso(new Date(), clinica?.fuso || 'America/Sao_Paulo')}
+                                        <span className="font-bold block text-slate-700 dark:text-slate-300 print:text-black">{t('Preenchido em:')}</span>
+                                        {horaNoFuso(new Date(), clinica?.fuso || 'America/Sao_Paulo', lingua === 'es' ? 'es-ES' : lingua === 'en' ? 'en-GB' : 'pt-BR')}
                                     </div>
                                     <div>
-                                        <span className="font-bold block text-slate-700 dark:text-slate-300 print:text-black">Endereço IP:</span>
-                                        Registrado na trilha de auditoria
+                                        <span className="font-bold block text-slate-700 dark:text-slate-300 print:text-black">{t('Endereço IP:')}</span>
+                                        {t('Registrado na trilha de auditoria')}
                                     </div>
                                     <div>
                                         <span className="font-bold block text-slate-700 dark:text-slate-300 print:text-black">Hash SHA-256:</span>
@@ -438,18 +460,18 @@ export default function PublicAnamnesePage() {
                                 <div className="flex flex-col sm:flex-row items-center justify-around gap-4 border-l dark:border-white/5 print:border-slate-200 pl-4">
                                     {selfiePng && (
                                         <div className="flex flex-col items-center">
-                                            <span className="font-bold text-[9px] mb-1.5 text-slate-700 dark:text-slate-300 print:text-black">Foto (Selfie)</span>
+                                            <span className="font-bold text-[9px] mb-1.5 text-slate-700 dark:text-slate-300 print:text-black">{t('Foto (Selfie)')}</span>
                                             <div className="w-16 h-16 rounded-full overflow-hidden border border-[#D99773]">
                                                 <img src={selfiePng} alt="Selfie" className="w-full h-full object-cover" />
                                             </div>
                                         </div>
                                     )}
                                     <div className="flex flex-col items-center">
-                                        <span className="font-bold text-[9px] mb-1.5 text-slate-700 dark:text-slate-300 print:text-black">Assinatura</span>
+                                        <span className="font-bold text-[9px] mb-1.5 text-slate-700 dark:text-slate-300 print:text-black">{t('Assinatura')}</span>
                                         {canvasRef.current ? (
-                                            <img src={canvasRef.current.toDataURL('image/png')} alt="Assinatura" className="max-h-16 object-contain filter dark:invert print:invert-0" />
+                                            <img src={canvasRef.current.toDataURL('image/png')} alt={t('Assinatura')} className="max-h-16 object-contain filter dark:invert print:invert-0" />
                                         ) : (
-                                            <div className="text-[9px] italic text-slate-400">Assinatura</div>
+                                            <div className="text-[9px] italic text-slate-400">{t('Assinatura')}</div>
                                         )}
                                     </div>
                                 </div>
@@ -470,22 +492,22 @@ export default function PublicAnamnesePage() {
                     </div>
 
                     <div className="space-y-2">
-                        <h2 className="text-xl font-bold text-slate-800 dark:text-white">Ficha Assinada com Sucesso!</h2>
+                        <h2 className="text-xl font-bold text-slate-800 dark:text-white">{t('Ficha Assinada com Sucesso!')}</h2>
                         <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                            Obrigado! Suas respostas foram salvas e enviadas diretamente para a equipe da clínica.
+                            {t('Obrigado! Suas respostas foram salvas e enviadas diretamente para a equipe da clínica.')}
                         </p>
                     </div>
 
                     <div className="border-t border-dashed dark:border-white/10 pt-6 space-y-4">
                         <div className="bg-orange-50/40 dark:bg-[#D99773]/5 border border-orange-200/50 dark:border-orange-500/10 rounded-2xl p-4 text-left space-y-3 relative">
                             <div className="absolute -top-3 left-4 bg-white dark:bg-[#0F172A] px-2 flex items-center gap-1 text-[#D99773] font-bold text-[10px] uppercase tracking-wider">
-                                <ShieldCheck size={12} /> Validade Jurídica Garantida
+                                <ShieldCheck size={12} /> {t('Validade Jurídica Garantida')}
                             </div>
                             <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                                Este prontuário foi assinado eletronicamente e selado com criptografia inalterável. Registramos os metadados de auditoria e geramos o seguinte selo de integridade legal:
+                                {t('Este prontuário foi assinado eletronicamente e selado com criptografia inalterável. Registramos os metadados de auditoria e geramos o seguinte selo de integridade legal:')}
                             </p>
                             <div>
-                                <span className="text-[9px] font-bold block text-slate-700 dark:text-slate-300">Hash SHA-256 de Segurança:</span>
+                                <span className="text-[9px] font-bold block text-slate-700 dark:text-slate-300">{t('Hash SHA-256 de Segurança:')}</span>
                                 <code className="font-mono text-[9px] break-all bg-slate-100 dark:bg-black/40 text-[#D99773] p-1.5 rounded-lg inline-block mt-1 w-full border dark:border-white/5">
                                     {hash}
                                 </code>
@@ -499,12 +521,12 @@ export default function PublicAnamnesePage() {
                             onClick={() => setViewReceipt(true)}
                             className="py-2.5 px-5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-bold hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                         >
-                            <FileText size={14} className="text-[#D99773]" /> Visualizar / Salvar PDF
+                            <FileText size={14} className="text-[#D99773]" /> {t('Visualizar / Salvar PDF')}
                         </button>
                     </div>
 
                     <p className="text-[10px] text-slate-400">
-                        Você já pode fechar esta aba. Nos vemos em breve no seu procedimento!
+                        {t('Você já pode fechar esta aba. Nos vemos em breve no seu procedimento!')}
                     </p>
                 </div>
             </div>
@@ -529,8 +551,18 @@ export default function PublicAnamnesePage() {
                     </div>
                     <div>
                         <h2 className="text-sm font-semibold tracking-wide text-[#D99773]">{clinica?.nome}</h2>
-                        <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white mt-0.5">{modelo?.titulo}</h1>
-                        <p className="text-[10px] text-slate-400 mt-1">Preencha as informações com atenção. Seus dados estão seguros e criptografados.</p>
+                        <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white mt-0.5">{titulo}</h1>
+                        <p className="text-[10px] text-slate-400 mt-1">{t('Preencha as informações com atenção. Seus dados estão seguros e criptografados.')}</p>
+                    </div>
+                    <div className="flex rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden" role="group" aria-label={t('Idioma')}>
+                        {LINGUAS.map(l => (
+                            <button
+                                key={l.valor} type="button" lang={l.valor} aria-pressed={lingua === l.valor} onClick={() => setLingua(l.valor)}
+                                className={`min-h-11 px-4 text-xs font-semibold cursor-pointer ${lingua === l.valor ? 'bg-[#D99773] text-white' : 'text-slate-500 dark:text-slate-400'}`}
+                            >
+                                {l.nome}
+                            </button>
+                        ))}
                     </div>
                 </div>
 
@@ -539,7 +571,7 @@ export default function PublicAnamnesePage() {
                     {error && (
                         <div className="p-4 bg-red-50 dark:bg-red-500/10 border border-red-200/50 dark:border-red-500/20 text-red-600 rounded-2xl flex items-start gap-2 text-xs">
                             <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                            <p>{error}</p>
+                            <p>{t(error)}</p>
                         </div>
                     )}
 
@@ -553,7 +585,7 @@ export default function PublicAnamnesePage() {
                                     className={`space-y-2 pb-4 border-b dark:border-white/5 last:border-b-0 last:pb-0`}
                                 >
                                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                                        {idx + 1}. {q.label}
+                                        {idx + 1}. {rotulo(q)}
                                         {q.obrigatorio && <span className="text-red-500 ml-1">*</span>}
                                     </label>
 
@@ -563,7 +595,7 @@ export default function PublicAnamnesePage() {
                                             value={respostas[q.label] || ''}
                                             onChange={(e) => handleTextChange(q.label, e.target.value)}
                                             rows={3}
-                                            placeholder="Digite sua resposta aqui..."
+                                            placeholder={t('Digite sua resposta aqui...')} aria-label={rotulo(q)}
                                             className={`w-full px-4 py-2.5 text-xs rounded-xl bg-slate-50 dark:bg-black/20 border ${hasError ? 'border-red-500 focus:ring-red-500' : 'border-slate-200 dark:border-white/10 focus:border-[#D99773] focus:ring-[#D99773]'} focus:outline-none focus:ring-1 transition-all`}
                                         />
                                     )}
@@ -584,7 +616,7 @@ export default function PublicAnamnesePage() {
                                                                 : 'bg-slate-50 dark:bg-black/20 border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:border-slate-300'
                                                         }`}
                                                     >
-                                                        {option}
+                                                        {opcao(q, option)}
                                                     </button>
                                                 )
                                             })}
@@ -607,7 +639,7 @@ export default function PublicAnamnesePage() {
                                                             onChange={(e) => handleCheckboxChange(q.label, option, e.target.checked)}
                                                             className="w-4 h-4 rounded text-[#D99773] focus:ring-[#D99773] border-slate-300 dark:border-white/10 bg-white dark:bg-black/30 cursor-pointer"
                                                         />
-                                                        {option}
+                                                        {opcao(q, option)}
                                                     </label>
                                                 )
                                             })}
@@ -625,13 +657,13 @@ export default function PublicAnamnesePage() {
                                             />
                                             {respostas[q.label] && (
                                                 <div className="relative rounded-2xl overflow-hidden border dark:border-white/10 max-w-xs">
-                                                    <img src={respostas[q.label]} alt="Pré-visualização" className="w-full max-h-40 object-cover" />
+                                                    <img src={respostas[q.label]} alt={t('Pré-visualização')} className="w-full max-h-40 object-cover" />
                                                     <button
                                                         type="button"
                                                         onClick={() => handleTextChange(q.label, '')}
                                                         className="absolute top-2 right-2 p-1.5 bg-black/60 rounded-full text-white hover:bg-black/80 transition-colors"
                                                     >
-                                                        Remover
+                                                        {t('Remover')}
                                                     </button>
                                                 </div>
                                             )}
@@ -640,7 +672,7 @@ export default function PublicAnamnesePage() {
 
                                     {hasError && (
                                         <p className="text-[10px] text-red-500 flex items-center gap-1 font-semibold mt-1">
-                                            <AlertCircle size={10} /> {validationErrors[q.label]}
+                                            <AlertCircle size={10} /> {t(validationErrors[q.label])}
                                         </p>
                                     )}
                                 </div>
@@ -653,38 +685,38 @@ export default function PublicAnamnesePage() {
                         <div className="flex items-center gap-2">
                             <Camera className="text-[#D99773] w-5 h-5" />
                             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                                Validação de Identidade (Selfie Obrigatória) <span className="text-red-500">*</span>
+                                {t('Validação de Identidade (Selfie Obrigatória)')} <span className="text-red-500">*</span>
                             </label>
                         </div>
                         <p className="text-[10px] text-slate-400">
-                            Uma foto do seu rosto confirma que foi você quem respondeu. A câmera só confere se há um rosto inteiro na foto, não identifica quem é.
+                            {t('Uma foto do seu rosto confirma que foi você quem respondeu. A câmera só confere se há um rosto inteiro na foto, não identifica quem é.')}
                         </p>
 
                         {selfiePng ? (
                             <div className="mx-auto w-full max-w-sm space-y-3">
                                 <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 aspect-[3/4]">
-                                    <img src={selfiePng} alt="Sua foto" className="w-full h-full object-cover" />
+                                    <img src={selfiePng} alt={t('Sua foto')} className="w-full h-full object-cover" />
                                     {fotoConfirmada && (
                                         <span className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-semibold text-white">
-                                            <CheckCircle2 size={12} /> Foto pronta
+                                            <CheckCircle2 size={12} /> {t('Foto pronta')}
                                         </span>
                                     )}
                                 </div>
                                 {fotoConfirmada ? (
                                     <button type="button" onClick={abrirCamera} className="w-full min-h-11 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                                        Tirar outra foto
+                                        {t('Tirar outra foto')}
                                     </button>
                                 ) : (
                                     <>
                                         <p className="text-center text-xs text-slate-600 dark:text-slate-300">
-                                            {fotoConferida ? 'Ficou boa? Se preferir, tire outra.' : 'Não conseguimos conferir o rosto nesta foto. Veja se ele aparece inteiro. Ficou boa?'}
+                                            {t(fotoConferida ? 'Ficou boa? Se preferir, tire outra.' : 'Não conseguimos conferir o rosto nesta foto. Veja se ele aparece inteiro. Ficou boa?')}
                                         </p>
                                         <div className="grid grid-cols-2 gap-2">
                                             <button type="button" onClick={abrirCamera} className="min-h-11 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                                                Tirar outra
+                                                {t('Tirar outra')}
                                             </button>
                                             <button type="button" onClick={usarFoto} className="min-h-11 rounded-xl bg-[#D99773] hover:bg-[#C08160] text-xs font-semibold text-white cursor-pointer">
-                                                Usar esta foto
+                                                {t('Usar esta foto')}
                                             </button>
                                         </div>
                                     </>
@@ -692,7 +724,7 @@ export default function PublicAnamnesePage() {
                             </div>
                         ) : cameraActive ? (
                             <div className="text-slate-700 dark:text-slate-300">
-                                <CameraDoRosto cor="#D99773" permitirArquivo={isMobile} onFoto={receberFoto} onCancelar={() => setCameraActive(false)} />
+                                <CameraDoRosto cor="#D99773" permitirArquivo={isMobile} t={t} onFoto={receberFoto} onCancelar={() => setCameraActive(false)} />
                             </div>
                         ) : (
                             <div className={isMobile ? '' : 'grid grid-cols-1 md:grid-cols-2 gap-4'}>
@@ -701,23 +733,23 @@ export default function PublicAnamnesePage() {
                                         <Camera size={24} />
                                     </div>
                                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                                        Afaste um pouco o rosto. A foto sai sozinha quando ele aparecer inteiro.
+                                        {t('Afaste um pouco o rosto. A foto sai sozinha quando ele aparecer inteiro.')}
                                     </p>
                                     <button type="button" onClick={abrirCamera} className="min-h-11 inline-flex items-center gap-2 px-6 rounded-xl font-semibold text-white text-xs bg-[#D99773] hover:bg-[#C08160] transition-colors cursor-pointer">
-                                        <Camera size={14} /> Abrir a câmera
+                                        <Camera size={14} /> {t('Abrir a câmera')}
                                     </button>
                                 </div>
                                 {!isMobile && (
                                     <div className="flex flex-col items-center justify-center p-5 border border-[#D99773]/20 dark:border-[#D99773]/10 rounded-2xl bg-orange-50/20 dark:bg-[#D99773]/5 space-y-3 text-center">
-                                        <p className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5"><Smartphone size={14} /> Prefere preencher no celular?</p>
+                                        <p className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5"><Smartphone size={14} /> {t('Prefere preencher no celular?')}</p>
                                         {currentUrl ? (
                                             <div className="bg-white p-2.5 rounded-xl border dark:border-white/10 shadow-sm">
-                                                <QrCode texto={currentUrl} titulo="QR code para abrir a ficha no celular" className="w-[180px] h-[180px]" />
+                                                <QrCode texto={linkNaLingua(currentUrl.replace(/&l=[a-z]*/, ''), lingua)} titulo={t('QR code para abrir a ficha no celular')} semQr={t('Abra este mesmo link no celular.')} className="w-[180px] h-[180px]" />
                                             </div>
                                         ) : (
                                             <div className="w-[180px] h-[180px] bg-slate-100 dark:bg-black/20 rounded-xl animate-pulse" />
                                         )}
-                                        <span className="text-[11px] text-[#B8714B] font-semibold">Aponte a câmera do seu celular</span>
+                                        <span className="text-[11px] text-[#B8714B] font-semibold">{t('Aponte a câmera do seu celular')}</span>
                                     </div>
                                 )}
                             </div>
@@ -725,7 +757,7 @@ export default function PublicAnamnesePage() {
 
                         {validationErrors['_selfie'] && (
                             <p className="text-[10px] text-red-500 flex items-center gap-1 font-semibold mt-1">
-                                <AlertCircle size={10} /> {validationErrors['_selfie']}
+                                <AlertCircle size={10} /> {t(validationErrors['_selfie'])}
                             </p>
                         )}
                     </div>
@@ -733,9 +765,9 @@ export default function PublicAnamnesePage() {
                     {/* Signature Section */}
                     <div id="signature-section" className="pt-6 border-t dark:border-white/10 space-y-3">
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                            Assinatura Eletrônica Oblíqua (Rubrica) <span className="text-red-500">*</span>
+                            {t('Assinatura Eletrônica Oblíqua (Rubrica)')} <span className="text-red-500">*</span>
                         </label>
-                        <p className="text-[10px] text-slate-400">Use seu dedo na tela (celular) ou o mouse (computador) para desenhar sua assinatura dentro do quadro abaixo.</p>
+                        <p className="text-[10px] text-slate-400">{t('Use seu dedo na tela (celular) ou o mouse (computador) para desenhar sua assinatura dentro do quadro abaixo.')}</p>
                         
                         <div className={`relative rounded-2xl overflow-hidden border ${validationErrors['_assinatura'] ? 'border-red-500' : 'border-slate-200 dark:border-white/10'} bg-slate-50 dark:bg-white`}>
                             <canvas
@@ -756,14 +788,14 @@ export default function PublicAnamnesePage() {
                                     onClick={clearCanvas}
                                     className="absolute bottom-3 right-3 py-1.5 px-3 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-[10px] font-semibold flex items-center gap-1 transition-colors"
                                 >
-                                    <RefreshCw size={10} /> Limpar
+                                    <RefreshCw size={10} /> {t('Limpar')}
                                 </button>
                             )}
                         </div>
 
                         {validationErrors['_assinatura'] && (
                             <p className="text-[10px] text-red-500 flex items-center gap-1 font-semibold mt-1">
-                                <AlertCircle size={10} /> {validationErrors['_assinatura']}
+                                <AlertCircle size={10} /> {t(validationErrors['_assinatura'])}
                             </p>
                         )}
                     </div>
@@ -776,11 +808,11 @@ export default function PublicAnamnesePage() {
                     >
                         {submitting ? (
                             <>
-                                <RefreshCw size={16} className="animate-spin" /> Salvando dados de prontuário...
+                                <RefreshCw size={16} className="animate-spin" /> {t('Salvando a sua ficha…')}
                             </>
                         ) : (
                             <>
-                                <Send size={14} /> Assinar e Enviar Prontuário
+                                <Send size={14} /> {t('Assinar e enviar')}
                             </>
                         )}
                     </button>
@@ -789,7 +821,7 @@ export default function PublicAnamnesePage() {
                 {/* Secure footer */}
                 <div className="flex items-center justify-center gap-1.5 text-[10px] text-slate-400">
                     <ShieldCheck size={14} className="text-green-500" />
-                    <span>Conexão criptografada TLS 1.3 • Auditoria jurídica ativa</span>
+                    <span>{t('Conexão segura. O dia, a hora e o endereço de conexão ficam registrados.')}</span>
                 </div>
             </div>
         </div>

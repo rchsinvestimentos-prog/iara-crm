@@ -58,6 +58,47 @@ export function lerFaixa(texto: string | null | undefined): FaixaDoDia | null {
     return { ini, fim }
 }
 
+/** Dois horários de relógio inteiros e na ordem ("08:00 às 18:00"). É assim que a tela grava. */
+export function faixaCerta(texto: string | null | undefined): boolean {
+    const m = /^(\d{2}:\d{2}) às (\d{2}:\d{2})$/.exec((texto || '').trim())
+    const ini = m && minutosDaHora(m[1]), fim = m && minutosDaHora(m[2])
+    // "às 00:00" é a meia-noite do fim do dia.
+    return typeof ini === 'number' && typeof fim === 'number' && ini < (fim || DIA)
+}
+
+const NOME_DO_CAMPO: Record<string, string> = {
+    horarioSemana: 'atendimento de segunda a sexta', almocoSemana: 'almoço de segunda a sexta',
+    horarioSabado: 'atendimento do sábado', almocoSabado: 'almoço do sábado',
+    horarioDomingo: 'atendimento do domingo', almocoDomingo: 'almoço do domingo',
+    horarioFeriado: 'atendimento dos feriados', almocoFeriado: 'almoço dos feriados',
+}
+
+/**
+ * Confere os horários que chegaram para gravar. Devolve a frase do primeiro
+ * que não dá para entender, ou null. Vazio pode (é "não preenchido"), e texto
+ * antigo que ninguém mexeu passa: quem salva outra coisa não fica travado.
+ */
+export function horarioQueNaoEntendi(novos: Record<string, unknown>, gravados: object | null): string | null {
+    for (const [campo, nome] of Object.entries(NOME_DO_CAMPO)) {
+        const v = novos[campo]
+        if (v === undefined || v === null || v === '' || v === (gravados as Record<string, unknown> | null)?.[campo]) continue
+        if (typeof v !== 'string' || !faixaCerta(v)) return `Não entendi o horário de ${nome}. Preencha o começo e o fim, por exemplo 08:00 às 18:00.`
+    }
+    return null
+}
+
+/** Texto gravado ("9h - 18h") → o que os dois campos de hora mostram. null se não der para ler inteiro. */
+export function pontasDaFaixa(texto: string | null | undefined): { de: string; ate: string } | null {
+    const t = (texto || '').trim()
+    if (faixaCerta(t)) return { de: t.slice(0, 5), ate: t.slice(-5) }
+    const m = /^(\d{1,2})(?:[:h](\d{2})?)?\s*(?:às|ás|as|até|ate|a|to|-|–)\s*(\d{1,2})(?:[:h](\d{2})?)?$/i.exec(t)
+    const faixa = m && lerFaixa(t)
+    // Só o que as duas leituras entendem igual: "9h às 12h e 14h às 18h" não cabe em dois campos.
+    if (!faixa) return null
+    const ate = Number(m[3]) * 60 + Number(m[4] || 0)
+    return ate < DIA && ate > 0 && ate <= faixa.ini ? null : { de: horaDosMinutos(faixa.ini), ate: horaDosMinutos(faixa.fim % DIA) }
+}
+
 /** "24 horas", "2h", "1 dia", "30 min" → minutos. "Sem restrição" e texto livre → 0. */
 export function lerAntecedencia(texto: string | null | undefined): number {
     const m = (texto || '').toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(min|h|d|sem)/)
@@ -175,6 +216,31 @@ export function motivoParaNaoMarcar(p: Pedido & { hora: string }): Motivo | null
     if (min < dia.expediente.ini || min + duracao > dia.expediente.fim) return 'fora_expediente'
     if (dia.almoco && min < dia.almoco.fim && min + duracao > dia.almoco.ini) return 'almoco'
     return bateComOcupado(ini, fim, r, p.ocupacoes) ? 'ocupado' : null
+}
+
+/** O que a própria clínica pode marcar, mas só depois de dizer que é isso mesmo. null = nada a perguntar. */
+export function pedeConfirmacao(regras: RegrasDaAgenda, data: string, hora: string, agora: number): 'passado' | 'ausente' | 'fechado' | null {
+    const m = motivoParaNaoMarcar({ regras: { ...regras, antecedencia: 0 }, ocupacoes: [], data, hora, duracao: 1, agora })
+    return m === 'passado' || m === 'ausente' || m === 'fechado' ? m : null
+}
+
+export type ModoDaAgenda = 'mensal' | 'semanal' | 'diario'
+
+/** Seta da agenda: o mês anda 1 mês, a semana 7 dias, o dia 1 dia. */
+export function andarNaAgenda(data: string, modo: ModoDaAgenda, sentido: number): string {
+    if (modo !== 'mensal') return somarDias(data, modo === 'semanal' ? 7 * sentido : sentido)
+    const [ano, mes, dia] = data.split('-').map(Number)
+    const ultimo = new Date(Date.UTC(ano, mes - 1 + sentido + 1, 0))
+    // 31 de janeiro + 1 mês = último dia de fevereiro.
+    return `${ultimo.toISOString().slice(0, 8)}${String(Math.min(dia, ultimo.getUTCDate())).padStart(2, '0')}`
+}
+
+/** O que buscar para o mês do dia escolhido, com as semanas das pontas inteiras (domingo a sábado). */
+export function periodoDoMes(data: string): { de: string; ate: string } {
+    const primeiro = `${data.slice(0, 8)}01`
+    const ultimo = somarDias(andarNaAgenda(primeiro, 'mensal', 1), -1)
+    const semana = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay()
+    return { de: somarDias(primeiro, -semana(primeiro)), ate: somarDias(ultimo, 6 - semana(ultimo)) }
 }
 
 /** Os horários que a página oferece no dia. */

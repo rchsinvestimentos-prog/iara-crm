@@ -6,19 +6,17 @@
 // num lugar só, para o pipeline e os crons enxergarem a mesma coisa.
 
 import type { DadosClinica } from './types'
+import { lerFaixa } from '../agenda/calculo'
 
 /**
  * Converte "08:00 às 18:00" em { inicio: 8, fim: 18 }.
- * Aceita "as", "a", "-" e "–" como separador.
+ * Aceita "as", "a", "-" e "–" como separador, e "9h" no lugar de "09:00".
  */
 export function parseHorario(texto: string): { inicio: number; fim: number } {
-    const match = texto.match(/(\d{1,2}):(\d{2})\s*(?:às|as|a|-|–)\s*(\d{1,2}):(\d{2})/i)
-    if (match) {
-        return {
-            inicio: parseInt(match[1]) + parseInt(match[2]) / 60,
-            fim: parseInt(match[3]) + parseInt(match[4]) / 60,
-        }
-    }
+    // A mesma leitura da agenda, para as duas não discordarem.
+    const faixa = lerFaixa(texto)
+    if (faixa) return { inicio: faixa.ini / 60, fim: faixa.fim / 60 }
+    console.error(`[Horários] não entendi "${texto}": usando 8h às 18h`)
     return { inicio: 8, fim: 18 }
 }
 

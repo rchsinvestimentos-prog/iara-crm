@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { depoisDaPaciente } from '@/lib/agenda/depois'
+import { linguaEscolhida } from '@/lib/lingua'
 import { consultaDaPaciente, depoisDaResposta, erro, ipDo, MUITAS, passou, STATUS_VIVO } from '@/lib/agenda/publico'
 
 // PUT /api/agendamento-publico/cancelar — a paciente desmarca sozinha
@@ -22,7 +23,7 @@ export async function PUT(req: Request) {
         const ag = await prisma.agendamento.findUniqueOrThrow({ where: { id: c.ag.id } })
         // A clínica ou a IARA mexeu nesta consulta enquanto a tela estava aberta: não dá para dizer "desmarcado".
         if (!count && ag.status !== 'cancelado') return erro('Este horário mudou. Atualize a página e confira.', 409)
-        if (count) depoisDaResposta('Cancelar', () => depoisDaPaciente('cancelado', ag, { motivo }))
+        if (count) depoisDaResposta('Cancelar', () => depoisDaPaciente('cancelado', ag, { motivo, lingua: linguaEscolhida(body.idioma) }))
         return NextResponse.json({ success: true })
     } catch (err) {
         console.error('[Cancelar] erro:', err)

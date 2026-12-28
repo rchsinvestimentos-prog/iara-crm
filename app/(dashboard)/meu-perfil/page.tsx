@@ -3,10 +3,13 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useSearchParams } from 'next/navigation'
+import { pontasDaFaixa } from '@/lib/agenda/calculo'
 
 // ==================== Helpers de Horário ====================
 function splitTime(value: string): [string, string] {
     if (!value) return ['', '']
+    const pontas = pontasDaFaixa(value) // também lê o jeito antigo: "9h às 18h"
+    if (pontas) return [pontas.de, pontas.ate]
     const m = value.match(/(\d{2}:\d{2})\s*(?:às|até|ate|as|-|a)\s*(\d{2}:\d{2})/i)
     if (m) return [m[1], m[2]]
     const single = value.match(/(\d{2}:\d{2})/)
@@ -187,7 +190,7 @@ function MeuPerfilContent() {
                 body: JSON.stringify(editData),
             })
             if (res.ok) flash('✅ Perfil atualizado!')
-            else flash('Erro ao salvar', 'error')
+            else flash((await res.json().catch(() => null))?.error || 'Erro ao salvar', 'error')
         } catch { flash('Erro ao salvar', 'error') }
         setSaving(false)
     }

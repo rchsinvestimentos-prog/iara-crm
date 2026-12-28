@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, isProfissional, getProfissionalId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { horarioQueNaoEntendi } from '@/lib/agenda/calculo'
 import bcrypt from 'bcryptjs'
 
 /**
@@ -140,6 +141,9 @@ export async function PATCH(request: NextRequest) {
         }
 
         // ─── Atualizar perfil geral ───
+        const naoEntendi = horarioQueNaoEntendi(body, await prisma.profissional.findUnique({ where: { id: profId } }))
+        if (naoEntendi) return NextResponse.json({ error: naoEntendi }, { status: 400 })
+
         const updates: string[] = []
         const values: any[] = []
         let idx = 1

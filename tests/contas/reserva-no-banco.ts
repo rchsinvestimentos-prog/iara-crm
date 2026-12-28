@@ -18,7 +18,7 @@ const limpar = async () => {
 const faltas = async () => (await abertas(clinicaId)).flatMap(p => p.faltas)
 
 test.before(async () => {
-    await prisma.agendamento.deleteMany(); await prisma.procedimento.deleteMany(); await prisma.profissional.deleteMany(); await prisma.clinica.deleteMany()
+    await prisma.agendamento.deleteMany(); await prisma.crmColuna.deleteMany(); await prisma.procedimento.deleteMany(); await prisma.profissional.deleteMany(); await prisma.clinica.deleteMany()
     clinica = await prisma.clinica.create({ data: { nome: 'Clínica Teste', nomeClinica: 'Clínica Teste', email: 'teste@exemplo.test', senha: 'x', timezone: 'America/Sao_Paulo', horarioSemana: '09:00 às 18:00', almocoSemana: '12:00 às 13:00', intervaloAtendimento: 15, funcionalidades: '{}' } as any })
     clinicaId = clinica.id
     prof = (await prisma.profissional.create({ data: { clinicaId, nome: 'Ana', isDono: true } as any })).id
@@ -165,4 +165,53 @@ test('três falhas do mesmo horário viram uma linha, e a que chega depois não 
     await anotar(quemE(m.agendamento), ['clinicaNaoSoube'])
     assert.equal(await resolver(clinicaId, vista[0].id), true)
     assert.deepEqual(await faltas(), ['clinicaNaoSoube'])
+})
+test('mudar no painel: não bate com ela mesma, bate com as outras', async () => {
+    const a = (await marcar(novo({ porta: 'painel' })) as any).agendamento
+    await marcar(novo({ porta: 'painel', horario: '14:00', telefone: '551190' }))
+    const r = await remarcar('painel', a.id, { data: DIA, horario: '10:15', duracao: 90 }, { observacao: 'sala 2', procedimento: 'Laser' }, a) as any
+    assert.equal(r.ok, true); assert.equal(r.agendamento.duracao, 90); assert.equal(r.agendamento.procedimento, 'Laser'); assert.equal(r.agendamento.observacao, 'sala 2')
+    const b = await remarcar('painel', a.id, { data: DIA, horario: '13:30' }) as any
+    assert.equal(b.motivo, 'ocupado'); assert.ok(b.sugestoes.length > 0)
+})
+test('duas pessoas mudando a mesma consulta: a segunda é avisada, não grava por cima', async () => {
+    const a = (await marcar(novo({ porta: 'painel' })) as any).agendamento
+    const r = await Promise.all(['14:00', '15:00', '16:00'].map(horario => remarcar('painel', a.id, { data: DIA, horario }, {}, a))) as any[]
+    assert.equal(r.filter(x => x.ok).length, 1); assert.deepEqual(r.filter(x => !x.ok).map(x => x.motivo), ['mudou', 'mudou'])
+    // Outra pessoa trocou só a observação: também conta.
+    const vista = await prisma.agendamento.findUniqueOrThrow({ where: { id: a.id } })
+    await prisma.agendamento.update({ where: { id: a.id }, data: { observacao: 'nova' } })
+    assert.equal((await remarcar('painel', a.id, { data: DIA, horario: '17:00' }, {}, vista) as any).motivo, 'mudou')
+})
+test('trocar de profissional confere a agenda da nova, solta o compromisso antigo e não sai da clínica', async () => {
+    const bia = (await prisma.profissional.create({ data: { clinicaId, nome: 'Bia' } as any })).id
+    const fora = await prisma.clinica.create({ data: { nome: 'Outra', email: 'outra@exemplo.test', senha: 'x', funcionalidades: '{}' } as any })
+    const deFora = (await prisma.profissional.create({ data: { clinicaId: fora.id, nome: 'De fora' } as any })).id
+    const criada = (await marcar(novo({ porta: 'painel' })) as any).agendamento
+    const a = await prisma.agendamento.update({ where: { id: criada.id }, data: { googleEventId: 'evento-antigo' } })
+    const ocupa = (await marcar(novo({ porta: 'painel', profissionalId: bia, telefone: '551190' })) as any).agendamento
+    assert.equal((await remarcar('painel', a.id, { data: DIA, horario: '10:00', profissionalId: bia }, {}, a) as any).motivo, 'ocupado')
+    assert.equal((await remarcar('painel', a.id, { data: DIA, horario: '15:00', profissionalId: deFora }, {}, a) as any).motivo, 'profissional')
+    // As duas trocam de lugar ao mesmo tempo: ninguém trava esperando a outra.
+    const r = await Promise.all([remarcar('painel', a.id, { data: DIA, horario: '15:00', profissionalId: bia }, {}, a), remarcar('painel', ocupa.id, { data: DIA, horario: '15:00', profissionalId: prof })]) as any[]
+    assert.deepEqual(r.map(x => x.ok), [true, true])
+    assert.equal(r[0].agendamento.profissionalId, bia); assert.equal(r[0].agendamento.googleEventId, null)
+})
+test('mudou o dia: os lembretes saem de novo; mudou só a duração: não', async () => {
+    const a = (await marcar(novo({ porta: 'painel' })) as any).agendamento
+    const guardados = async () => { const { lembretes, lembretes_2h, outra } = (await prisma.clinica.findUniqueOrThrow({ where: { id: clinicaId } })).configuracoes as any; return { lembretes, lembretes_2h, outra } }
+    await prisma.clinica.update({ where: { id: clinicaId }, data: { configuracoes: { lembretes: [a.id, 'outro'], lembretes_2h: [a.id], outra: 'fica' } } })
+    await remarcar('painel', a.id, { data: DIA, horario: '10:00', duracao: 30 })
+    assert.deepEqual(await guardados(), { lembretes: [a.id, 'outro'], lembretes_2h: [a.id], outra: 'fica' })
+    assert.equal((await remarcar('painel', a.id, { data: '2027-01-12', horario: '10:00' })).ok, true)
+    assert.deepEqual(await guardados(), { lembretes: ['outro'], lembretes_2h: [], outra: 'fica' })
+})
+test('dia fechado e passado: pergunta antes, e grava depois do sim', async () => {
+    const domingo = '2027-01-17'
+    const r = await marcar(novo({ porta: 'painel', data: domingo, perguntar: true })) as any
+    assert.equal(r.precisaConfirmar, true); assert.equal(r.motivo, 'fechado'); assert.equal(await prisma.agendamento.count({ where: { clinicaId } }), 0)
+    const a = (await marcar(novo({ porta: 'painel', data: domingo })) as any).agendamento
+    assert.equal((await remarcar('painel', a.id, { data: domingo, horario: '10:00', duracao: 30, perguntar: true })).ok, true, 'só a duração não pergunta')
+    assert.equal((await remarcar('painel', a.id, { data: '2020-01-06', horario: '10:00', perguntar: true }) as any).motivo, 'passado')
+    assert.equal((await remarcar('painel', a.id, { data: '2020-01-06', horario: '10:00' })).ok, true)
 })

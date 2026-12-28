@@ -6,6 +6,7 @@ import { marcar } from '@/lib/agenda/reserva'
 import { dataExiste } from '@/lib/agenda/calculo'
 import { depoisDaResposta, erro, ipDo, MUITAS, passou, profissionalAberta, recusaHttp, STATUS_VIVO } from '@/lib/agenda/publico'
 import { numeroBloqueado } from '@/lib/numeros-bloqueados'
+import { idiomaDaLingua, linguaEscolhida, naLingua } from '@/lib/lingua'
 import { numeroParaWhatsapp, variantesDoNumero } from '@/lib/telefone'
 
 /** Por telefone. Mais que isso é engano ou alguém enchendo a agenda. */
@@ -27,7 +28,9 @@ export async function POST(req: Request) {
 
         const prof = await profissionalAberta(profissionalId)
         if (!prof || !prof.cfg.mostrar.marcar) return erro('Esta agenda não está aberta', 404)
-        const idioma = prof.clinica.idioma
+        // A língua em que a página está aberta (vem no link que a clínica mandou)
+        const lingua = linguaEscolhida(body.idioma)
+        const idioma = lingua ? idiomaDaLingua(lingua, prof.clinica.idioma) : prof.clinica.idioma
         const proc = await acharProcedimento(prof.clinicaId, { id: Number(body.procedimentoId) || null, nome: texto(body.procedimento, 200) })
         if (!proc || !proc.nome || proc.noAplicativo === false || !fazEsteProcedimento(proc, prof.id)) return erro('Este procedimento não está disponível', 404)
         if (numeroBloqueado(prof.clinica, telefone)) return erro('Fale com a clínica para marcar o seu horário', 403)
@@ -57,7 +60,7 @@ export async function POST(req: Request) {
 
         const ag = r.agendamento
         if (!r.repetido) {
-            depoisDaResposta('Reservar', () => depoisDaPaciente(prof.cfg.aprovar ? 'pedido' : 'confirmado', ag, { naoLeuAgendaDeFora: r.agendaDeForaFalhou }))
+            depoisDaResposta('Reservar', () => depoisDaPaciente(prof.cfg.aprovar ? 'pedido' : 'confirmado', ag, { naoLeuAgendaDeFora: r.agendaDeForaFalhou, lingua }))
         }
         // Já está gravado: falha ao montar a tela não pode virar "não consegui marcar".
         const extra = await (async () => {
@@ -67,9 +70,9 @@ export async function POST(req: Request) {
         return NextResponse.json({
             success: true, repetido: r.repetido,
             agendamento: {
-                id: ag.id, data, horario: ag.horario, duracao: ag.duracao, status: ag.status, procedimento: ag.procedimento,
+                id: ag.id, data, horario: ag.horario, duracao: ag.duracao, status: ag.status, procedimento: ag.procedimento, procedimentoId: proc.id,
                 profissional: extra.profissional, aprovar: prof.cfg.aprovar, sinal: prof.cfg.aprovar ? 0 : sinal,
-                comoPagar: sinal && !prof.cfg.aprovar ? extra.comoPagar : '', cuidados: proc.cuidadosAntes || '', avisa: extra.avisa,
+                comoPagar: sinal && !prof.cfg.aprovar ? extra.comoPagar : '', cuidados: naLingua(prof.clinica, idioma, `procedimento:${proc.id}`, 'cuidadosAntes', proc.cuidadosAntes || ''), avisa: extra.avisa,
             },
         })
     } catch (err) {

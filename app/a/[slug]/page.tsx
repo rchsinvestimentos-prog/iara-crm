@@ -5,6 +5,7 @@ import { configDoAplicativo, corDoAplicativo, dinheiro, fazEsteProcedimento, val
 import { enderecoDoArquivo, normalizarTrabalhos } from '@/lib/aplicativo-trabalhos'
 import { diaNoFuso, fusoValido, somarDias } from '@/lib/agenda/calculo'
 import { tipoDoValor } from '@/lib/preco-procedimento'
+import { idiomaDaLingua, linguaEscolhida, naLingua } from '@/lib/lingua'
 import { numeroParaWhatsapp } from '@/lib/telefone'
 import { tradutor } from '../textos'
 import Aplicativo from './Aplicativo'
@@ -13,7 +14,7 @@ import '../aplicativo.css'
 // A agenda e as fotos mudam a qualquer hora: nada desta página fica guardado.
 export const dynamic = 'force-dynamic'
 
-type Pagina = { params: Promise<{ slug: string }> }
+type Pagina = { params: Promise<{ slug: string }>; searchParams: Promise<{ l?: string | string[] }> }
 type Config = { nomeApp?: string; logotipoUrl?: string; endereco?: string; instagram?: string; tiktok?: string; youtube?: string }
 
 async function acharPeloLink(slug: string) {
@@ -28,13 +29,13 @@ async function acharPeloLink(slug: string) {
 /** Endereço da imagem, só se for do nosso servidor ou https. */
 const imagem = (u: string | null | undefined) => u && /^(\/(?!\/)|https:\/\/)/.test(u) ? u : null
 
-export async function generateMetadata({ params }: Pagina): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Pagina): Promise<Metadata> {
     const prof = await acharPeloLink((await params).slug)
     if (!prof) return { title: 'Agenda', manifest: null }
-    const cfg = configDoAplicativo(prof.clinica.configuracoes)
+    const cfg = configDoAplicativo(prof.clinica.configuracoes), lingua = linguaEscolhida((await searchParams).l)
     const nome = prof.clinica.nomeClinica || prof.nome
     const foto = imagem(cfg.capa) || imagem(prof.fotoUrl)
-    const descricao = cfg.frase || tradutor(prof.clinica.idioma)('Marcar horário')
+    const descricao = cfg.frase || tradutor(lingua || prof.clinica.idioma)('Marcar horário')
     return {
         title: nome, description: descricao, manifest: null, appleWebApp: { title: nome, capable: true, statusBarStyle: 'black-translucent' },
         openGraph: { title: nome, description: descricao, ...(foto ? { images: [foto] } : {}) },
@@ -43,11 +44,12 @@ export async function generateMetadata({ params }: Pagina): Promise<Metadata> {
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, maximumScale: 5, userScalable: true, themeColor: '#0C0908', viewportFit: 'cover' }
 
-export default async function PaginaDoAplicativo({ params }: Pagina) {
+export default async function PaginaDoAplicativo({ params, searchParams }: Pagina) {
     const { slug } = await params
+    const lingua = linguaEscolhida((await searchParams).l)
     const dona = await acharPeloLink(slug)
     if (!dona) return notFound()
-    const c = dona.clinica, cfg = configDoAplicativo(c.configuracoes), idioma = c.idioma || 'pt-BR'
+    const c = dona.clinica, cfg = configDoAplicativo(c.configuracoes), idioma = lingua ? idiomaDaLingua(lingua, c.idioma) : c.idioma || 'pt-BR'
     const link = (dona.linkConfig || {}) as Config
     const t = tradutor(idioma), valor = (v: unknown) => dinheiro(Number(v), c.moeda, idioma)
     const hoje = diaNoFuso(Date.now(), fusoValido(c.timezone))
@@ -70,6 +72,10 @@ export default async function PaginaDoAplicativo({ params }: Pagina) {
             FROM promocoes p WHERE p.profissional_id = ${dona.id} AND p.ativo = true AND p."dataFim" >= ${hoje}::date ORDER BY p."dataFim"`,
     ])
 
+    const doProc = (id: string | number, campo: 'nome' | 'descricao', original: string) => naLingua(c, idioma, `procedimento:${id}`, campo, original)
+    // Combos e promoções trazem só os nomes; aqui eles viram os nomes na língua da página.
+    const nomesNaLingua = (itens: string[] | null) => (itens || []).map(nome => doProc(procs.find(p => p.nome === nome)?.id ?? '', 'nome', nome)).join(', ')
+
     // A profissional do link vem primeiro. Com a equipe escondida, só ela aparece.
     const ordenadas = [...todas.filter(p => p.id === dona.id), ...todas.filter(p => p.id !== dona.id)]
     const equipe = cfg.mostrar.equipe ? ordenadas : ordenadas.slice(0, 1)
@@ -84,7 +90,7 @@ export default async function PaginaDoAplicativo({ params }: Pagina) {
 
     return (
         <Aplicativo
-            slug={slug} clinicaId={c.id} idioma={idioma} pais={c.pais || 'BR'} cor={corDoAplicativo(dona.linkConfig)} hoje={hoje} ultimoDia={somarDias(hoje, cfg.ateDias)}
+            slug={slug} clinicaId={c.id} idioma={idioma} lingua={lingua} pais={c.pais || 'BR'} cor={corDoAplicativo(dona.linkConfig)} hoje={hoje} ultimoDia={somarDias(hoje, cfg.ateDias)}
             nome={link.nomeApp || c.nomeClinica || dona.nome} frase={cfg.frase} capa={imagem(cfg.capa) || imagem(equipe[0]?.fotoUrl)} logo={imagem(link.logotipoUrl)}
             whatsapp={numeroParaWhatsapp(c.whatsappClinica || dona.whatsapp)} endereco={link.endereco || c.endereco || ''}
             redes={[['Instagram', link.instagram, 'https://instagram.com/'], ['TikTok', link.tiktok, 'https://tiktok.com/@'], ['YouTube', link.youtube, 'https://youtube.com/@']]
@@ -95,7 +101,7 @@ export default async function PaginaDoAplicativo({ params }: Pagina) {
                 const trabalhos = cfg.mostrar.fotos ? normalizarTrabalhos(p.trabalhos).map(w => ({ id: w.id, tipo: w.tipo, legenda: w.legenda, profissionalId: w.profissionalId, url: enderecoDoArquivo(w.arquivo), antes: w.antes ? enderecoDoArquivo(w.antes) : null })) : []
                 const sinal = valorDoSinal(p, c)
                 return {
-                    id: p.id, nome: p.nome, descricao: p.descricao || '', duracao: p.duracao || 30, trabalhos,
+                    id: p.id, nome: doProc(p.id, 'nome', p.nome), descricao: doProc(p.id, 'descricao', p.descricao || ''), duracao: p.duracao || 30, trabalhos,
                     foto: trabalhos.find(w => w.tipo === 'foto' || w.tipo === 'antes_depois')?.url || null,
                     preco: cfg.mostrar.precos ? preco(p) : '',
                     desconto: cfg.mostrar.precos && Number(p.valor) > 0 && Number(p.desconto) > 0 ? t('com {v} de desconto', { v: valor(p.desconto) }) : '',
@@ -104,8 +110,8 @@ export default async function PaginaDoAplicativo({ params }: Pagina) {
                 }
             }).filter(p => p.profissionais.length)}
             cursos={cursos.map(x => ({ id: x.id, nome: x.nome, sobre: [x.duracao, cfg.mostrar.precos && Number(x.valor) > 0 ? valor(x.valor) : ''].filter(Boolean).join('. '), descricao: x.descricao || '', link: x.link && /^https?:\/\//.test(x.link) ? x.link : null }))}
-            combos={combos.map(x => ({ id: x.id, nome: x.nome, descricao: x.descricao || '', itens: (x.itens || []).join(', '), de: cfg.mostrar.precos && Number(x.de) > Number(x.por) ? valor(x.de) : '', por: cfg.mostrar.precos && Number(x.por) > 0 ? valor(x.por) : '' }))}
-            promocoes={promocoes.map(x => ({ id: x.id, nome: x.nome, descricao: x.descricao || '', itens: (x.itens || []).join(', '), desconto: x.tipo === 'percentual' ? `${Number(x.desconto)}%` : valor(x.desconto), fim: x.fim }))}
+            combos={combos.map(x => ({ id: x.id, nome: x.nome, descricao: x.descricao || '', itens: nomesNaLingua(x.itens), de: cfg.mostrar.precos && Number(x.de) > Number(x.por) ? valor(x.de) : '', por: cfg.mostrar.precos && Number(x.por) > 0 ? valor(x.por) : '' }))}
+            promocoes={promocoes.map(x => ({ id: x.id, nome: x.nome, descricao: x.descricao || '', itens: nomesNaLingua(x.itens), desconto: x.tipo === 'percentual' ? `${Number(x.desconto)}%` : valor(x.desconto), fim: x.fim }))}
         />
     )
 }

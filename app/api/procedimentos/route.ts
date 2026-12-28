@@ -3,6 +3,11 @@ import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
+import { traducoesDe } from '@/lib/lingua'
+import { juntarTraducoes } from '@/lib/traducoes'
+
+/** Textos do procedimento que a paciente lê e a clínica pode escrever nas outras línguas. */
+const TRADUZIVEIS = ['nome', 'descricao', 'cuidadosAntes', 'posProcedimento']
 
 // Validation schemas — types match actual DB columns
 const CreateProcSchema = z.object({
@@ -26,6 +31,7 @@ const CreateProcSchema = z.object({
     // valorMax). Sem os dois, vale o valor fixo (ou nenhum = só na avaliação).
     valorMin: z.number().min(0).max(999999).optional().nullable(),
     valorMax: z.number().min(0).max(999999).optional().nullable(),
+    traducoes: z.record(z.string(), z.record(z.string(), z.string().max(5000))).optional(),
 })
 
 const UpdateProcSchema = CreateProcSchema.extend({
@@ -67,6 +73,8 @@ export async function GET() {
         )
         const profMap = new Map(profissionais.map((pr: any) => [pr.id, pr]))
 
+        const clinica = await prisma.clinica.findUnique({ where: { id: cid }, select: { configuracoes: true } })
+
         // Enriquecer procedimentos com nomes dos profissionais
         const result = procedimentos.map((p: any) => {
             const ids: string[] = Array.isArray(p.profissionalIds) ? p.profissionalIds : []
@@ -85,6 +93,7 @@ export async function GET() {
                 valorMax: p.valorMax != null ? Number(p.valorMax) : null,
                 profissionalIds: ids,
                 profissionaisInfo,
+                traducoes: traducoesDe(clinica?.configuracoes, `procedimento:${p.id}`),
             }
         })
 
@@ -108,37 +117,42 @@ export async function POST(request: NextRequest) {
         const body = await request.json()
         const validated = CreateProcSchema.parse(body)
 
-        const result = await prisma.$queryRawUnsafe<any[]>(`
-            INSERT INTO procedimentos (
-                user_id, nome, preco_normal, preco_minimo, parcelamento_padrao, 
-                duracao_minutos, descricao, pos_procedimento, 
-                profissional_id, profissional_ids,
-                exige_sinal, valor_sinal, valor_min, valor_max,
-                ativo, created_at
+        // Junto com as traduções: se elas falharem, o procedimento não fica criado (e repetido ao salvar de novo).
+        const result = await prisma.$transaction(async tx => {
+            const linhas = await tx.$queryRawUnsafe<any[]>(`
+                INSERT INTO procedimentos (
+                    user_id, nome, preco_normal, preco_minimo, parcelamento_padrao, 
+                    duracao_minutos, descricao, pos_procedimento, 
+                    profissional_id, profissional_ids,
+                    exige_sinal, valor_sinal, valor_min, valor_max,
+                    ativo, created_at
+                )
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, true, NOW())
+                RETURNING id, nome, preco_normal as "valor", preco_minimo as "desconto", 
+                    parcelamento_padrao as "parcelas", duracao_minutos as "duracao", 
+                    descricao, pos_procedimento as "posProcedimento", 
+                    profissional_id as "profissionalId",
+                    profissional_ids as "profissionalIds",
+                    exige_sinal as "exigeSinal", valor_sinal as "valorSinal"
+            `,
+                Number(clinicaId),
+                validated.nome,
+                validated.valor,
+                validated.desconto ?? 0,
+                validated.parcelas ?? null,
+                validated.duracao ?? 0,
+                validated.descricao ?? null,
+                validated.posProcedimento ?? null,
+                validated.profissionalId ?? null,
+                JSON.stringify(validated.profissionalIds || []),
+                validated.exigeSinal ?? false,
+                validated.valorSinal ?? null,
+                validated.valorMin ?? null,
+                validated.valorMax ?? null,
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, true, NOW())
-            RETURNING id, nome, preco_normal as "valor", preco_minimo as "desconto", 
-                parcelamento_padrao as "parcelas", duracao_minutos as "duracao", 
-                descricao, pos_procedimento as "posProcedimento", 
-                profissional_id as "profissionalId",
-                profissional_ids as "profissionalIds",
-                exige_sinal as "exigeSinal", valor_sinal as "valorSinal"
-        `,
-            Number(clinicaId),
-            validated.nome,
-            validated.valor,
-            validated.desconto ?? 0,
-            validated.parcelas ?? null,
-            validated.duracao ?? 0,
-            validated.descricao ?? null,
-            validated.posProcedimento ?? null,
-            validated.profissionalId ?? null,
-            JSON.stringify(validated.profissionalIds || []),
-            validated.exigeSinal ?? false,
-            validated.valorSinal ?? null,
-            validated.valorMin ?? null,
-            validated.valorMax ?? null,
-        )
+            if (validated.traducoes) await juntarTraducoes(Number(clinicaId), `procedimento:${linhas[0].id}`, validated.traducoes, TRADUZIVEIS, tx)
+            return linhas
+        })
 
         return NextResponse.json({
             ...result[0],
@@ -224,6 +238,8 @@ export async function PUT(request: NextRequest) {
             veio('valorMax'),
             validated.valorMax ?? null,
         )
+
+        if (validated.traducoes) await juntarTraducoes(Number(clinicaId), `procedimento:${validated.id}`, validated.traducoes, TRADUZIVEIS)
 
         return NextResponse.json({ ok: true, id: validated.id })
     } catch (err) {

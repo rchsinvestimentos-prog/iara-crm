@@ -1,9 +1,12 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { Loader2, ChevronLeft, ChevronRight, Clock, Phone, Settings, CalendarDays, Link2, ExternalLink, CheckCircle2, XCircle, Plus, User, X, Filter } from 'lucide-react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { Loader2, ChevronLeft, ChevronRight, Clock, Phone, Settings, CalendarDays, Link2, ExternalLink, CheckCircle2, XCircle, Plus, User, X, Filter, Pencil } from 'lucide-react'
 import { useT } from '@/components/IdiomaProvider'
 import PendenciasDaAgenda from '@/components/PendenciasDaAgenda'
+import CampoFaixa from '@/components/CampoFaixa'
+import CampoWhatsapp from '@/components/CampoWhatsapp'
+import { andarNaAgenda, faixaCerta, lerFaixa, periodoDoMes, type ModoDaAgenda } from '@/lib/agenda/calculo'
 
 interface ProcedimentoProf {
     id: number
@@ -56,7 +59,9 @@ interface AgendaConfig {
     googleCalendarId: string | null
 }
 
-type ViewMode = 'mensal' | 'semanal' | 'diario'
+type ViewMode = ModoDaAgenda
+
+const CAMPOS_DE_HORARIO = ['horarioSemana', 'almocoSemana', 'horarioSabado', 'almocoSabado', 'horarioDomingo', 'almocoDomingo', 'horarioFeriado', 'almocoFeriado'] as const
 
 const STATUS_CORES: Record<string, string> = {
     confirmado: '#06D6A0',
@@ -80,23 +85,26 @@ const cardStyle = { backgroundColor: 'var(--bg-card)', border: '1px solid var(--
 
 /** AAAA-MM-DD no relógio do navegador (toISOString viraria o dia depois das 21h). */
 const chaveDoDia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+/** 'AAAA-MM-DD' → meia-noite no relógio do navegador. */
+const diaDaChave = (chave: string) => { const [a, m, d] = chave.slice(0, 10).split('-').map(Number); return new Date(a, m - 1, d) }
 
 export default function AgendaPage() {
     const { t, locale } = useT()
     const [agendamentos, setAgendamentos] = useState<Agendamento[]>([])
     const [profissionais, setProfissionais] = useState<Profissional[]>([])
     const [loading, setLoading] = useState(true)
-    const [mesAtual, setMesAtual] = useState(new Date())
+    // O mês e a semana na tela são sempre os do dia escolhido.
     const [diaSelecionado, setDiaSelecionado] = useState(new Date())
     const [viewMode, setViewMode] = useState<ViewMode>('mensal')
     const [filtroProf, setFiltroProf] = useState<string>('todos')
     const [configAberta, setConfigAberta] = useState(false)
     const [modalAberto, setModalAberto] = useState(false)
+    const [editando, setEditando] = useState<Agendamento | null>(null)
     const [config, setConfig] = useState<AgendaConfig>({
-        horarioSemana: '08:00 às 18:00',
-        almocoSemana: '12:00 às 13:00',
+        horarioSemana: '',
+        almocoSemana: '',
         atendeSabado: false,
-        horarioSabado: '08:00 às 12:00',
+        horarioSabado: '',
         almocoSabado: '',
         atendeDomingo: false,
         horarioDomingo: '',
@@ -108,37 +116,37 @@ export default function AgendaPage() {
         googleCalendarToken: null,
         googleCalendarId: null,
     })
+    // O que está gravado. null = ainda não carregou, e aí não se salva por cima.
+    const [configSalva, setConfigSalva] = useState<AgendaConfig | null>(null)
     const [savingConfig, setSavingConfig] = useState(false)
     const [aviso, setAviso] = useState('')
 
     // Fetch profissionais (rota correta com procedimentos inclusos)
     useEffect(() => {
         fetch('/api/clinica/profissionais')
-            .then(r => r.json())
+            .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
             .then(data => setProfissionais(data.profissionais || data || []))
-            .catch(() => {})
+            .catch(err => { console.error('[Agenda] profissionais:', err); setAviso('Não consegui carregar as profissionais. Atualize a página.') })
     }, [])
 
-    // Fetch agendamentos da nova API
+    // O mês na tela, com as semanas das pontas inteiras (a visão semanal atravessa a virada do mês).
+    const { de, ate } = periodoDoMes(chaveDoDia(diaSelecionado))
+    const ultimaBusca = useRef(0)
     const fetchAgendamentos = useCallback(() => {
-        const params = new URLSearchParams()
+        const params = new URLSearchParams({ dataInicio: de, dataFim: ate })
         if (filtroProf !== 'todos') params.set('profissionalId', filtroProf)
-
-        // Busca o mês inteiro
-        const inicio = new Date(mesAtual.getFullYear(), mesAtual.getMonth(), 1)
-        const fim = new Date(mesAtual.getFullYear(), mesAtual.getMonth() + 1, 0)
-        params.set('dataInicio', chaveDoDia(inicio))
-        params.set('dataFim', chaveDoDia(fim))
+        // Setas rápidas: a resposta de um mês que já saiu da tela não entra por cima.
+        const busca = ++ultimaBusca.current
 
         fetch(`/api/calendario?${params}`)
             .then(r => r.json())
             .then(data => {
                 if (!Array.isArray(data)) throw new Error('resposta inesperada')
-                setAgendamentos(data)
+                if (busca === ultimaBusca.current) setAgendamentos(data)
             })
-            .catch(() => { setAgendamentos([]); setAviso('Não consegui carregar a agenda. Atualize a página.') })
-            .finally(() => setLoading(false))
-    }, [mesAtual, filtroProf])
+            .catch(() => { if (busca === ultimaBusca.current) { setAgendamentos([]); setAviso('Não consegui carregar a agenda. Atualize a página.') } })
+            .finally(() => { if (busca === ultimaBusca.current) setLoading(false) })
+    }, [de, ate, filtroProf])
 
     useEffect(() => {
         setLoading(true)
@@ -148,31 +156,41 @@ export default function AgendaPage() {
     // Fetch clinica config
     useEffect(() => {
         fetch('/api/clinica')
-            .then(r => r.json())
+            .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
             .then(data => {
-                setConfig(prev => ({
-                    ...prev,
-                    horarioSemana: data.horarioSemana || prev.horarioSemana,
-                    almocoSemana: data.almocoSemana || prev.almocoSemana,
-                    atendeSabado: data.atendeSabado ?? prev.atendeSabado,
-                    horarioSabado: data.horarioSabado || prev.horarioSabado,
-                    almocoSabado: data.almocoSabado || prev.almocoSabado,
-                    atendeDomingo: data.atendeDomingo ?? prev.atendeDomingo,
-                    horarioDomingo: data.horarioDomingo || prev.horarioDomingo,
-                    almocoDomingo: data.almocoDomingo || prev.almocoDomingo,
-                    atendeFeriado: data.atendeFeriado ?? prev.atendeFeriado,
-                    horarioFeriado: data.horarioFeriado || prev.horarioFeriado,
-                    almocoFeriado: data.almocoFeriado || prev.almocoFeriado,
-                    intervaloAtendimento: data.intervaloAtendimento ?? prev.intervaloAtendimento,
+                const gravada: AgendaConfig = {
+                    horarioSemana: data.horarioSemana || '',
+                    almocoSemana: data.almocoSemana || '',
+                    atendeSabado: !!data.atendeSabado,
+                    horarioSabado: data.horarioSabado || '',
+                    almocoSabado: data.almocoSabado || '',
+                    atendeDomingo: !!data.atendeDomingo,
+                    horarioDomingo: data.horarioDomingo || '',
+                    almocoDomingo: data.almocoDomingo || '',
+                    atendeFeriado: !!data.atendeFeriado,
+                    horarioFeriado: data.horarioFeriado || '',
+                    almocoFeriado: data.almocoFeriado || '',
+                    intervaloAtendimento: data.intervaloAtendimento ?? 15,
                     googleCalendarToken: data.googleCalendarToken || null,
                     googleCalendarId: data.googleCalendarId || null,
-                }))
+                }
+                setConfig(gravada)
+                setConfigSalva(gravada)
             })
-            .catch(() => {})
+            .catch(err => { console.error('[Agenda] configuração:', err); setAviso('Não consegui carregar o horário de atendimento. Atualize a página.') })
     }, [])
 
     // Save config
     const salvarConfig = async () => {
+        if (!configSalva) return
+        if (CAMPOS_DE_HORARIO.some(c => config[c] && config[c] !== configSalva[c] && !faixaCerta(config[c]))) {
+            setAviso(t('Há um horário incompleto. Confira o que está em vermelho.'))
+            return
+        }
+        if ((config.atendeSabado && !config.horarioSabado) || (config.atendeDomingo && !config.horarioDomingo)) {
+            setAviso(t('Preencha o horário dos dias em que a clínica atende.'))
+            return
+        }
         setSavingConfig(true)
         try {
             const res = await fetch('/api/clinica', {
@@ -193,7 +211,12 @@ export default function AgendaPage() {
                     intervaloAtendimento: config.intervaloAtendimento,
                 }),
             })
-            setAviso(res.ok ? '' : 'Não consegui salvar o horário de atendimento. Tente de novo.')
+            if (res.ok) { setConfigSalva(config); setAviso('') }
+            else {
+                const { error } = await res.json().catch(() => ({ error: '' }))
+                // 400 = o servidor disse o que corrigir; tentar de novo não resolve.
+                setAviso(res.status === 400 && error ? error : 'Não consegui salvar o horário de atendimento. Tente de novo.')
+            }
         } catch { setAviso('Erro de conexão') }
         setSavingConfig(false)
     }
@@ -214,11 +237,10 @@ export default function AgendaPage() {
     }
 
     // Calendar helpers
-    const ano = mesAtual.getFullYear()
-    const mes = mesAtual.getMonth()
+    const ano = diaSelecionado.getFullYear()
+    const mes = diaSelecionado.getMonth()
     const primeiroDia = new Date(ano, mes, 1).getDay()
     const totalDias = new Date(ano, mes + 1, 0).getDate()
-    const nomeMes = mesAtual.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
     // Dom, Seg, ... no idioma do painel (1/1/2023 foi domingo)
     const diasSemana = Array.from({ length: 7 }, (_, i) => {
         const s = new Date(2023, 0, 1 + i).toLocaleDateString(locale, { weekday: 'short' }).replace('.', '').slice(0, 3)
@@ -229,30 +251,11 @@ export default function AgendaPage() {
     const isHoje = (dia: number) => hoje.getFullYear() === ano && hoje.getMonth() === mes && hoje.getDate() === dia
     const isDiaSel = (dia: number) => diaSelecionado.getFullYear() === ano && diaSelecionado.getMonth() === mes && diaSelecionado.getDate() === dia
 
-    // Parseia a data do agendamento sem converter timezone (evita rollback UTC→BRT)
-    const parseDateLocal = (dataStr: string): Date => {
-        const iso = dataStr.split('T')[0] // 'YYYY-MM-DD'
-        const [y, m, d] = iso.split('-').map(Number)
-        return new Date(y, m - 1, d) // meia-noite local, sem UTC
-    }
+    // Compara pela data escrita, sem converter fuso (evita virar o dia anterior no Brasil)
+    const getAgendDia = (date: Date) => agendamentos.filter(a => String(a.data).slice(0, 10) === chaveDoDia(date))
+    const getAgendDiaNum = (dia: number) => getAgendDia(new Date(ano, mes, dia))
 
-    const getAgendDia = (date: Date) => {
-        return agendamentos.filter(a => {
-            const d = parseDateLocal(a.data)
-            return d.getFullYear() === date.getFullYear() && d.getMonth() === date.getMonth() && d.getDate() === date.getDate()
-        })
-    }
-
-    const getAgendDiaNum = (dia: number) => {
-        return agendamentos.filter(a => {
-            const d = parseDateLocal(a.data)
-            return d.getFullYear() === ano && d.getMonth() === mes && d.getDate() === dia
-        })
-    }
-
-    const navMes = (dir: number) => {
-        setMesAtual(new Date(ano, mes + dir, 1))
-    }
+    const andar = (sentido: number) => setDiaSelecionado(diaDaChave(andarNaAgenda(chaveDoDia(diaSelecionado), viewMode, sentido)))
 
     const selectDay = (dia: number) => {
         setDiaSelecionado(new Date(ano, mes, dia))
@@ -269,6 +272,16 @@ export default function AgendaPage() {
     }
 
     const agendDiaSel = getAgendDia(diaSelecionado)
+    const semana = getWeekDays()
+    const diaEMes = (d: Date) => d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
+    const tituloDoPeriodo = viewMode === 'mensal' ? diaSelecionado.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
+        : viewMode === 'semanal' ? `${diaEMes(semana[0])} – ${diaEMes(semana[6])}` : diaEMes(diaSelecionado)
+    const naTela = viewMode === 'diario' ? agendDiaSel : viewMode === 'semanal' ? semana.flatMap(getAgendDia)
+        : agendamentos.filter(a => String(a.data).startsWith(chaveDoDia(diaSelecionado).slice(0, 7)))
+    const horarioIlegivel = !!configSalva && [
+        configSalva.horarioSemana, configSalva.almocoSemana, configSalva.atendeSabado && configSalva.horarioSabado,
+        configSalva.atendeDomingo && configSalva.horarioDomingo, configSalva.atendeFeriado && configSalva.horarioFeriado,
+    ].some(h => h && !lerFaixa(h))
     const googleConectado = !!config.googleCalendarToken
 
     // Build calendar grid
@@ -294,7 +307,7 @@ export default function AgendaPage() {
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>{t('Agenda')} 🗓</h1>
                     <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-                        {t(agendamentos.length !== 1 ? '{n} agendamentos' : '{n} agendamento', { n: agendamentos.length })} {filtroProf !== 'todos' ? `• ${profissionais.find(p => p.id === filtroProf)?.nome}` : ''}
+                        {t(naTela.length !== 1 ? '{n} agendamentos' : '{n} agendamento', { n: naTela.length })} {filtroProf !== 'todos' ? `• ${profissionais.find(p => p.id === filtroProf)?.nome}` : ''}
                     </p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -341,12 +354,12 @@ export default function AgendaPage() {
                             </button>
                         ))}
                     </div>
-                    {/* Month nav */}
-                    <button onClick={() => navMes(-1)} className="p-2 rounded-xl transition-all hover:opacity-70" style={cardStyle}>
+                    {/* Setas: andam um mês, uma semana ou um dia, conforme a visão */}
+                    <button onClick={() => andar(-1)} aria-label={t('Anterior')} className="p-2 rounded-xl transition-all hover:opacity-70" style={cardStyle}>
                         <ChevronLeft size={16} style={{ color: 'var(--text-muted)' }} />
                     </button>
-                    <span className="text-[13px] font-semibold px-2 capitalize min-w-[140px] text-center" style={{ color: 'var(--text-primary)' }}>{nomeMes}</span>
-                    <button onClick={() => navMes(1)} className="p-2 rounded-xl transition-all hover:opacity-70" style={cardStyle}>
+                    <span className="text-[13px] font-semibold px-2 capitalize min-w-[140px] text-center" style={{ color: 'var(--text-primary)' }}>{tituloDoPeriodo}</span>
+                    <button onClick={() => andar(1)} aria-label={t('Próximo')} className="p-2 rounded-xl transition-all hover:opacity-70" style={cardStyle}>
                         <ChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
                     </button>
                 </div>
@@ -402,7 +415,7 @@ export default function AgendaPage() {
             {viewMode === 'semanal' && (
                 <div className="rounded-2xl overflow-hidden mb-6" style={cardStyle}>
                     <div className="grid grid-cols-7">
-                        {getWeekDays().map(d => {
+                        {semana.map(d => {
                             const dayAgend = getAgendDia(d)
                             const isSel = d.toDateString() === diaSelecionado.toDateString()
                             const isToday = d.toDateString() === hoje.toDateString()
@@ -438,14 +451,14 @@ export default function AgendaPage() {
             {viewMode === 'diario' && (
                 <div className="rounded-2xl p-4 mb-6" style={cardStyle}>
                     <div className="flex items-center justify-between mb-4">
-                        <button onClick={() => setDiaSelecionado(new Date(diaSelecionado.getFullYear(), diaSelecionado.getMonth(), diaSelecionado.getDate() - 1))}
+                        <button onClick={() => andar(-1)} aria-label={t('Anterior')}
                             className="p-2 rounded-xl hover:opacity-70" style={cardStyle}>
                             <ChevronLeft size={16} style={{ color: 'var(--text-muted)' }} />
                         </button>
                         <h3 className="text-[15px] font-semibold capitalize" style={{ color: 'var(--text-primary)' }}>
                             {diaSelecionado.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}
                         </h3>
-                        <button onClick={() => setDiaSelecionado(new Date(diaSelecionado.getFullYear(), diaSelecionado.getMonth(), diaSelecionado.getDate() + 1))}
+                        <button onClick={() => andar(1)} aria-label={t('Próximo')}
                             className="p-2 rounded-xl hover:opacity-70" style={cardStyle}>
                             <ChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
                         </button>
@@ -458,7 +471,7 @@ export default function AgendaPage() {
                     ) : (
                         <div className="space-y-2">
                             {agendDiaSel.map(ag => (
-                                <AgendamentoCard key={ag.id} ag={ag} onStatus={mudarStatus} />
+                                <AgendamentoCard key={ag.id} ag={ag} onStatus={mudarStatus} onEditar={setEditando} />
                             ))}
                         </div>
                     )}
@@ -483,7 +496,7 @@ export default function AgendaPage() {
                                 </p>
                             </div>
                         ) : (
-                            agendDiaSel.map(ag => <AgendamentoCard key={ag.id} ag={ag} onStatus={mudarStatus} />)
+                            agendDiaSel.map(ag => <AgendamentoCard key={ag.id} ag={ag} onStatus={mudarStatus} onEditar={setEditando} />)
                         )}
                     </div>
                 </div>
@@ -546,20 +559,21 @@ export default function AgendaPage() {
                     <ChevronRight size={14} className={`transition-transform duration-300 ${configAberta ? 'rotate-90' : ''}`} style={{ color: 'var(--text-muted)' }} />
                 </button>
 
+                {horarioIlegivel && <p role="alert" className="px-4 pb-3 text-[12px] text-red-400">{t('Há um horário de atendimento que a agenda não entende. Abra aqui e corrija.')}</p>}
                 {configAberta && (
                     <div className="p-4 pt-0 space-y-4">
                         <div className="h-px" style={{ backgroundColor: 'var(--border-subtle)' }} />
 
                         <div>
                             <label className="text-[11px] font-semibold uppercase tracking-wider mb-1 block" style={{ color: 'var(--text-muted)' }}>{t('Horário de atendimento (Seg-Sex)')}</label>
-                            <input type="text" value={config.horarioSemana} onChange={e => setConfig(p => ({ ...p, horarioSemana: e.target.value }))}
-                                className="w-full px-3 py-2 rounded-xl text-[13px]" style={{ ...cardStyle, color: 'var(--text-primary)' }} placeholder={t('Ex: 08:00 às 18:00')} />
+                            <CampoFaixa rotulo={t('Horário de atendimento (Seg-Sex)')} value={config.horarioSemana} onChange={v => setConfig(p => ({ ...p, horarioSemana: v }))}
+                                inputClassName="flex-1 min-w-0 px-3 py-2 rounded-xl text-[13px]" style={{ ...cardStyle, color: 'var(--text-primary)' }} />
                         </div>
 
                         <div>
                             <label className="text-[11px] font-semibold uppercase tracking-wider mb-1 block" style={{ color: 'var(--text-muted)' }}>{t('Horário de almoço (Seg-Sex)')}</label>
-                            <input type="text" value={config.almocoSemana} onChange={e => setConfig(p => ({ ...p, almocoSemana: e.target.value }))}
-                                className="w-full px-3 py-2 rounded-xl text-[13px]" style={{ ...cardStyle, color: 'var(--text-primary)' }} placeholder={t('Ex: 12:00 às 13:00')} />
+                            <CampoFaixa rotulo={t('Horário de almoço (Seg-Sex)')} value={config.almocoSemana} onChange={v => setConfig(p => ({ ...p, almocoSemana: v }))}
+                                inputClassName="flex-1 min-w-0 px-3 py-2 rounded-xl text-[13px]" style={{ ...cardStyle, color: 'var(--text-primary)' }} />
                         </div>
 
                         <div>
@@ -577,8 +591,8 @@ export default function AgendaPage() {
                             </label>
                         </div>
                         {config.atendeSabado && (
-                            <div className="ml-6"><input type="text" value={config.horarioSabado} onChange={e => setConfig(p => ({ ...p, horarioSabado: e.target.value }))}
-                                className="w-full px-3 py-2 rounded-xl text-[12px]" style={{ ...cardStyle, color: 'var(--text-primary)' }} placeholder={t('Horário do sábado')} /></div>
+                            <div className="ml-6"><CampoFaixa rotulo={t('Horário do sábado')} value={config.horarioSabado} onChange={v => setConfig(p => ({ ...p, horarioSabado: v }))}
+                                inputClassName="flex-1 min-w-0 px-3 py-2 rounded-xl text-[13px]" style={{ ...cardStyle, color: 'var(--text-primary)' }} /></div>
                         )}
 
                         <div className="flex items-center gap-3">
@@ -588,8 +602,8 @@ export default function AgendaPage() {
                             </label>
                         </div>
                         {config.atendeDomingo && (
-                            <div className="ml-6"><input type="text" value={config.horarioDomingo} onChange={e => setConfig(p => ({ ...p, horarioDomingo: e.target.value }))}
-                                className="w-full px-3 py-2 rounded-xl text-[12px]" style={{ ...cardStyle, color: 'var(--text-primary)' }} placeholder={t('Horário do domingo')} /></div>
+                            <div className="ml-6"><CampoFaixa rotulo={t('Horário do domingo')} value={config.horarioDomingo} onChange={v => setConfig(p => ({ ...p, horarioDomingo: v }))}
+                                inputClassName="flex-1 min-w-0 px-3 py-2 rounded-xl text-[13px]" style={{ ...cardStyle, color: 'var(--text-primary)' }} /></div>
                         )}
 
                         <div className="flex items-center gap-3">
@@ -599,12 +613,12 @@ export default function AgendaPage() {
                             </label>
                         </div>
                         {config.atendeFeriado && (
-                            <div className="ml-6"><input type="text" value={config.horarioFeriado} onChange={e => setConfig(p => ({ ...p, horarioFeriado: e.target.value }))}
-                                className="w-full px-3 py-2 rounded-xl text-[12px]" style={{ ...cardStyle, color: 'var(--text-primary)' }} placeholder={t('Horário dos feriados')} /></div>
+                            <div className="ml-6"><CampoFaixa rotulo={t('Horário dos feriados')} value={config.horarioFeriado} onChange={v => setConfig(p => ({ ...p, horarioFeriado: v }))}
+                                inputClassName="flex-1 min-w-0 px-3 py-2 rounded-xl text-[13px]" style={{ ...cardStyle, color: 'var(--text-primary)' }} /></div>
                         )}
 
                         <div className="pt-2">
-                            <button onClick={salvarConfig} disabled={savingConfig}
+                            <button onClick={salvarConfig} disabled={savingConfig || !configSalva}
                                 className="px-5 py-2 rounded-xl text-[12px] font-semibold transition-all hover:opacity-80 disabled:opacity-50"
                                 style={{ backgroundColor: '#D99773', color: '#FFF' }}>
                                 {savingConfig ? t('Salvando...') : t('Salvar configurações')}
@@ -614,13 +628,18 @@ export default function AgendaPage() {
                 )}
             </div>
 
-            {/* Modal — Novo Agendamento */}
-            {modalAberto && (
-                <NovoAgendamentoModal
+            {/* Modal — novo agendamento ou mudança em um que já existe */}
+            {(modalAberto || editando) && (
+                <AgendamentoModal
+                    ag={editando}
                     profissionais={profissionais}
                     diaSelecionado={diaSelecionado}
-                    onClose={() => setModalAberto(false)}
-                    onCriado={avisoDoServidor => { setModalAberto(false); setAviso(avisoDoServidor); fetchAgendamentos() }}
+                    onClose={() => { setModalAberto(false); setEditando(null) }}
+                    onSalvo={(avisoDoServidor, data) => {
+                        setModalAberto(false); setEditando(null); setAviso(avisoDoServidor)
+                        fetchAgendamentos()
+                        if (data) setDiaSelecionado(diaDaChave(data))
+                    }}
                 />
             )}
         </div>
@@ -630,7 +649,7 @@ export default function AgendaPage() {
 // ==========================================
 // Card de agendamento com botões de status
 // ==========================================
-function AgendamentoCard({ ag, onStatus }: { ag: Agendamento; onStatus: (ag: Agendamento, status: string) => void }) {
+function AgendamentoCard({ ag, onStatus, onEditar }: { ag: Agendamento; onStatus: (ag: Agendamento, status: string) => void; onEditar: (ag: Agendamento) => void }) {
     const { t } = useT()
     const [menuAberto, setMenuAberto] = useState(false)
 
@@ -659,6 +678,12 @@ function AgendamentoCard({ ag, onStatus }: { ag: Agendamento; onStatus: (ag: Age
                     </div>
                 )}
             </div>
+            {['pendente', 'confirmado', 'realizado'].includes(ag.status) && (
+                <button onClick={() => onEditar(ag)} aria-label={t('Editar agendamento de {nome}', { nome: ag.nomePaciente })} title={t('Editar')}
+                    className="p-1.5 rounded-lg hover:opacity-70 transition-all" style={cardStyle}>
+                    <Pencil size={13} style={{ color: 'var(--text-muted)' }} />
+                </button>
+            )}
             {/* Status badge + menu */}
             <div className="relative">
                 <button
@@ -689,46 +714,75 @@ function AgendamentoCard({ ag, onStatus }: { ag: Agendamento; onStatus: (ag: Age
 }
 
 // ==========================================
-// Modal — Novo Agendamento
+// Modal — novo agendamento, ou mudança em um que já existe (`ag`)
 // ==========================================
-function NovoAgendamentoModal({ profissionais, diaSelecionado, onClose, onCriado }: {
+function AgendamentoModal({ ag, profissionais, diaSelecionado, onClose, onSalvo }: {
+    ag: Agendamento | null
     profissionais: Profissional[]
     diaSelecionado: Date
     onClose: () => void
-    onCriado: (aviso: string) => void
+    /** `data` = o dia em que a consulta ficou, para a agenda abrir nele. */
+    onSalvo: (aviso: string, data?: string) => void
 }) {
     const { t } = useT()
     const [form, setForm] = useState({
-        profissionalId: profissionais[0]?.id || '',
-        nomePaciente: '',
+        profissionalId: ag?.profissionalId || profissionais[0]?.id || '',
+        nomePaciente: ag?.nomePaciente || '',
         telefone: '',
-        procedimento: '',
-        data: chaveDoDia(diaSelecionado),
-        horario: '09:00',
-        duracao: 30,
-        observacao: '',
+        procedimento: ag?.procedimento || '',
+        data: ag ? String(ag.data).slice(0, 10) : chaveDoDia(diaSelecionado),
+        horario: ag?.horario || '09:00',
+        duracao: ag?.duracao || 30,
+        observacao: ag?.observacao || '',
     })
     const [salvando, setSalvando] = useState(false)
     const [erro, setErro] = useState('')
+    // Dia fechado ou horário que já passou: o servidor pergunta antes de gravar.
+    const [confirmar, setConfirmar] = useState(false)
     const [sugestoes, setSugestoes] = useState<{ data: string; horarios: string[] }[]>([])
 
+    // Mudou qualquer coisa: a resposta anterior do servidor não vale mais.
+    const mudar = (parte: Partial<typeof form>) => { setForm(p => ({ ...p, ...parte })); setErro(''); setConfirmar(false); setSugestoes([]) }
+
+    const antes = ag && {
+        status: ag.status, data: String(ag.data).slice(0, 10), horario: ag.horario, duracao: ag.duracao,
+        profissionalId: ag.profissionalId, procedimento: ag.procedimento, observacao: ag.observacao,
+    }
+    const trocouHorario = !!antes && (form.data !== antes.data || form.horario !== antes.horario || form.profissionalId !== antes.profissionalId)
+
     const salvar = async () => {
-        if (!form.nomePaciente || !form.telefone || !form.procedimento) {
-            setErro('Preencha nome, telefone e procedimento')
+        if (!form.procedimento.trim() || (!ag && (!form.nomePaciente.trim() || !form.telefone))) {
+            setErro(ag ? 'Preencha o procedimento' : 'Preencha nome, telefone e procedimento')
             return
         }
+        if (!form.data || !form.horario) { setErro('Confira a data e o horário'); return }
+        if (!(form.duracao >= 1)) { setErro('Confira a duração'); return }
+        // Na mudança vai só o que mudou, com o que estava na tela: se outra pessoa mexeu antes, o servidor avisa.
+        const mudancas = antes && {
+            ...(form.profissionalId !== antes.profissionalId ? { profissionalId: form.profissionalId } : {}),
+            ...(form.procedimento !== antes.procedimento ? { procedimento: form.procedimento } : {}),
+            ...(form.data !== antes.data ? { data: form.data } : {}),
+            ...(form.horario !== antes.horario ? { horario: form.horario } : {}),
+            ...(form.duracao !== antes.duracao ? { duracao: form.duracao } : {}),
+            ...(form.observacao !== (antes.observacao || '') ? { observacao: form.observacao || null } : {}),
+        }
+        if (mudancas && !Object.keys(mudancas).length) { onClose(); return }
         setSalvando(true)
         setErro('')
         setSugestoes([])
         try {
             const res = await fetch('/api/calendario', {
-                method: 'POST',
+                method: ag ? 'PATCH' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(form)
+                body: JSON.stringify({ ...(ag ? { id: ag.id, visto: antes, ...mudancas } : form), confirmado: confirmar }),
             })
             const data = await res.json()
-            if (res.ok) onCriado(data.aviso || '')
-            else { setErro(data.error || 'Erro ao criar'); setSugestoes(data.sugestoes || []) }
+            if (res.ok) { onSalvo(data.aviso || '', form.data); return }
+            // Sem motivo ou 'mudou' numa mudança: o que está neste formulário já não é o que está gravado.
+            if (ag && res.status === 409 && (!data.motivo || data.motivo === 'mudou')) { onSalvo(data.error); return }
+            setErro(data.error || (ag ? 'Não consegui mudar o agendamento. Tente de novo.' : 'Erro ao criar'))
+            setConfirmar(!!data.precisaConfirmar)
+            setSugestoes(data.sugestoes || [])
         } catch {
             setErro('Erro de conexão')
         }
@@ -741,33 +795,38 @@ function NovoAgendamentoModal({ profissionais, diaSelecionado, onClose, onCriado
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
             <div className="w-full max-w-md rounded-2xl p-6 mx-4 max-h-[90vh] overflow-y-auto" style={{ backgroundColor: 'var(--bg-card)' }}>
                 <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-[16px] font-bold" style={{ color: 'var(--text-primary)' }}>{t('Novo Agendamento')}</h2>
-                    <button onClick={onClose} className="p-1 rounded-lg hover:opacity-70"><X size={18} style={{ color: 'var(--text-muted)' }} /></button>
+                    <h2 className="text-[16px] font-bold" style={{ color: 'var(--text-primary)' }}>{ag ? t('Editar agendamento') : t('Novo Agendamento')}</h2>
+                    <button onClick={onClose} aria-label={t('Fechar')} className="p-1 rounded-lg hover:opacity-70"><X size={18} style={{ color: 'var(--text-muted)' }} /></button>
                 </div>
 
                 <div className="space-y-3">
                     {/* Profissional */}
                     <div>
                         <label className="text-[11px] font-semibold uppercase tracking-wider mb-1 block" style={{ color: 'var(--text-muted)' }}>{t('Profissional')}</label>
-                        <select value={form.profissionalId} onChange={e => setForm(p => ({ ...p, profissionalId: e.target.value }))}
+                        <select value={form.profissionalId} onChange={e => mudar({ profissionalId: e.target.value })}
                             className="w-full px-3 py-2 rounded-xl text-[13px]" style={inputStyle}>
+                            {ag && !profissionais.some(p => p.id === ag.profissionalId) && <option value={ag.profissionalId}>{ag.profissional?.nome}</option>}
                             {profissionais.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
                         </select>
                     </div>
 
+                    {ag ? (
+                        <p className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>{ag.nomePaciente}{ag.telefone ? ` · ${ag.telefone}` : ''}</p>
+                    ) : <>
                     {/* Nome */}
                     <div>
                         <label className="text-[11px] font-semibold uppercase tracking-wider mb-1 block" style={{ color: 'var(--text-muted)' }}>{t('Nome da paciente')} *</label>
-                        <input type="text" value={form.nomePaciente} onChange={e => setForm(p => ({ ...p, nomePaciente: e.target.value }))}
+                        <input type="text" value={form.nomePaciente} onChange={e => mudar({ nomePaciente: e.target.value })}
                             className="w-full px-3 py-2 rounded-xl text-[13px]" style={inputStyle} placeholder={t('Ex: Maria Silva')} />
                     </div>
 
                     {/* Telefone */}
                     <div>
                         <label className="text-[11px] font-semibold uppercase tracking-wider mb-1 block" style={{ color: 'var(--text-muted)' }}>WhatsApp *</label>
-                        <input type="tel" value={form.telefone} onChange={e => setForm(p => ({ ...p, telefone: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-xl text-[13px]" style={inputStyle} placeholder={t('Ex: 41 99520-7443')} />
+                        <CampoWhatsapp value={form.telefone} onChange={telefone => mudar({ telefone })}
+                            inputClassName="w-full min-w-0 px-3 py-2 rounded-xl text-[13px]" style={inputStyle} placeholder={t('Ex: 41 99520-7443')} />
                     </div>
+                    </>}
 
                     {/* Procedimento — select dinâmico com procedimentos do profissional */}
                     <div>
@@ -779,14 +838,15 @@ function NovoAgendamentoModal({ profissionais, diaSelecionado, onClose, onCriado
                                 <select value={form.procedimento} onChange={e => {
                                     const nome = e.target.value
                                     const proc = procs.find(pp => pp.nome === nome)
-                                    setForm(p => ({ ...p, procedimento: nome, duracao: proc?.duracao || p.duracao }))
+                                    mudar({ procedimento: nome, duracao: proc?.duracao || form.duracao })
                                 }}
                                     className="w-full px-3 py-2 rounded-xl text-[13px]" style={inputStyle}>
                                     <option value="">{t('Selecione...')}</option>
+                                    {form.procedimento && !procs.some(pp => pp.nome === form.procedimento) && <option value={form.procedimento}>{form.procedimento}</option>}
                                     {procs.map(pp => <option key={pp.id} value={pp.nome}>{pp.nome} — R$ {Number(pp.valor).toFixed(0)}</option>)}
                                 </select>
                             ) : (
-                                <input type="text" value={form.procedimento} onChange={e => setForm(p => ({ ...p, procedimento: e.target.value }))}
+                                <input type="text" value={form.procedimento} onChange={e => mudar({ procedimento: e.target.value })}
                                     className="w-full px-3 py-2 rounded-xl text-[13px]" style={inputStyle} placeholder={t('Ex: Botox')} />
                             )
                         })()}
@@ -796,12 +856,12 @@ function NovoAgendamentoModal({ profissionais, diaSelecionado, onClose, onCriado
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className="text-[11px] font-semibold uppercase tracking-wider mb-1 block" style={{ color: 'var(--text-muted)' }}>{t('Data')}</label>
-                            <input type="date" value={form.data} onChange={e => setForm(p => ({ ...p, data: e.target.value }))}
+                            <input type="date" value={form.data} onChange={e => mudar({ data: e.target.value })}
                                 className="w-full px-3 py-2 rounded-xl text-[13px]" style={inputStyle} />
                         </div>
                         <div>
                             <label className="text-[11px] font-semibold uppercase tracking-wider mb-1 block" style={{ color: 'var(--text-muted)' }}>{t('Horário')}</label>
-                            <input type="time" value={form.horario} onChange={e => setForm(p => ({ ...p, horario: e.target.value }))}
+                            <input type="time" value={form.horario} onChange={e => mudar({ horario: e.target.value })}
                                 className="w-full px-3 py-2 rounded-xl text-[13px]" style={inputStyle} />
                         </div>
                     </div>
@@ -809,23 +869,24 @@ function NovoAgendamentoModal({ profissionais, diaSelecionado, onClose, onCriado
                     {/* Duração */}
                     <div>
                         <label className="text-[11px] font-semibold uppercase tracking-wider mb-1 block" style={{ color: 'var(--text-muted)' }}>{t('Duração (min)')}</label>
-                        <input type="number" value={form.duracao} onChange={e => setForm(p => ({ ...p, duracao: Number(e.target.value) }))}
+                        <input type="number" value={form.duracao} onChange={e => mudar({ duracao: Number(e.target.value) })}
                             className="w-24 px-3 py-2 rounded-xl text-[13px]" style={inputStyle} min={5} max={480} />
                     </div>
 
                     {/* Observação */}
                     <div>
                         <label className="text-[11px] font-semibold uppercase tracking-wider mb-1 block" style={{ color: 'var(--text-muted)' }}>{t('Observação')}</label>
-                        <textarea value={form.observacao} onChange={e => setForm(p => ({ ...p, observacao: e.target.value }))}
+                        <textarea value={form.observacao} onChange={e => mudar({ observacao: e.target.value })}
                             className="w-full px-3 py-2 rounded-xl text-[13px] min-h-[60px]" style={inputStyle} placeholder={t('Notas internas...')} />
                     </div>
 
-                    {erro && <p className="text-[11px] text-red-400">{t(erro)}</p>}
+                    {trocouHorario && <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('A paciente não recebe mensagem desta mudança. Avise você o novo horário.')}</p>}
+                    {erro && <p role="alert" className="text-[11px] text-red-400">{t(erro)}</p>}
                     {sugestoes.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('Livres mais perto:')}</span>
                             {sugestoes.flatMap(d => d.horarios.map(h => (
-                                <button key={d.data + h} type="button" onClick={() => { setForm(p => ({ ...p, data: d.data, horario: h })); setErro(''); setSugestoes([]) }}
+                                <button key={d.data + h} type="button" onClick={() => mudar({ data: d.data, horario: h })}
                                     className="px-2.5 py-1 rounded-full text-[11px] font-medium" style={{ backgroundColor: '#D9977320', color: '#D99773' }}>
                                     {d.data.slice(8)}/{d.data.slice(5, 7)} {h}
                                 </button>
@@ -836,7 +897,7 @@ function NovoAgendamentoModal({ profissionais, diaSelecionado, onClose, onCriado
                     <button onClick={salvar} disabled={salvando}
                         className="w-full py-2.5 rounded-xl text-[13px] font-semibold transition-all hover:opacity-80 disabled:opacity-50"
                         style={{ backgroundColor: '#D99773', color: '#FFF' }}>
-                        {salvando ? t('Criando...') : `✓ ${t('Criar Agendamento')}`}
+                        {salvando ? t(ag ? 'Salvando...' : 'Criando...') : confirmar ? t('Gravar assim mesmo') : `✓ ${ag ? t('Salvar mudanças') : t('Criar Agendamento')}`}
                     </button>
                 </div>
             </div>

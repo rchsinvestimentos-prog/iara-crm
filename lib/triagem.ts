@@ -338,7 +338,7 @@ async function lembrarUm(clinicaId: number, contatoId: number, motivo: string): 
     }
 
     const clinica = await prisma.clinica.findFirst({ where: { id: clinicaId } }) as DadosClinica | null
-    const contato = await prisma.contato.findFirst({ where: { id: contatoId, clinicaId } })
+    const contato = await prisma.contato.findFirst({ where: { id: contatoId, clinicaId }, select: { id: true, nome: true, telefone: true } })
     if (!clinica || !contato) {
         console.warn(`[Triagem] Contato ${contatoId} ou clínica ${clinicaId} não existe mais — pendência apagada`)
         await prisma.$executeRaw`DELETE FROM triagem_pendencia WHERE clinica_id = ${clinicaId} AND contato_id = ${contatoId}`
@@ -387,7 +387,7 @@ async function avisarSeExpirou(clinicaId: number, contatoId: number) {
     const n = velhas[0]?.n ?? 0
     if (n === 0) return
     const clinica = await prisma.clinica.findFirst({ where: { id: clinicaId } }) as DadosClinica | null
-    const contato = await prisma.contato.findFirst({ where: { id: contatoId, clinicaId } })
+    const contato = await prisma.contato.findFirst({ where: { id: contatoId, clinicaId }, select: { id: true, nome: true, telefone: true } })
     if (!clinica || !contato) return
     console.warn(`[Triagem] ${n} foto(s) de ${contato.telefone} passaram de 7 dias sem decisão — saem da lista`)
     await mandarParaDoutora(clinica, `📷 ${n === 1 ? '1 foto' : `${n} fotos`} de ${contato.nome || contato.telefone} ficaram 7 dias sem análise e saíram da lista de lembretes. Se ainda precisar responder, abra a conversa dela no painel.`)

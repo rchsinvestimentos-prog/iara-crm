@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { horarioQueNaoEntendi } from '@/lib/agenda/calculo'
 
 // Limites por plano (Equipe é feature P3+)
 function getMaxProfissionais(plano: string | null | undefined, nivel: number): number {
@@ -206,53 +207,28 @@ export async function PUT(req: NextRequest) {
             return NextResponse.json({ error: 'Profissional não encontrado' }, { status: 404 })
         }
 
-        // Update via SQL raw
-        await prisma.$executeRawUnsafe(`
-            UPDATE profissionais SET
-                nome = COALESCE($2, nome),
-                tratamento = $3,
-                bio = $4,
-                especialidade = $5,
-                diferenciais = $6,
-                whatsapp = $7,
-                cursos = COALESCE($8::jsonb, cursos),
-                redes_sociais_prof = COALESCE($9::jsonb, redes_sociais_prof),
-                horario_semana = $10,
-                almoco_semana = $11,
-                atende_sabado = COALESCE($12, atende_sabado),
-                horario_sabado = $13,
-                atende_domingo = COALESCE($14, atende_domingo),
-                horario_domingo = $15,
-                intervalo_atendimento = $16,
-                link_agendamento = $17,
-                foto_url = $18,
-                chave_pix = $19,
-                link_pagamento = $20,
-                ausencias = COALESCE($21::jsonb, ausencias)
-            WHERE id = $1
-        `,
-            body.id,
-            body.nome || null,
-            body.tratamento ?? null,
-            body.bio ?? null,
-            body.especialidade ?? null,
-            body.diferenciais ?? null,
-            body.whatsapp ?? null,
-            body.cursos ? JSON.stringify(body.cursos) : null,
-            body.redesSociais ? JSON.stringify(body.redesSociais) : null,
-            body.horarioSemana ?? null,
-            body.almocoSemana ?? null,
-            body.atendeSabado ?? null,
-            body.horarioSabado ?? null,
-            body.atendeDomingo ?? null,
-            body.horarioDomingo ?? null,
-            body.intervaloAtendimento ?? null,
-            body.linkAgendamento || null,
-            body.fotoUrl ?? null,
-            body.chavePix ?? null,
-            body.linkPagamento ?? null,
-            body.ausencias ? JSON.stringify(body.ausencias) : null,
-        )
+        const naoEntendi = horarioQueNaoEntendi(body, await prisma.profissional.findUnique({ where: { id: body.id } }))
+        if (naoEntendi) return NextResponse.json({ error: naoEntendi }, { status: 400 })
+
+        // Só grava o que veio no corpo. A tela da Equipe não manda horário, almoço, intervalo nem PIX, e o UPDATE
+        // punha vazio em todos eles: editar o nome apagava os horários próprios da profissional.
+        const veio = (campo: string) => Object.prototype.hasOwnProperty.call(body, campo)
+        const opcionais = [
+            'tratamento', 'bio', 'especialidade', 'diferenciais', 'whatsapp', 'horarioSemana', 'almocoSemana', 'horarioSabado',
+            'horarioDomingo', 'intervaloAtendimento', 'linkAgendamento', 'fotoUrl', 'chavePix', 'linkPagamento',
+        ] as const
+        await prisma.profissional.update({
+            where: { id: body.id },
+            data: {
+                ...Object.fromEntries(opcionais.filter(veio).map(c => [c, (c === 'linkAgendamento' ? body[c] || null : body[c]) ?? null])),
+                ...(body.nome ? { nome: body.nome } : {}),
+                ...(typeof body.atendeSabado === 'boolean' ? { atendeSabado: body.atendeSabado } : {}),
+                ...(typeof body.atendeDomingo === 'boolean' ? { atendeDomingo: body.atendeDomingo } : {}),
+                ...(body.cursos ? { cursos: body.cursos } : {}),
+                ...(body.redesSociais ? { redesSociais: body.redesSociais } : {}),
+                ...(body.ausencias ? { ausencias: body.ausencias } : {}),
+            },
+        })
 
         return NextResponse.json({ ok: true, id: body.id })
     } catch (error: any) {

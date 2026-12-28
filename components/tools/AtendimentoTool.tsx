@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { MessageCircle, Plus, Trash2, Save, Sparkles, Shield, ToggleLeft, ToggleRight, Loader2, Check, Bot, Clock, Ban, Cake, MessageSquareText, Pencil, X } from 'lucide-react'
 import VozTool from './VozTool'
 import { useT } from '@/components/IdiomaProvider'
+import { comCampo, doCampo, TextoEmIdiomas, soOCampo, velhasDoCampo } from '@/components/IdiomaDaPaciente'
+import { LINGUAS, traducoesDe, type Lingua, type Traducoes } from '@/lib/lingua'
 
 // Funcionalidades que a IARA pode fazer — a Dra liga/desliga
 // hidden = true → sempre ativo mas não aparece para o cliente
@@ -66,6 +68,16 @@ export default function AtendimentoTool() {
     // Boas-vindas
     const [mensagemBoasVindas, setMensagemBoasVindas] = useState('')
 
+    // Os mesmos textos nas outras línguas (abas PT/ES/EN)
+    const [idiomaClinica, setIdiomaClinica] = useState<string | null>(null)
+    const [traducoes, setTraducoes] = useState<Traducoes>({})
+    const emIdiomas = (campo: 'mensagemBoasVindas' | 'fraseDespedida' | 'mensagemForaHorario', original: string) => ({
+        idiomaClinica, original, style: inputStyle, traducoes: doCampo(traducoes, campo), velhas: velhasDoCampo(traducoes, campo, original),
+        onMudar: (l: Lingua, texto: string) => setTraducoes(atual => comCampo(atual, l, campo, texto, original)),
+    })
+    /** Cada botão Salvar grava só a tradução do campo que está no bloco dele. */
+    const traducaoDe = (campo: string) => soOCampo(traducoes, campo)
+
     // Feedbacks
     const [feedbacks, setFeedbacks] = useState<string[]>([])
     const [novoFeedback, setNovoFeedback] = useState('')
@@ -81,6 +93,8 @@ export default function AtendimentoTool() {
                 setHumor(data.humor || 'amigavel')
                 setTom(data.tomAtendimento || 'informal')
                 setEmojis(data.emojis || 'moderado')
+                setIdiomaClinica(data.idioma || null)
+                setTraducoes(traducoesDe(data.configuracoes, 'clinica'))
                 setFraseFavorita(data.fraseDespedida || 'Qualquer coisa me chama! 💜')
 
                 // Modo IA
@@ -165,10 +179,19 @@ export default function AtendimentoTool() {
 
     useEffect(() => { loadData() }, [loadData])
 
+    // Não salvou: diz na tela, embaixo do botão. Antes só ia para o console.
+    const [erroSalvar, setErroSalvar] = useState<{ bloco: string; texto: string } | null>(null)
+    const mostrarErro = async (bloco: string, res: Response) => {
+        const corpo = await res.json().catch(() => null)
+        console.error('Erro ao salvar:', bloco, res.status, corpo)
+        setErroSalvar({ bloco, texto: t('Não foi possível salvar: {erro}', { erro: corpo?.error || String(res.status) }) })
+    }
+
     // Salvar tudo no banco
     const salvar = async () => {
         setSaving(true)
         setSaved(false)
+        setErroSalvar(null)
         try {
             const funcsObj: Record<string, boolean> = {}
             funcionalidades.forEach(f => { funcsObj[f.id] = f.ativo })
@@ -201,6 +224,7 @@ export default function AtendimentoTool() {
                     blacklist,
                     mensagemAniversario,
                     mensagemBoasVindas,
+                    traducoes,
                 }),
             })
 
@@ -208,10 +232,11 @@ export default function AtendimentoTool() {
                 setSaved(true)
                 setTimeout(() => setSaved(false), 3000)
             } else {
-                console.error('Erro ao salvar:', await res.text())
+                await mostrarErro('geral', res)
             }
         } catch (err) {
             console.error('Erro ao salvar:', err)
+            setErroSalvar({ bloco: 'geral', texto: t('Erro de conexão') })
         } finally {
             setSaving(false)
         }
@@ -227,6 +252,7 @@ export default function AtendimentoTool() {
     const salvarBloco = async (blocoId: string, dados: Record<string, unknown>) => {
         setSavingBloco(blocoId)
         setSavedBloco(null)
+        setErroSalvar(null)
         try {
             let dadosParaEnviar = { ...dados }
             if (blocoId === 'feedbacks') {
@@ -248,17 +274,18 @@ export default function AtendimentoTool() {
                 setSavedBloco(blocoId)
                 setTimeout(() => setSavedBloco(null), 3000)
             } else {
-                console.error('Erro ao salvar bloco:', await res.text())
+                await mostrarErro(blocoId, res)
             }
         } catch (err) {
             console.error('Erro ao salvar bloco:', err)
+            setErroSalvar({ bloco: blocoId, texto: t('Erro de conexão') })
         } finally {
             setSavingBloco(null)
         }
     }
 
     // Componente de botão salvar por bloco
-    const BotaoSalvarBloco = ({ blocoId, dados, label }: { blocoId: string; dados: Record<string, unknown>; label?: string }) => (
+    const BotaoSalvarBloco = ({ blocoId, dados, label }: { blocoId: string; dados: Record<string, unknown>; label?: string }) => (<>
         <button
             onClick={() => salvarBloco(blocoId, dados)}
             disabled={savingBloco === blocoId}
@@ -273,7 +300,8 @@ export default function AtendimentoTool() {
                 <><Save size={14} /> {label || t('Salvar')}</>
             )}
         </button>
-    )
+        {erroSalvar?.bloco === blocoId && <p role="alert" className="mt-2 text-[12px]" style={{ color: '#DC2626' }}>{erroSalvar.texto}</p>}
+    </>)
 
     if (loading) {
         return (
@@ -499,13 +527,15 @@ export default function AtendimentoTool() {
 
                         <div>
                             <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>💬 {t('Mensagem fora do horário (opcional)')}</label>
-                            <textarea value={mensagemForaHorario} onChange={e => setMensagemForaHorario(e.target.value)} rows={2}
-                                className={`w-full ${inputClass} resize-none`} style={inputStyle}
-                                placeholder={t('Deixe em branco para a IARA ficar em silêncio fora do horário.')} />
+                            <TextoEmIdiomas {...emIdiomas('mensagemForaHorario', mensagemForaHorario)} linhas={2} className={`w-full ${inputClass} resize-none`}>
+                                <textarea value={mensagemForaHorario} onChange={e => setMensagemForaHorario(e.target.value)} rows={2}
+                                    className={`w-full ${inputClass} resize-none`} style={inputStyle}
+                                    placeholder={t('Deixe em branco para a IARA ficar em silêncio fora do horário.')} />
+                            </TextoEmIdiomas>
                         </div>
                     </div>
                 )}
-                <BotaoSalvarBloco blocoId="horario" dados={{ sempreLigada, horariosIara: JSON.stringify(agenda), mensagemForaHorario }} label={t('Salvar Horário')} />
+                <BotaoSalvarBloco blocoId="horario" dados={{ sempreLigada, horariosIara: JSON.stringify(agenda), mensagemForaHorario, traducoes: traducaoDe('mensagemForaHorario') }} label={t('Salvar Horário')} />
             </div>
             )}
 
@@ -555,15 +585,17 @@ export default function AtendimentoTool() {
                         </div>
                         <div className="md:col-span-2">
                             <label className="text-[12px] font-medium block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Frase de Despedida')}</label>
-                            <input
-                                className={inputClass}
-                                style={inputStyle}
-                                value={fraseFavorita} onChange={(e) => setFraseFavorita(e.target.value)}
-                                placeholder={`${t('Ex: Qualquer coisa me chama!')} 💜`}
-                            />
+                            <TextoEmIdiomas {...emIdiomas('fraseDespedida', fraseFavorita)} className={inputClass}>
+                                <input
+                                    className={inputClass}
+                                    style={inputStyle}
+                                    value={fraseFavorita} onChange={(e) => setFraseFavorita(e.target.value)}
+                                    placeholder={`${t('Ex: Qualquer coisa me chama!')} 💜`}
+                                />
+                            </TextoEmIdiomas>
                         </div>
                     </div>
-                    <BotaoSalvarBloco blocoId="personalidade" dados={{ nomeAssistente: nomeIA, humor, tomAtendimento: tom, emojis, fraseDespedida: fraseFavorita }} label={t('Salvar Personalidade')} />
+                    <BotaoSalvarBloco blocoId="personalidade" dados={{ nomeAssistente: nomeIA, humor, tomAtendimento: tom, emojis, fraseDespedida: fraseFavorita, traducoes: traducaoDe('fraseDespedida') }} label={t('Salvar Personalidade')} />
                 </div>
             )}
 
@@ -576,10 +608,12 @@ export default function AtendimentoTool() {
                 <p className="text-[10px] mb-3" style={{ color: 'var(--text-muted)' }}>
                     {t('Enviada automaticamente quando uma nova cliente conversa pela primeira vez. Deixe vazio para usar o padrão.')}
                 </p>
-                <textarea value={mensagemBoasVindas} onChange={e => setMensagemBoasVindas(e.target.value)} rows={3}
-                    className={`w-full ${inputClass} resize-none`} style={inputStyle}
-                    placeholder={`${t('Olá!')} 👋 ${t('Seja bem-vinda! Sou a IARA, assistente virtual da clínica...')}`} />
-                <BotaoSalvarBloco blocoId="boasvindas" dados={{ mensagemBoasVindas }} label={t('Salvar Mensagem')} />
+                <TextoEmIdiomas {...emIdiomas('mensagemBoasVindas', mensagemBoasVindas)} linhas={3} className={`w-full ${inputClass} resize-none`}>
+                    <textarea value={mensagemBoasVindas} onChange={e => setMensagemBoasVindas(e.target.value)} rows={3}
+                        className={`w-full ${inputClass} resize-none`} style={inputStyle}
+                        placeholder={`${t('Olá!')} 👋 ${t('Seja bem-vinda! Sou a IARA, assistente virtual da clínica...')}`} />
+                </TextoEmIdiomas>
+                <BotaoSalvarBloco blocoId="boasvindas" dados={{ mensagemBoasVindas, traducoes: traducaoDe('mensagemBoasVindas') }} label={t('Salvar Mensagem')} />
             </div>
 
             {/* ============ FUNCIONALIDADES (toggles) ============ */}
@@ -798,6 +832,7 @@ export default function AtendimentoTool() {
                     <><Save size={16} /> {t('Salvar Configurações da Secretária')}</>
                 )}
             </button>
+            {erroSalvar?.bloco === 'geral' && <p role="alert" className="mt-2 text-[12px] text-center" style={{ color: '#DC2626' }}>{erroSalvar.texto}</p>}
 
             {/* Separator / Início VozTool */}
             <div className="pt-8 pb-4">

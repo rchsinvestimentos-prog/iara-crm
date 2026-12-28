@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { linkNaLingua, type Lingua } from '@/lib/lingua'
 import { tradutor } from '../../../textos'
 import { Bilhete, CampoTelefone, coresDaMarca, diaPorExtenso, duracaoCurta, EscolherHora, linkDoWhatsapp, pedir, Sugestoes, telefoneCompleto, Voltar, type Dia, type Escolha } from '../../../pecas'
 
@@ -11,7 +12,7 @@ type Horario = {
 
 const SITUACAO: Record<string, string> = { confirmado: 'Confirmado', pendente: 'Esperando confirmação ou sinal', cancelado: 'Desmarcado', realizado: 'Realizado', faltou: 'Faltou', no_show: 'Faltou' }
 
-export default function MeuHorario({ id, slug, idioma, pais, cor }: { id: string; slug: string; idioma: string; pais: string; cor: string }) {
+export default function MeuHorario({ id, slug, idioma, lingua, pais, cor }: { id: string; slug: string; idioma: string; lingua: Lingua | null; pais: string; cor: string }) {
     const t = useMemo(() => tradutor(idioma), [idioma])
     const [h, setH] = useState<Horario | null>(null), [erro, setErro] = useState('')
     const [modo, setModo] = useState<'ver' | 'mudar' | 'desmarcar'>('ver')
@@ -20,9 +21,9 @@ export default function MeuHorario({ id, slug, idioma, pais, cor }: { id: string
     const [aviso, setAviso] = useState(''), [sugestoes, setSugestoes] = useState<Dia[]>([]), [bom, setBom] = useState(''), [enviando, setEnviando] = useState(false)
 
     const buscar = useCallback(async () => {
-        const r = await pedir(`/api/agendamento-publico/detalhe?id=${encodeURIComponent(id)}`)
+        const r = await pedir(linkNaLingua(`/api/agendamento-publico/detalhe?id=${encodeURIComponent(id)}`, lingua))
         if (r.ok) { setH(r.dados as Horario); setErro('') } else setErro(r.dados.error || 'Não consegui abrir o agendamento agora')
-    }, [id])
+    }, [id, lingua])
     useEffect(() => { buscar() }, [buscar])
 
     const abrir = (m: typeof modo) => { setModo(m); setAviso(''); setSugestoes([]); setBom(''); setEscolha(null); window.scrollTo(0, 0) }
@@ -32,8 +33,8 @@ export default function MeuHorario({ id, slug, idioma, pais, cor }: { id: string
         if (!telefone) return setAviso('Escreva o WhatsApp que você usou para marcar')
         setEnviando(true); setAviso(''); setSugestoes([])
         const r = modo === 'mudar'
-            ? await pedir('/api/agendamento-publico/alterar', { method: 'PUT', body: { agendamentoId: id, telefone, novaData: escolha!.data, novoHorario: escolha!.horario } })
-            : await pedir('/api/agendamento-publico/cancelar', { method: 'PUT', body: { agendamentoId: id, telefone, motivo } })
+            ? await pedir('/api/agendamento-publico/alterar', { method: 'PUT', body: { agendamentoId: id, telefone, novaData: escolha!.data, novoHorario: escolha!.horario, idioma: lingua } })
+            : await pedir('/api/agendamento-publico/cancelar', { method: 'PUT', body: { agendamentoId: id, telefone, motivo, idioma: lingua } })
         setEnviando(false)
         if (!r.ok) {
             setAviso(r.dados.error || 'Não consegui mudar agora. Tente de novo em instantes.')
@@ -48,7 +49,7 @@ export default function MeuHorario({ id, slug, idioma, pais, cor }: { id: string
         <div className="apl" lang={idioma} style={coresDaMarca(cor)}><div className="apl-casca"><main className="apl-tela">{miolo}</main>{barra && <div className="apl-rodape">{barra}</div>}</div></div>
     )
     if (!h) return casca(erro
-        ? <><h1 className="apl-h3">{t('O seu horário')}</h1><div className="apl-aviso" role="alert"><p>{t(erro)}</p><button type="button" className="apl-lk" onClick={buscar}>{t('Tentar de novo')}</button></div><a className="apl-cta" href={`/a/${slug}`}>{t('Voltar ao início')}</a></>
+        ? <><h1 className="apl-h3">{t('O seu horário')}</h1><div className="apl-aviso" role="alert"><p>{t(erro)}</p><button type="button" className="apl-lk" onClick={buscar}>{t('Tentar de novo')}</button></div><a className="apl-cta" href={linkNaLingua(`/a/${slug}`, lingua)}>{t('Voltar ao início')}</a></>
         : <p className="apl-fraco" role="status">…</p>)
 
     const vivo = ['pendente', 'confirmado'].includes(h.status), zap = h.whatsapp ? linkDoWhatsapp(h.whatsapp) : null
@@ -82,8 +83,8 @@ export default function MeuHorario({ id, slug, idioma, pais, cor }: { id: string
         <div className="apl-pilha">
             {vivo && !h.naoPodeMexer && <>{h.hoje && h.ultimoDia && <button type="button" className="apl-cta" onClick={() => abrir('mudar')}>{t('Mudar horário')}</button>}<button type="button" className="apl-cta vazado" onClick={() => abrir('desmarcar')}>{t('Desmarcar')}</button></>}
             {vivo && h.naoPodeMexer && zap && <a className="apl-cta" href={zap} target="_blank" rel="noopener noreferrer">{t('Falar com a clínica')}</a>}
-            {!vivo && <a className="apl-cta" href={`/a/${slug}`}>{t('Marcar outro horário')}</a>}
-            {vivo && <a className="apl-lk" href={`/a/${slug}`}>{t('Voltar ao início')}</a>}
+            {!vivo && <a className="apl-cta" href={linkNaLingua(`/a/${slug}`, lingua)}>{t('Marcar outro horário')}</a>}
+            {vivo && <a className="apl-lk" href={linkNaLingua(`/a/${slug}`, lingua)}>{t('Voltar ao início')}</a>}
         </div>
     </>)
 }
