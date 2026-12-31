@@ -142,7 +142,7 @@ export default function AdminClinicas() {
     async function executarAcao(id: number, acao: string) {
         if (acao === 'bloquear' && !confirm('Deseja realmente alterar o status (Bloquear/Desbloquear) desta clínica?')) return
         if (acao === 'ativar-iara' && !confirm('Ativar a IARA nesta conta? Ela passa a contar como cliente ativa, com os créditos do plano. Isto não cobra nada nem conecta o WhatsApp.')) return
-        if (acao === 'so-agenda' && !confirm('Deixar esta conta só com Agenda e Clientes? A IARA para de atender os pacientes dela na hora e os créditos vão a zero. Nada é apagado, e uma cobrança que exista em outro lugar NÃO é cancelada aqui.')) return
+        if (acao === 'so-agenda' && !confirm('Deixar esta conta só com Agenda e Clientes? A IARA para de atender os pacientes dela na hora e os créditos vão a zero. Nada é apagado, e uma cobrança que exista em outro lugar NÃO é cancelada aqui: se ela for paga de novo, a IARA volta a atender sozinha.')) return
         if (acao === 'reenviar' && !confirm('Deseja gerar uma NOVA SENHA e reenviar por email+whatsapp para o cliente?')) return
         if (acao === 'excluir' && !confirm('⚠️ ATENÇÃO: Isso vai EXCLUIR permanentemente a clínica, todos os dados e a instância na Evolution API. Tem certeza?')) return
         if (acao === 'refresh' && !confirm('Deseja realmente limpar o cache de respostas e forçar o reload do prompt/configs desta clínica?')) return

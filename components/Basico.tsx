@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { signOut, useSession } from 'next-auth/react'
 import { Calendar, Loader2, Lock, LogOut, UserCheck, X } from 'lucide-react'
-import { ehBasico, FRASE_ANAMNESE } from '@/lib/basico'
+import { ehBasico, FRASE_ANAMNESE, TELEFONE_RUIM } from '@/lib/basico'
+import { numeroParaGravar } from '@/lib/telefone'
 import { useDentro } from '@/lib/dentro'
 import { useT } from './IdiomaProvider'
 
@@ -87,11 +88,14 @@ export function CadastroDaCliente({ cliente, onFechar, onSalvo }: { cliente: Cli
     async function salvar(e: React.FormEvent) {
         e.preventDefault()
         setErro('')
-        const nome = valores.nome.trim(), telefone = valores.telefone.trim()
-        if (!nome || !telefone) { setErro(t('Preencha o nome e o WhatsApp.')); return }
+        const nome = valores.nome.trim(), digitado = valores.telefone.trim()
+        if (!nome || !digitado) { setErro(t('Preencha o nome e o WhatsApp.')); return }
+        // Mesmo formato da Agenda: "(11) 9..." gravado como foi digitado não era achado por lá e nascia uma segunda ficha.
+        const telefone = digitado === cliente?.telefone ? digitado : numeroParaGravar(digitado)
+        if (!telefone) { setErro(t(TELEFONE_RUIM)); return }
         setSalvando(true)
         try {
-            const corpo = { nome, telefone, email: valores.email.trim() || null, dataNascimento: valores.dataNascimento || null }
+            const corpo = { nome, ...(telefone === cliente?.telefone ? {} : { telefone }), email: valores.email.trim() || null, dataNascimento: valores.dataNascimento || null }
             const r = await fetch(cliente ? `/api/contatos/${cliente.id}` : '/api/contatos', {
                 method: cliente ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
             })

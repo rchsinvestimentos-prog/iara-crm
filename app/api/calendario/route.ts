@@ -134,7 +134,8 @@ export async function POST(request: Request) {
         const fora = r.repetido || basico ? 'ok' : await espelharLaFora(r.agendamento)
         if (fora === 'falhou') await anotar(quemE(r.agendamento), ['naoGravei'])
         const agendamento = await prisma.agendamento.findUniqueOrThrow({ where: { id: r.agendamento.id }, include: { profissional: profissionalResumo } })
-        return NextResponse.json({ ...agendamento, ...(fora === 'falhou' ? { aviso: NAO_ESPELHOU } : ficha === 'falhou' ? { aviso: SEM_FICHA } : basico && temOutraAgenda ? { aviso: NAO_FOI_LA } : {}) }, { status: 201 })
+        const avisos = [fora === 'falhou' && NAO_ESPELHOU, ficha === 'falhou' && SEM_FICHA, basico && temOutraAgenda && NAO_FOI_LA].filter(Boolean)
+        return NextResponse.json({ ...agendamento, ...(avisos.length ? { aviso: avisos.join(' ') } : {}) }, { status: 201 })
     } catch (error) {
         console.error('Erro em POST /api/calendario:', error)
         return NextResponse.json({ error: 'Erro ao criar agendamento' }, { status: 500 })

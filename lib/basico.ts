@@ -19,8 +19,15 @@ export const ehBasico = (quem: unknown): boolean => {
     const q = quem as { acesso?: unknown; user?: { acesso?: unknown } | null } | null | undefined
     return q?.acesso === 'basico' || q?.user?.acesso === 'basico'
 }
-/** O acesso de quem entra com e-mail e senha: a conta só de agenda abre só a agenda. */
-export const acessoDaConta = (status: string | null | undefined): Acesso | null => (status === SO_AGENDA ? 'basico' : null)
+/**
+ * O acesso de quem entra com e-mail e senha: a conta só de agenda abre só a agenda. Bloqueada no admin ela vira 'inativo',
+ * e o login por senha não recusa 'inativo': sem créditos no plano é sinal de que era só agenda, e não pode abrir mais por isso.
+ */
+export const acessoDaConta = (status: string | null | undefined, creditosMensais: number | null | undefined): Acesso | null =>
+    (status === SO_AGENDA || (status === 'inativo' && creditosMensais === 0) ? 'basico' : null)
+
+/** Só no acesso básico: na conta completa quem cadastra é o CRM, que já manda o número limpo. */
+export const TELEFONE_RUIM = 'Confira o WhatsApp: falta algum número ou o DDD não existe. Fora do Brasil, comece com + e o código do país.'
 
 const N = String.raw`\d{1,15}`
 const ARQUIVO = String.raw`[A-Za-z0-9][A-Za-z0-9._-]*`

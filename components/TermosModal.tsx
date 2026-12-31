@@ -57,12 +57,14 @@ export default function TermosModal({ tipo, onAceito }: TermosModalProps) {
     const [checked, setChecked] = useState(false)
     const [saving, setSaving] = useState(false)
     const [saved, setSaved] = useState(false)
+    const [erro, setErro] = useState(false)
 
     const texto = TEXTOS[tipo]
 
     async function handleAceitar() {
         if (!nome.trim() || !checked) return
         setSaving(true)
+        setErro(false)
 
         try {
             const res = await fetch('/api/disclaimer', {
@@ -78,9 +80,13 @@ export default function TermosModal({ tipo, onAceito }: TermosModalProps) {
             if (res.ok) {
                 setSaved(true)
                 setTimeout(() => onAceito(), 1500)
+            } else {
+                console.error('[Termos] aceite não salvo:', res.status)
+                setErro(true)
             }
         } catch (err) {
             console.error(err)
+            setErro(true)
         } finally {
             setSaving(false)
         }
@@ -141,6 +147,8 @@ export default function TermosModal({ tipo, onAceito }: TermosModalProps) {
                             : 'Declaro que sou a responsável técnica e estou ciente da minha responsabilidade'}
                     </span>
                 </label>
+
+                {erro && <p role="alert" className="text-[12px] text-red-500">Não consegui salvar agora. Tente de novo.</p>}
 
                 {/* Botão */}
                 <button

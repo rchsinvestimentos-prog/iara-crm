@@ -233,6 +233,7 @@ export default function ClientesPage() {
         try {
             const res = await fetch(`/api/contatos/${c.id}/detalhes`)
             const data = await res.json()
+            if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
             if (data.timeline) setTimeline(data.timeline)
             if (data.fichas) setFichas(data.fichas)
             if (data.midias) setMidias(data.midias)
@@ -264,6 +265,10 @@ export default function ClientesPage() {
             setShowAddPacote(false)
         } catch (err) {
             console.error('Erro ao carregar detalhes do paciente:', err)
+            // Fecha a ficha: aberta, ela mostrava o histórico e as fotos da cliente anterior embaixo do nome desta, e salvar
+            // um pacote por cima apagaria os que ela já tem.
+            setActiveContato(atual => (atual?.id === c.id ? null : atual))
+            alert('Não consegui abrir a ficha desta cliente agora. Toque nela de novo.')
         } finally {
             setDetailLoading(false)
         }
@@ -809,6 +814,9 @@ export default function ClientesPage() {
             if (res.ok) {
                 setActiveContato(prev => prev ? { ...prev, notas: tempNotes } : null)
                 setEditingNotes(false)
+            } else {
+                const err = await res.json().catch(() => null)
+                alert(err?.error || 'Não consegui salvar a anotação. Tente de novo.')
             }
         } catch {
             alert('Erro de conexão ao salvar.')

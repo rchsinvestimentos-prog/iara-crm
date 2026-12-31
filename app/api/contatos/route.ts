@@ -3,7 +3,8 @@ import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { criarContato } from '@/lib/contatos'
-import { contatoBasico, contatoQueChega, ehBasico, respostaBasica } from '@/lib/basico'
+import { contatoBasico, contatoQueChega, ehBasico, respostaBasica, TELEFONE_RUIM } from '@/lib/basico'
+import { numeroParaGravar } from '@/lib/telefone'
 
 // GET /api/contatos — Lista contatos com filtros
 export async function GET(request: NextRequest) {
@@ -49,7 +50,9 @@ export async function POST(request: NextRequest) {
 
         const corpo = await request.json()
         const basico = ehBasico(session)
-        const r = await criarContato(prisma, clinicaId, basico ? contatoQueChega(corpo ?? {}) : corpo)
+        const dados: Record<string, any> = basico ? contatoQueChega(corpo ?? {}) : corpo
+        if (basico && dados.telefone !== undefined && !(dados.telefone = numeroParaGravar(dados.telefone))) return NextResponse.json({ error: TELEFONE_RUIM }, { status: 400 })
+        const r = await criarContato(prisma, clinicaId, dados)
         return NextResponse.json(basico ? respostaBasica(r.corpo) : r.corpo, { status: r.status })
     } catch (err) {
         console.error('Erro POST /api/contatos:', err)

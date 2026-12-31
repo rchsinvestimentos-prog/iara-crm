@@ -3,6 +3,12 @@ import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
+// O número da paciente vem no endereço: sem esta conferência uma clínica gravava marcação na paciente de outra.
+// 404 igual ao de um número que não existe, para não contar que ela está em outra clínica.
+const daClinica = (contatoId: number, clinicaId: number) =>
+    prisma.contato.findFirst({ where: { id: contatoId, clinicaId }, select: { id: true } })
+const NAO_ACHEI = () => NextResponse.json({ error: 'Paciente não encontrado' }, { status: 404 })
+
 // GET /api/contatos/[id]/marcacoes — Lista marcações do paciente
 export async function GET(
     request: NextRequest,
@@ -20,6 +26,7 @@ export async function GET(
         if (isNaN(contatoId)) {
             return NextResponse.json({ error: 'ID inválido' }, { status: 400 })
         }
+        if (!(await daClinica(contatoId, cid))) return NAO_ACHEI()
 
         const marcacoes = await prisma.marcacaoEstetica.findMany({
             where: { contatoId, clinicaId: cid },
@@ -50,6 +57,7 @@ export async function POST(
         if (isNaN(contatoId)) {
             return NextResponse.json({ error: 'ID inválido' }, { status: 400 })
         }
+        if (!(await daClinica(contatoId, cid))) return NAO_ACHEI()
 
         const body = await request.json()
         const { titulo, pontos, modelo } = body

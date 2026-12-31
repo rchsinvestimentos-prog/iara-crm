@@ -28,6 +28,7 @@ const CAMPOS_LOGIN_CLINICA = {
     role: true,
     nivel: true,
     status: true,
+    creditosMensais: true,
 } as const
 
 const CAMPOS_LOGIN_ADMIN = {
@@ -122,7 +123,7 @@ export const authOptions: NextAuthOptions = {
                             plano: clinica.nivel,
                             profissionalId: null,
                             clinicaIdReal: clinica.id,
-                            acesso: acessoDaConta(clinica.status),
+                            acesso: acessoDaConta(clinica.status, clinica.creditosMensais),
                         }
                     }
 
@@ -130,7 +131,7 @@ export const authOptions: NextAuthOptions = {
                     if (credentials?.magicToken) {
                         console.log('[AUTH] magicToken recebido:', credentials.magicToken?.substring(0, 8) + '...')
                         const profRows = await prisma.$queryRawUnsafe<any[]>(`
-                            SELECT p.id, p.nome, p.email, p.clinica_id, c.nivel, c.status
+                            SELECT p.id, p.nome, p.email, p.clinica_id, c.nivel, c.status, c.creditos_mensais
                             FROM profissionais p
                             LEFT JOIN users c ON c.id = p.clinica_id
                             WHERE p.magic_token = $1
@@ -158,7 +159,7 @@ export const authOptions: NextAuthOptions = {
                                 plano: prof.nivel || 0,
                                 profissionalId: prof.id,
                                 clinicaIdReal: prof.clinica_id,
-                                acesso: acessoDaConta(prof.status),
+                                acesso: acessoDaConta(prof.status, prof.creditos_mensais),
                                 trocaSenhaLiberadaAte: Date.now() + JANELA_TROCA_SEM_SENHA_MS,
                             }
                         }
@@ -193,7 +194,7 @@ export const authOptions: NextAuthOptions = {
                             plano: clinica.nivel,
                             profissionalId: null,
                             clinicaIdReal: clinica.id,
-                            acesso: acessoDaConta(clinica.status),
+                            acesso: acessoDaConta(clinica.status, clinica.creditosMensais),
                             // Quem veio pelo link do email esqueceu a senha: não
                             // tem como digitar a atual. Por 15 minutos pode trocar sem ela.
                             trocaSenhaLiberadaAte: Date.now() + JANELA_TROCA_SEM_SENHA_MS,
@@ -253,14 +254,14 @@ export const authOptions: NextAuthOptions = {
                                 plano: clinica.nivel,
                                 profissionalId: null,
                                 clinicaIdReal: clinica.id,
-                                acesso: acessoDaConta(clinica.status),
+                                acesso: acessoDaConta(clinica.status, clinica.creditosMensais),
                             }
                         }
                     }
 
                     // ─── 3) Tentar profissional (equipe) ───
                     const profRows2 = await prisma.$queryRawUnsafe<any[]>(`
-                        SELECT p.id, p.nome, p.email, p.senha_hash, p.clinica_id, c.nivel, c.status
+                        SELECT p.id, p.nome, p.email, p.senha_hash, p.clinica_id, c.nivel, c.status, c.creditos_mensais
                         FROM profissionais p
                         LEFT JOIN users c ON c.id = p.clinica_id
                         WHERE LOWER(p.email) = LOWER($1) AND p.ativo = true AND p.senha_hash IS NOT NULL
@@ -280,7 +281,7 @@ export const authOptions: NextAuthOptions = {
                                 plano: prof2.nivel || 0,
                                 profissionalId: prof2.id,
                                 clinicaIdReal: prof2.clinica_id,
-                                acesso: acessoDaConta(prof2.status),
+                                acesso: acessoDaConta(prof2.status, prof2.creditos_mensais),
                             }
                         }
                     }
