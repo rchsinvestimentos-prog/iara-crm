@@ -243,7 +243,7 @@ export async function marcarDaResposta(
                     .catch(err => console.error(`[Calendar] agendamento ${r.agendamento.id} gravado, mas o que vem depois falhou (pendência no painel):`, err))
             }
             if (espera) { esperando.push({ ag: r.agendamento, mudou: true }); continue }
-            const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'https://app.useiara.com'
+            const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || process.env.NEXTAUTH_URL || 'https://app.iara.click'
             links += `\n\n📅 *Adicione ao seu calendário:* ${appUrl}/api/calendario/ics?id=${r.agendamento.id}`
         } catch (err) {
             // Não gravou: a cliente não pode receber "está confirmado".

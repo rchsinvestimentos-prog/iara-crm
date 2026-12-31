@@ -25,8 +25,8 @@ const PLANO_NOMES: Record<number, string> = {
 }
 
 const PLANO_CORES: Record<number, string> = {
-    2: '#8B5CF6',
-    3: '#D99773',
+    2: 'var(--segunda-texto)',
+    3: 'var(--destaque-texto)',
 }
 
 const PLANO_PRECOS: Record<number, string> = {
@@ -72,7 +72,7 @@ export default function UpgradeOverlay({
     }
 
     const nomePlano = t(PLANO_NOMES[planoMinimo] || 'Pro')
-    const corPlano = PLANO_CORES[planoMinimo] || '#8B5CF6'
+    const corPlano = PLANO_CORES[planoMinimo] || 'var(--segunda-texto)'
     const precoPlano = PLANO_PRECOS[planoMinimo] || ''
     const listaBeneficios = beneficios || BENEFICIOS_PADRAO[planoMinimo] || []
 
@@ -100,12 +100,12 @@ export default function UpgradeOverlay({
                             gap: 6,
                             padding: '8px 16px',
                             borderRadius: 10,
-                            background: `linear-gradient(135deg, ${corPlano}, ${corPlano}dd)`,
+                            background: `linear-gradient(135deg, ${corPlano}, color-mix(in srgb, ${corPlano} 86.7%, transparent))`,
                             color: '#fff',
                             fontSize: 12,
                             fontWeight: 600,
                             textDecoration: 'none',
-                            boxShadow: `0 4px 15px ${corPlano}40`,
+                            boxShadow: `0 4px 15px color-mix(in srgb, ${corPlano} 25.1%, transparent)`,
                             transition: 'transform 0.2s',
                         }}
                     >
@@ -157,7 +157,7 @@ export default function UpgradeOverlay({
                         width: 52,
                         height: 52,
                         borderRadius: 14,
-                        background: `linear-gradient(135deg, ${corPlano}20, ${corPlano}10)`,
+                        background: `linear-gradient(135deg, color-mix(in srgb, ${corPlano} 12.5%, transparent), color-mix(in srgb, ${corPlano} 6.3%, transparent))`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -168,10 +168,10 @@ export default function UpgradeOverlay({
                 </div>
 
                 {/* Título */}
-                <h4 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, color: '#1e293b' }}>
+                <h4 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
                     {t(nomeFeature)}
                 </h4>
-                <p style={{ margin: '0 0 14px', fontSize: 13, color: '#64748b', maxWidth: 320, lineHeight: 1.5 }}>
+                <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-secondary)', maxWidth: 320, lineHeight: 1.5 }}>
                     {descricao ? t(descricao) : t('Disponível no plano {plano}. Faça upgrade para desbloquear!', { plano: nomePlano })}
                 </p>
 
@@ -183,7 +183,7 @@ export default function UpgradeOverlay({
                             borderRadius: 14,
                             padding: '14px 18px',
                             marginBottom: 16,
-                            border: `1px solid ${corPlano}20`,
+                            border: `1px solid color-mix(in srgb, ${corPlano} 12.5%, transparent)`,
                             textAlign: 'left',
                             maxWidth: 320,
                             width: '100%',
@@ -200,7 +200,7 @@ export default function UpgradeOverlay({
                                             width: 18,
                                             height: 18,
                                             borderRadius: 6,
-                                            background: `${corPlano}15`,
+                                            background: `color-mix(in srgb, ${corPlano} 8.2%, transparent)`,
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'center',
@@ -209,7 +209,7 @@ export default function UpgradeOverlay({
                                     >
                                         <Check size={11} style={{ color: corPlano }} strokeWidth={3} />
                                     </div>
-                                    <span style={{ fontSize: 12, color: '#334155', lineHeight: 1.3 }}>{t(b)}</span>
+                                    <span style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.3 }}>{t(b)}</span>
                                 </div>
                             ))}
                         </div>
@@ -218,13 +218,13 @@ export default function UpgradeOverlay({
 
                 {/* Badge do plano atual + preço */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                    <span style={{ fontSize: 11, color: '#94a3b8' }}>
-                        {t('Seu plano:')} <span style={{ fontWeight: 600, color: '#0F4C61' }}>{t(PLANO_NOMES[planoAtual] || 'Essencial')}</span>
+                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                        {t('Seu plano:')} <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{t(PLANO_NOMES[planoAtual] || 'Essencial')}</span>
                     </span>
                     {precoPlano && (
                         <>
-                            <span style={{ color: '#e2e8f0' }}>•</span>
-                            <span style={{ fontSize: 11, color: '#64748b' }}>
+                            <span style={{ color: 'var(--separator-text)' }}>•</span>
+                            <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                                 {nomePlano}: <span style={{ fontWeight: 700, color: corPlano }}>{t('{preco}/mês', { preco: precoPlano })}</span>
                             </span>
                         </>
@@ -240,12 +240,12 @@ export default function UpgradeOverlay({
                         gap: 8,
                         padding: '12px 28px',
                         borderRadius: 12,
-                        background: `linear-gradient(135deg, ${corPlano}, ${corPlano}cc)`,
+                        background: `linear-gradient(135deg, ${corPlano}, color-mix(in srgb, ${corPlano} 80%, transparent))`,
                         color: '#fff',
                         fontSize: 14,
                         fontWeight: 700,
                         textDecoration: 'none',
-                        boxShadow: `0 6px 20px ${corPlano}35`,
+                        boxShadow: `0 6px 20px color-mix(in srgb, ${corPlano} 20.8%, transparent)`,
                         transition: 'all 0.2s',
                     }}
                 >

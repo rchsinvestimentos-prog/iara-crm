@@ -195,15 +195,15 @@ export default function ConversasPage() {
                     onClick={() => setTab('whatsapp')}
                     className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all"
                     style={{
-                        backgroundColor: tab === 'whatsapp' ? 'rgba(217,151,115,0.15)' : 'var(--bg-card)',
-                        border: tab === 'whatsapp' ? '1px solid rgba(217,151,115,0.4)' : '1px solid var(--border-default)',
-                        color: tab === 'whatsapp' ? '#D99773' : 'var(--text-muted)',
+                        backgroundColor: tab === 'whatsapp' ? 'color-mix(in srgb, var(--destaque) 15%, transparent)' : 'var(--bg-card)',
+                        border: tab === 'whatsapp' ? '1px solid color-mix(in srgb, var(--destaque) 40%, transparent)' : '1px solid var(--border-default)',
+                        color: tab === 'whatsapp' ? 'var(--destaque-texto)' : 'var(--text-muted)',
                     }}
                 >
                     <span style={{ fontSize: 16 }}>💬</span>
                     WhatsApp
                     {conversas.length > 0 && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(217,151,115,0.2)', color: '#D99773' }}>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full" style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 20%, transparent)', color: 'var(--destaque-texto)' }}>
                             {conversas.length}
                         </span>
                     )}
@@ -250,7 +250,7 @@ export default function ConversasPage() {
                     <div className="flex-1 overflow-y-auto space-y-1">
                         {loading ? (
                             <div className="flex items-center justify-center py-12">
-                                <Loader2 size={20} className="animate-spin" style={{ color: tab === 'instagram' ? '#E1306C' : '#D99773' }} />
+                                <Loader2 size={20} className="animate-spin" style={{ color: tab === 'instagram' ? '#E1306C' : 'var(--destaque-texto)' }} />
                             </div>
                         ) : tab === 'whatsapp' ? (
                             filtWA.length === 0 ? (
@@ -269,7 +269,7 @@ export default function ConversasPage() {
                                     count={c.totalMensagens}
                                     selected={selecionado === c.telefone}
                                     onClick={() => abrirWA(c.telefone, c.nome)}
-                                    accentColor="#D99773"
+                                    accentColor="var(--destaque-texto)"
                                     fotoUrl={c.fotoUrl}
                                 />
                             ))
@@ -325,16 +325,16 @@ export default function ConversasPage() {
                                     style={{
                                         background: tab === 'instagram'
                                             ? 'linear-gradient(135deg, #E1306C22, #833AB422)'
-                                            : 'rgba(217,151,115,0.15)',
+                                            : 'color-mix(in srgb, var(--destaque) 15%, transparent)',
                                         border: tab === 'instagram'
                                             ? '1px solid rgba(225,48,108,0.3)'
-                                            : '1px solid rgba(217,151,115,0.2)'
+                                            : '1px solid color-mix(in srgb, var(--destaque) 20%, transparent)'
                                     }}
                                 >
                                     {tab === 'instagram' ? (
                                         <span style={{ fontSize: 16 }}>📷</span>
                                     ) : (
-                                        <span className="text-[10px] font-bold text-[#D99773]">
+                                        <span className="text-[10px] font-bold text-destaque-texto">
                                             {nomeSelecionado.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                                         </span>
                                     )}
@@ -360,7 +360,7 @@ export default function ConversasPage() {
                             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
                                 {loadingMsgs ? (
                                     <div className="flex items-center justify-center py-12">
-                                        <Loader2 size={20} className="animate-spin" style={{ color: tab === 'instagram' ? '#E1306C' : '#D99773' }} />
+                                        <Loader2 size={20} className="animate-spin" style={{ color: tab === 'instagram' ? '#E1306C' : 'var(--destaque-texto)' }} />
                                     </div>
                                 ) : mensagens.length === 0 ? (
                                     <div className="text-center py-12">
@@ -387,14 +387,14 @@ export default function ConversasPage() {
                                             }
                                             const isBot = msg.role === 'assistant'
                                             const isFalha = msg.content.startsWith('[FALHA_ENVIO]')
-                                            const accentColor = tab === 'instagram' ? '#E1306C' : '#D99773'
+                                            const accentColor = tab === 'instagram' ? '#E1306C' : 'var(--destaque-texto)'
                                             return (
                                                 <div key={msg.id} className={`flex ${isBot ? 'justify-start' : 'justify-end'} mb-2`}>
                                                     <div
                                                         className="max-w-[75%] px-4 py-2.5 rounded-2xl"
                                                         style={{
-                                                            backgroundColor: isBot ? 'var(--bg-subtle)' : `${accentColor}18`,
-                                                            border: isBot ? '1px solid var(--border-subtle)' : `1px solid ${accentColor}30`,
+                                                            backgroundColor: isBot ? 'var(--bg-subtle)' : `color-mix(in srgb, ${accentColor} 9.4%, transparent)`,
+                                                            border: isBot ? '1px solid var(--border-subtle)' : `1px solid color-mix(in srgb, ${accentColor} 18.8%, transparent)`,
                                                             borderBottomLeftRadius: isBot ? 4 : undefined,
                                                             borderBottomRightRadius: !isBot ? 4 : undefined,
                                                             opacity: isFalha ? 0.6 : 1,
@@ -406,7 +406,7 @@ export default function ConversasPage() {
                                                                 {isBot ? 'IARA' : (msg.pushName || t('Cliente'))}
                                                             </span>
                                                             {isFalha && (
-                                                                <span className="text-[9px] px-1 rounded" style={{ backgroundColor: '#ef444420', color: '#ef4444' }}>
+                                                                <span className="text-[9px] px-1 rounded" style={{ backgroundColor: '#ef444420', color: 'var(--aviso-vermelho)' }}>
                                                                     ⚠ {t('não enviado')}
                                                                 </span>
                                                             )}
@@ -434,7 +434,7 @@ export default function ConversasPage() {
                                 <div className="px-4 py-3" style={{ borderTop: '1px solid var(--border-subtle)' }}>
                                     {erroEnvio && (
                                         <div className="flex items-center gap-2 mb-2 px-3 py-2 rounded-lg text-[11px]"
-                                            style={{ backgroundColor: '#ef444415', border: '1px solid #ef444430', color: '#ef4444' }}>
+                                            style={{ backgroundColor: '#ef444415', border: '1px solid #ef444430', color: 'var(--aviso-vermelho)' }}>
                                             <AlertCircle size={12} />
                                             {erroEnvio.includes('acesso avançado') || erroEnvio.includes('Advanced Access')
                                                 ? t('Envio bloqueado pela Meta. Advanced Access pendente de aprovação.')
@@ -473,7 +473,7 @@ export default function ConversasPage() {
                             ) : (
                                 <div className="px-5 py-3 text-center" style={{ borderTop: '1px solid var(--border-subtle)' }}>
                                     <p className="text-[10px] flex items-center justify-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
-                                        <Sparkles size={11} className="text-[#D99773]" />
+                                        <Sparkles size={11} className="text-destaque-texto" />
                                         {t('Conversa gerenciada pela IARA · Somente leitura')}
                                     </p>
                                 </div>
@@ -514,8 +514,8 @@ function ThreadItem({
             onClick={onClick}
             className="w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all duration-150"
             style={{
-                backgroundColor: selected ? `${accentColor}12` : 'transparent',
-                border: selected ? `1px solid ${accentColor}30` : '1px solid transparent',
+                backgroundColor: selected ? `color-mix(in srgb, ${accentColor} 7.1%, transparent)` : 'transparent',
+                border: selected ? `1px solid color-mix(in srgb, ${accentColor} 18.8%, transparent)` : '1px solid transparent',
             }}
         >
             {fotoUrl ? (
@@ -523,13 +523,13 @@ function ThreadItem({
                     src={fotoUrl}
                     alt={nome}
                     className="w-9 h-9 rounded-full flex-shrink-0 object-cover"
-                    style={{ border: `1px solid ${accentColor}25` }}
+                    style={{ border: `1px solid color-mix(in srgb, ${accentColor} 14.5%, transparent)` }}
                     onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden') }}
                 />
             ) : null}
             <div
                 className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-[11px] font-bold ${fotoUrl ? 'hidden' : ''}`}
-                style={{ backgroundColor: `${accentColor}18`, border: `1px solid ${accentColor}25`, color: accentColor }}
+                style={{ backgroundColor: `color-mix(in srgb, ${accentColor} 9.4%, transparent)`, border: `1px solid color-mix(in srgb, ${accentColor} 14.5%, transparent)`, color: accentColor }}
             >
                 {isInstagram ? '📷' : initials}
             </div>
@@ -539,12 +539,12 @@ function ThreadItem({
                     <span className="text-[9px] flex-shrink-0" style={{ color: 'var(--text-muted)' }}>{timeAgo(time, t)}</span>
                 </div>
                 <div className="flex items-center gap-1">
-                    {falha && <span style={{ color: '#ef4444', fontSize: 9 }}>⚠</span>}
+                    {falha && <span style={{ color: 'var(--aviso-vermelho)', fontSize: 9 }}>⚠</span>}
                     <p className="text-[11px] truncate" style={{ color: falha ? '#ef4444' : 'var(--text-muted)' }}>{preview}</p>
                 </div>
             </div>
             {count > 0 && (
-                <span className="text-[9px] font-medium px-1.5 py-0.5 rounded-full flex-shrink-0" style={{ backgroundColor: `${accentColor}18`, color: accentColor }}>
+                <span className="text-[9px] font-medium px-1.5 py-0.5 rounded-full flex-shrink-0" style={{ backgroundColor: `color-mix(in srgb, ${accentColor} 9.4%, transparent)`, color: accentColor }}>
                     {count}
                 </span>
             )}

@@ -107,30 +107,30 @@ export default function FotoPerfilModal({
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
       <div
         className="w-full max-w-md rounded-2xl p-6 shadow-2xl animate-fade-in relative"
-        style={{ backgroundColor: '#111827', border: '1px solid rgba(255,255,255,0.06)' }}
+        style={{ backgroundColor: 'var(--escuro)', border: '1px solid rgba(255,255,255,0.06)' }}
       >
         {/* Faixa superior */}
         <div
           className="absolute top-0 left-0 right-0 h-[2px] rounded-t-2xl"
-          style={{ background: 'linear-gradient(90deg, #D99773, #0F4C61)' }}
+          style={{ background: 'linear-gradient(90deg, var(--destaque-fundo), var(--forte))' }}
         />
 
         {/* Botão fechar */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 w-8 h-8 rounded-lg flex items-center justify-center text-gray-600 hover:text-gray-400 hover:bg-white/5 transition-all"
+          className="absolute top-4 right-4 w-8 h-8 rounded-lg flex items-center justify-center text-secundario hover:text-apagado hover:bg-white/5 transition-all"
         >
           <X size={16} />
         </button>
 
         {/* Header */}
         <div className="flex items-center gap-3 mb-5 pr-8">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#D99773] to-[#C07A55] flex items-center justify-center flex-shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-destaque-fundo to-destaque-escuro flex items-center justify-center flex-shrink-0">
             <Camera size={18} className="text-white" />
           </div>
           <div>
             <h3 className="text-lg font-bold text-white">Foto de Perfil</h3>
-            <p className="text-xs text-gray-500">JPG, PNG ou WebP · Máx 5MB</p>
+            <p className="text-xs text-apagado">JPG, PNG ou WebP · Máx 5MB</p>
           </div>
         </div>
 
@@ -141,8 +141,8 @@ export default function FotoPerfilModal({
               <Image src={currentAvatarUrl} alt="Avatar atual" width={48} height={48} className="w-full h-full object-cover" unoptimized />
             </div>
             <div className="flex-1">
-              <p className="text-xs font-medium text-gray-300">Foto atual</p>
-              <p className="text-[10px] text-gray-600">Selecione uma nova para substituir</p>
+              <p className="text-xs font-medium text-apagado">Foto atual</p>
+              <p className="text-[10px] text-secundario">Selecione uma nova para substituir</p>
             </div>
             <button
               onClick={handleRemove}
@@ -174,7 +174,7 @@ export default function FotoPerfilModal({
         {!preview && (
           <div
             className={`relative border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all mb-4 ${
-              dragging ? 'border-[#D99773] bg-[#D99773]/5' : 'border-white/10 hover:border-[#D99773]/40 hover:bg-white/[0.02]'
+              dragging ? 'border-destaque bg-destaque/5' : 'border-white/10 hover:border-destaque/40 hover:bg-white/[0.02]'
             }`}
             onDragOver={e => { e.preventDefault(); setDragging(true) }}
             onDragLeave={() => setDragging(false)}
@@ -190,14 +190,14 @@ export default function FotoPerfilModal({
             />
             <div
               className="w-12 h-12 rounded-xl mx-auto mb-3 flex items-center justify-center"
-              style={{ backgroundColor: 'rgba(217,151,115,0.1)' }}
+              style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 10%, transparent)' }}
             >
-              <Upload size={22} className="text-[#D99773]" />
+              <Upload size={22} className="text-destaque-texto" />
             </div>
-            <p className="text-sm font-medium text-gray-300">
+            <p className="text-sm font-medium text-apagado">
               {dragging ? 'Solte a imagem aqui' : 'Arraste ou clique para selecionar'}
             </p>
-            <p className="text-xs text-gray-600 mt-1">JPG, PNG, WebP até 5MB</p>
+            <p className="text-xs text-secundario mt-1">JPG, PNG, WebP até 5MB</p>
           </div>
         )}
 
@@ -217,8 +217,8 @@ export default function FotoPerfilModal({
             style={{
               background: success
                 ? 'linear-gradient(135deg, #06D6A0, #059669)'
-                : 'linear-gradient(135deg, #D99773, #C07A55)',
-              boxShadow: success ? '0 8px 30px rgba(6,214,160,0.3)' : '0 8px 30px rgba(217,151,115,0.3)',
+                : 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))',
+              boxShadow: success ? '0 8px 30px rgba(6,214,160,0.3)' : '0 8px 30px color-mix(in srgb, var(--destaque) 30%, transparent)',
             }}
           >
             {uploading ? (

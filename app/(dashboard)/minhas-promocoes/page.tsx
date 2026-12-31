@@ -5,6 +5,7 @@ import {
     Plus, Trash2, Save, X, Loader2,
     Tag, Percent, DollarSign, CalendarDays, ChevronDown, ChevronUp, Check
 } from 'lucide-react'
+import { confirmar } from '@/lib/dentro'
 
 interface Procedimento { id: number; nome: string }
 interface Promocao {
@@ -70,7 +71,7 @@ export default function MinhasPromocoesPage() {
     }
 
     const handleDelete = async (id: string) => {
-        if (!confirm('Excluir esta promoção?')) return
+        if (!(await confirmar('Excluir esta promoção?'))) return
         await fetch(`/api/profissional/promocoes?id=${id}`, { method: 'DELETE' })
         load()
     }
@@ -86,13 +87,13 @@ export default function MinhasPromocoesPage() {
 
     const formatDate = (d: string) => new Date(d).toLocaleDateString('pt-BR')
 
-    if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="animate-spin text-[#D99773]" size={24} /></div>
+    if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="animate-spin text-destaque-texto" size={24} /></div>
 
     return (
         <div className="max-w-3xl mx-auto p-6">
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
-                    <Tag size={28} className="text-[#D99773]" />
+                    <Tag size={28} className="text-destaque-texto" />
                     <div>
                         <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Minhas Promoções</h1>
                         <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{promos.length} promoção(ões)</p>
@@ -148,12 +149,12 @@ export default function MinhasPromocoesPage() {
                                         <button key={p.id} onClick={() => toggleProc(p.id)}
                                             className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-left transition-all"
                                             style={selectedProcs.includes(p.id)
-                                                ? { backgroundColor: 'rgba(217,151,115,0.12)', color: '#D99773' }
+                                                ? { backgroundColor: 'color-mix(in srgb, var(--destaque) 12%, transparent)', color: 'var(--destaque-texto)' }
                                                 : { color: 'var(--text-muted)' }
                                             }>
                                             <div className="w-4 h-4 rounded border flex items-center justify-center transition-colors"
                                                 style={selectedProcs.includes(p.id)
-                                                    ? { borderColor: '#D99773', backgroundColor: '#D99773' }
+                                                    ? { borderColor: 'var(--destaque)', backgroundColor: 'var(--destaque-fundo)' }
                                                     : { borderColor: 'var(--border-default)' }
                                                 }>
                                                 {selectedProcs.includes(p.id) && <Check size={10} className="text-white" />}
@@ -190,7 +191,7 @@ export default function MinhasPromocoesPage() {
                             <div className="flex items-center justify-between p-4 cursor-pointer" onClick={() => setExpandedId(expandedId === p.id ? null : p.id)}>
                                 <div className="flex items-center gap-3 flex-1 min-w-0">
                                     <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: isActive(p) ? 'rgba(74,222,128,0.1)' : 'rgba(156,163,175,0.1)' }}>
-                                        <Tag size={18} className={isActive(p) ? 'text-green-500' : 'text-gray-400'} />
+                                        <Tag size={18} className={isActive(p) ? 'text-green-500' : 'text-apagado'} />
                                     </div>
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-2">
@@ -225,7 +226,7 @@ export default function MinhasPromocoesPage() {
                                     {p.procedimentos.length > 0 && (
                                         <div className="pt-2">
                                             <span className="text-xs font-semibold uppercase" style={{ color: 'var(--text-muted)' }}>Procedimentos:</span>
-                                            <ul className="mt-1 space-y-1">{p.procedimentos.map((pr, i) => <li key={i} className="text-xs flex items-center gap-1"><Check size={10} className="text-[#D99773]" /> {pr}</li>)}</ul>
+                                            <ul className="mt-1 space-y-1">{p.procedimentos.map((pr, i) => <li key={i} className="text-xs flex items-center gap-1"><Check size={10} className="text-destaque-texto" /> {pr}</li>)}</ul>
                                         </div>
                                     )}
                                 </div>

@@ -173,7 +173,7 @@ export default function FeaturesPage() {
     const inputStyle = { backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }
 
     if (loading) {
-        return <div className="flex items-center justify-center h-96"><Loader2 size={24} className="animate-spin text-[#D99773]" /></div>
+        return <div className="flex items-center justify-center h-96"><Loader2 size={24} className="animate-spin text-destaque-texto" /></div>
     }
 
     return (
@@ -195,7 +195,7 @@ export default function FeaturesPage() {
                 </div>
                 <button onClick={salvar} disabled={saving}
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold transition-all hover:scale-105 disabled:opacity-50"
-                    style={{ background: saved ? '#06D6A0' : 'linear-gradient(135deg, #D99773, #C17A50)', color: 'white' }}>
+                    style={{ background: saved ? '#06D6A0' : 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))', color: 'white' }}>
                     {saving ? <Loader2 size={14} className="animate-spin" /> : saved ? <><CheckCircle2 size={14} /> Salvo!</> : <><Save size={14} /> Salvar</>}
                 </button>
             </div>
@@ -203,7 +203,7 @@ export default function FeaturesPage() {
             {/* Summary */}
             <div className="grid grid-cols-2 gap-3 mb-6">
                 <div className="rounded-xl p-4" style={cardStyle}>
-                    <p className="text-[28px] font-bold" style={{ color: '#06D6A0' }}>{features.filter(f => f.habilitado).length}</p>
+                    <p className="text-[28px] font-bold" style={{ color: 'var(--aviso-verde)' }}>{features.filter(f => f.habilitado).length}</p>
                     <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Features ativas</p>
                 </div>
                 <div className="rounded-xl p-4" style={cardStyle}>
@@ -239,7 +239,7 @@ export default function FeaturesPage() {
                                 <div className="absolute top-0.5 w-5 h-5 rounded-full transition-all shadow-sm"
                                     style={{
                                         left: feature.habilitado ? '20px' : '2px',
-                                        backgroundColor: feature.habilitado ? 'white' : 'var(--text-muted)',
+                                        backgroundColor: feature.habilitado ? 'var(--bg-secondary)' : 'var(--text-muted)',
                                     }} />
                             </button>
                         </div>
@@ -288,9 +288,9 @@ function renderConfig(feature: Feature, update: (id: string, key: string, value:
                             }}
                                 className="px-2 py-1.5 rounded-lg text-[10px] font-medium transition-all"
                                 style={{
-                                    backgroundColor: (config.diasAtendimento || [1, 2, 3, 4, 5]).includes(i) ? '#D99773' : 'var(--bg-subtle)',
+                                    backgroundColor: (config.diasAtendimento || [1, 2, 3, 4, 5]).includes(i) ? 'var(--destaque-fundo)' : 'var(--bg-subtle)',
                                     color: (config.diasAtendimento || [1, 2, 3, 4, 5]).includes(i) ? 'white' : 'var(--text-muted)',
-                                    border: `1px solid ${(config.diasAtendimento || [1, 2, 3, 4, 5]).includes(i) ? '#D99773' : 'var(--border-default)'}`,
+                                    border: `1px solid ${(config.diasAtendimento || [1, 2, 3, 4, 5]).includes(i) ? 'var(--destaque)' : 'var(--border-default)'}`,
                                 }}>
                                 {dia}
                             </button>

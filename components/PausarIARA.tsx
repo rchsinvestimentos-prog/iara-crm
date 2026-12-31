@@ -105,9 +105,9 @@ export default function PausarIARA() {
                 onClick={() => setShowFerias(!showFerias)}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-medium transition-all duration-200 hover:-translate-y-0.5"
                 style={{
-                    backgroundColor: feriasSalvo ? 'rgba(139,92,246,0.12)' : 'rgba(255,255,255,0.05)',
-                    color: feriasSalvo ? '#8B5CF6' : 'var(--text-muted)',
-                    border: `1px solid ${feriasSalvo ? 'rgba(139,92,246,0.25)' : 'var(--border-default)'}`,
+                    backgroundColor: feriasSalvo ? 'color-mix(in srgb, var(--segunda) 12%, transparent)' : 'rgba(255,255,255,0.05)',
+                    color: feriasSalvo ? 'var(--segunda-texto)' : 'var(--text-muted)',
+                    border: `1px solid ${feriasSalvo ? 'color-mix(in srgb, var(--segunda) 25%, transparent)' : 'var(--border-default)'}`,
                 }}
                 title={t('Modo Férias')}
             >
@@ -190,7 +190,7 @@ export default function PausarIARA() {
                             onClick={ativarFerias}
                             disabled={!dataRetorno || toggling}
                             className="w-full py-2.5 rounded-xl text-[12px] font-semibold transition-all disabled:opacity-40"
-                            style={{ background: 'linear-gradient(135deg, #8B5CF6, #6D28D9)', color: 'white' }}
+                            style={{ background: 'linear-gradient(135deg, var(--segunda-fundo), var(--forte))', color: 'white' }}
                         >
                             {toggling ? `⏳ ${t('Ativando...')}` : `🌴 ${t('Ativar Modo Férias')}`}
                         </button>
@@ -199,7 +199,7 @@ export default function PausarIARA() {
                             <button
                                 onClick={() => { toggle(); setFeriasSalvo(''); setShowFerias(false) }}
                                 className="w-full py-2 rounded-xl text-[11px] transition-all"
-                                style={{ color: '#EF4444', border: '1px solid rgba(239,68,68,0.2)' }}
+                                style={{ color: 'var(--aviso-vermelho)', border: '1px solid rgba(239,68,68,0.2)' }}
                             >
                                 {t('Cancelar Férias e Retomar Agora')}
                             </button>

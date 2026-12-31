@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { Plus, Send, Beaker, Loader2, CheckCircle2, XCircle, Clock, Megaphone, X, Zap } from 'lucide-react'
+import { confirmar } from '@/lib/dentro'
 
 interface Campanha {
     id: string; nome: string; mensagem: string; filtroEtapa?: string
@@ -65,7 +66,7 @@ export default function CampanhasPage() {
     }
 
     const disparar = async (id: string) => {
-        if (!confirm('Tem certeza que deseja disparar esta campanha? As mensagens serão enviadas para todos os contatos selecionados.')) return
+        if (!(await confirmar('Tem certeza que deseja disparar esta campanha? As mensagens serão enviadas para todos os contatos selecionados.'))) return
         setDispatching(id)
         try {
             const res = await fetch(`/api/campanhas/${id}/disparar`, { method: 'POST' })
@@ -82,7 +83,7 @@ export default function CampanhasPage() {
 
     const statusIcon = (s: string) => {
         if (s === 'concluida') return <CheckCircle2 size={14} className="text-green-400" />
-        if (s === 'enviando') return <Loader2 size={14} className="animate-spin text-[#D99773]" />
+        if (s === 'enviando') return <Loader2 size={14} className="animate-spin text-destaque-texto" />
         if (s === 'cancelada') return <XCircle size={14} className="text-red-400" />
         return <Clock size={14} style={{ color: 'var(--text-muted)' }} />
     }
@@ -94,20 +95,20 @@ export default function CampanhasPage() {
         return 'Rascunho'
     }
 
-    if (loading) return <div className="flex items-center justify-center h-96"><Loader2 size={24} className="animate-spin text-[#D99773]" /></div>
+    if (loading) return <div className="flex items-center justify-center h-96"><Loader2 size={24} className="animate-spin text-destaque-texto" /></div>
 
     return (
         <div className="animate-fade-in">
             {/* Usage banner */}
             {limites && !limites.ilimitado && (
-                <div className="mb-4 px-4 py-3 rounded-xl flex items-center justify-between" style={{ backgroundColor: 'rgba(217,151,115,0.08)', border: '1px solid rgba(217,151,115,0.15)' }}>
+                <div className="mb-4 px-4 py-3 rounded-xl flex items-center justify-between" style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 15%, transparent)' }}>
                     <div className="flex items-center gap-2">
-                        <Zap size={14} className="text-[#D99773]" />
+                        <Zap size={14} className="text-destaque-texto" />
                         <span className="text-[12px]" style={{ color: 'var(--text-primary)' }}>
                             <strong>{limites.restante}</strong> de {limites.limite} envios restantes este mês
                         </span>
                     </div>
-                    <a href="/plano" className="text-[11px] font-semibold text-[#D99773] hover:underline">Upgrade →</a>
+                    <a href="/plano" className="text-[11px] font-semibold text-destaque-texto hover:underline">Upgrade →</a>
                 </div>
             )}
 
@@ -116,7 +117,7 @@ export default function CampanhasPage() {
                     <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>Campanhas</h1>
                     <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>Disparo em massa para seus contatos do CRM</p>
                 </div>
-                <button onClick={() => setShowNewModal(true)} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[#D99773] text-white hover:bg-[#C4875F] transition-all">
+                <button onClick={() => setShowNewModal(true)} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-destaque-fundo text-white hover:bg-destaque-escuro transition-all">
                     <Plus size={15} /> Nova Campanha
                 </button>
             </div>
@@ -157,7 +158,7 @@ export default function CampanhasPage() {
                                         <button onClick={() => enviarTeste(c.id)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-semibold transition-all" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}>
                                             <Beaker size={13} /> Testar
                                         </button>
-                                        <button onClick={() => disparar(c.id)} disabled={dispatching === c.id} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-semibold bg-[#D99773] text-white hover:bg-[#C4875F] transition-all disabled:opacity-50">
+                                        <button onClick={() => disparar(c.id)} disabled={dispatching === c.id} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-semibold bg-destaque-fundo text-white hover:bg-destaque-escuro transition-all disabled:opacity-50">
                                             {dispatching === c.id ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
                                             Disparar
                                         </button>
@@ -206,7 +207,7 @@ export default function CampanhasPage() {
                         </div>
 
                         <button onClick={criarCampanha} disabled={saving}
-                            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[#D99773] text-white hover:bg-[#C4875F] transition-all disabled:opacity-50">
+                            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-destaque-fundo text-white hover:bg-destaque-escuro transition-all disabled:opacity-50">
                             {saving ? <Loader2 size={14} className="animate-spin" /> : <><Megaphone size={14} /> Criar Campanha</>}
                         </button>
                     </div>

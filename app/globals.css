@@ -123,6 +123,319 @@
   --noise-opacity: 0.015;
 }
 
+/* ============================================
+   PELE DA MAISON — o painel da clínica e o login
+   ============================================
+   Trocar a paleta = mexer SÓ neste bloco (claro) e no de baixo (escuro). As telas usam as variáveis; quem troca cor
+   fixa por variável é scripts/pintar-maison.py. Vale onde a página tem data-pele="maison"; o /admin e as páginas da
+   paciente (/a, /agendar, /anamnese) ficam com as variáveis antigas, lá em cima.
+   Fonte: tema Essence de app.maisondigital.com.br (maison.css e casca.css). */
+@theme inline {
+  --color-destaque: var(--destaque);
+  --color-destaque-claro: var(--destaque-claro);
+  --color-destaque-fundo: var(--destaque-fundo);
+  --color-destaque-escuro: var(--destaque-escuro);
+  --color-destaque-texto: var(--destaque-texto);
+  --color-sobre-destaque: var(--sobre-destaque);
+  --color-segunda: var(--segunda);
+  --color-segunda-fundo: var(--segunda-fundo);
+  --color-segunda-texto: var(--segunda-texto);
+  --color-terceira: var(--terceira);
+  --color-terceira-texto: var(--terceira-texto);
+  --color-forte: var(--forte);
+  --color-forte-claro: var(--forte-claro);
+  --color-principal: var(--text-primary);
+  --color-secundario: var(--text-secondary);
+  --color-apagado: var(--text-muted);
+  --color-cartao: var(--bg-secondary);
+  --color-suave: var(--bg-subtle);
+  --color-suave-2: var(--bg-subtle-2);
+  --color-linha: var(--border-default);
+  --color-escuro: var(--escuro);
+}
+
+:root:has([data-pele="maison"]) {
+  /* destaque (caramelo): enfeite · fundo que leva letra branca · letra */
+  --destaque: #A7744F;
+  --destaque-claro: #D9B99B;
+  --destaque-fundo: #8A5A3A;
+  --destaque-escuro: #6E4630;
+  --destaque-texto: #6B4226;
+  --sobre-destaque: #FFF8F2;
+  /* segunda e terceira cor (planos, gráficos, números) */
+  --segunda: #6E4630;
+  --segunda-fundo: #6E4630;
+  --segunda-texto: #6B4430;
+  --terceira: #C49A74;
+  --terceira-texto: #6E5446;
+  --aviso-verde: #0B6B4F; /* letra de aviso: escura no claro, viva no escuro */
+  --aviso-amarelo: #8A4B08;
+  --aviso-vermelho: #B42318;
+  --quarta-texto: #95561F; /* separa tipos que ficariam no mesmo marrom (Reels × Carrossel, Novo × VIP) */
+  /* espresso: botões e fundos fortes */
+  --forte: #3A2418;
+  --forte-claro: #6E4630;
+  --escuro: #2B1A12;
+  --neutro: #D9C8B9;
+
+  --bg-primary: #F7F1EB;
+  --bg-secondary: #FFFBF7;
+  --bg-card: rgba(255, 253, 250, 0.97);
+  --bg-card-hover: rgba(255, 253, 250, 0.96);
+  --bg-input: #FFFDFA;
+  --bg-subtle: #F7EFE7;
+  --bg-subtle-2: #EFE5DB;
+  --fundo-pagina:
+    radial-gradient(ellipse 60% 30% at 0% 60%, rgba(196, 154, 116, 0.28), rgba(196, 154, 116, 0) 70%),
+    radial-gradient(ellipse 60% 25% at 100% 90%, rgba(217, 185, 155, 0.36), rgba(217, 185, 155, 0) 70%),
+    linear-gradient(170deg, #F7F1EB 0%, #EFE5DB 100%);
+
+  --text-primary: #2B1A12;
+  --text-secondary: #6E5446;
+  --text-muted: #6E5446;
+  --text-on-card: #2B1A12;
+
+  --border-default: rgba(58, 36, 24, 0.14);
+  --border-hover: rgba(167, 116, 79, 0.45);
+  --border-subtle: rgba(58, 36, 24, 0.09);
+  --separator: rgba(58, 36, 24, 0.12);
+  --separator-text: #A08A7B;
+  --link-hover-bg: rgba(58, 36, 24, 0.05);
+
+  --shadow-glass: 0 20px 36px -26px rgba(58, 36, 24, 0.45);
+  --shadow-card: 0 14px 28px -22px rgba(58, 36, 24, 0.45);
+  --shadow-hover: 0 24px 44px -26px rgba(58, 36, 24, 0.5);
+
+  --orb-1: rgba(196, 154, 116, 0.1);
+  --orb-2: rgba(217, 185, 155, 0.12);
+  --orb-3: rgba(196, 154, 116, 0.06);
+
+  --active-bg: #3A2418;
+  --active-text: #FFF8F2;
+  --active-glow: rgba(58, 36, 24, 0.2);
+
+  /* o menu lateral, igual nos dois modos */
+  --menu-fundo: linear-gradient(165deg, #6E4630 0%, #3A2418 100%);
+  --menu-solto: #4A2F20;
+  --menu-texto: #FFF3E8;
+  --menu-apagado: #F1DFCF;
+  --menu-ativo: rgba(255, 248, 242, 0.94);
+  --menu-ativo-texto: #2B1A12;
+
+  --font-serif: var(--maison-bodoni), 'Bodoni Moda', Georgia, serif;
+  --font-sans: var(--maison-jost), 'Jost', 'Helvetica Neue', Arial, sans-serif;
+
+  /* os cinzas do Tailwind, aquecidos */
+  --color-gray-50: #F7EFE7;   --color-slate-50: #F7EFE7;
+  --color-gray-100: #EFE5DB;  --color-slate-100: #EFE5DB;
+  --color-gray-200: #E6D6C7;  --color-slate-200: #E6D6C7;
+  --color-gray-300: #CFC3B8;  --color-slate-300: #CFC3B8;
+  --color-gray-400: #6E5446;  --color-slate-400: #6E5446;
+  --color-gray-500: #6E5446;  --color-slate-500: #6E5446;
+  --color-gray-600: #5A4033;  --color-slate-600: #5A4033;
+  --color-gray-700: #4A3226;  --color-slate-700: #4A3226;
+  --color-gray-800: #3A2418;  --color-slate-800: #3A2418;
+  --color-gray-900: #2B1A12;  --color-slate-900: #2B1A12;
+}
+
+/* Escuro em café. O .bg-escuro são as janelinhas que já eram escuras nos dois modos: dentro delas, letra clara. */
+:root[data-theme="dark"]:has([data-pele="maison"]),
+:root:has([data-pele="maison"]) .bg-escuro {
+  --destaque: #C49A74;
+  --destaque-texto: #D9B99B;
+  --segunda: #B88A64;
+  --segunda-texto: #E6D6C7;
+  --terceira: #8A6E5E;
+  --terceira-texto: #CFC3B8;
+  --quarta-texto: #E3A66E;
+  --aviso-verde: #06D6A0;
+  --aviso-amarelo: #F59E0B;
+  --aviso-vermelho: #F87171;
+  --forte: #6E4630;
+  --forte-claro: #8A5A3A;
+  --neutro: #5A4033;
+
+  --bg-primary: #1A100B;
+  --bg-secondary: #2B1A12;
+  --bg-card: rgba(46, 28, 19, 0.98);
+  --bg-card-hover: #34211A;
+  --bg-input: rgba(255, 243, 232, 0.05);
+  --bg-subtle: rgba(255, 243, 232, 0.05);
+  --bg-subtle-2: rgba(255, 243, 232, 0.09);
+  --fundo-pagina: linear-gradient(170deg, #1F130D 0%, #160D08 100%);
+
+  --text-primary: #F6EAE0;
+  --text-secondary: #D9C3B2;
+  --text-muted: #BFA797;
+  --text-on-card: #F6EAE0;
+
+  --border-default: rgba(255, 240, 226, 0.12);
+  --border-hover: rgba(217, 185, 155, 0.35);
+  --border-subtle: rgba(255, 240, 226, 0.07);
+  --separator: rgba(255, 240, 226, 0.1);
+  --separator-text: #A98F7D;
+  --link-hover-bg: rgba(255, 243, 232, 0.05);
+
+  --shadow-glass: 0 8px 32px rgba(0, 0, 0, 0.3);
+  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.2);
+  --shadow-hover: 0 20px 60px rgba(0, 0, 0, 0.35);
+
+  --active-bg: #6E4630;
+
+  --color-gray-300: #D9C3B2;  --color-slate-300: #D9C3B2;
+  --color-gray-400: #BFA797;  --color-slate-400: #BFA797;
+  --color-gray-500: #A98F7D;  --color-slate-500: #A98F7D;
+  --color-gray-600: #8A6E5E;  --color-slate-600: #8A6E5E;
+}
+
+:root:has([data-pele="maison"]) body {
+  background-color: var(--bg-primary);
+}
+
+[data-pele="maison"] {
+  background: var(--fundo-pagina) fixed;
+}
+
+/* o menu lateral é escuro nos dois modos */
+:root:has([data-pele="maison"]) aside {
+  --aviso-verde: #06D6A0;
+  --aviso-amarelo: #F59E0B;
+  --aviso-vermelho: #F87171;
+}
+
+/* as classes de cor de aviso do Tailwind, no modo claro */
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-green-400,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-green-500,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-green-600,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-emerald-400,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-emerald-500,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-emerald-600 {
+  color: var(--aviso-verde);
+}
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-amber-300,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-amber-400,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-amber-500,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-amber-600,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-yellow-400,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-yellow-500,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-orange-400 {
+  color: var(--aviso-amarelo);
+}
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-red-300,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-red-400,
+:root:not([data-theme="dark"]):has([data-pele="maison"]) .text-red-500 {
+  color: var(--aviso-vermelho);
+}
+
+/* pedaço que é branco nos dois modos (a prévia do celular da paciente): letra escura sempre */
+:root:has([data-pele="maison"]) .papel-claro {
+  --text-primary: #2B1A12;
+  --text-secondary: #6E5446;
+  --text-muted: #6E5446;
+  --destaque-texto: #6B4226;
+  --border-default: rgba(58, 36, 24, 0.14);
+}
+
+/* títulos em Bodoni, leves, como na Maison */
+:root:has([data-pele="maison"]) :is(h1, h2, .title-serif) {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: normal;
+  /* o desenho para letra pequena da Bodoni: os traços finos (e o hífen) não somem */
+  font-variation-settings: 'opsz' 11;
+}
+
+/* o menu lateral: troca as variáveis só ali dentro */
+[data-pele="maison"] .menu-maison {
+  --text-primary: var(--menu-texto);
+  --text-secondary: var(--menu-apagado);
+  --text-muted: var(--menu-apagado);
+  --separator: rgba(255, 243, 232, 0.18);
+  --separator-text: var(--menu-apagado);
+  --border-default: rgba(255, 240, 226, 0.2);
+  --border-subtle: rgba(255, 240, 226, 0.14);
+  --bg-card: var(--menu-solto);
+  --bg-secondary: var(--menu-solto);
+  --bg-subtle: rgba(255, 248, 242, 0.12);
+  --destaque: #D9B99B;
+  --destaque-texto: #F1DCC8;
+  --forte: #FFF3E8;
+  color: var(--menu-texto);
+  scrollbar-width: none;
+}
+[data-pele="maison"] .menu-maison .item-menu { color: var(--menu-texto); }
+[data-pele="maison"] .menu-maison .item-menu:hover { background: rgba(255, 248, 242, 0.12); }
+[data-pele="maison"] .menu-maison .item-menu-ativo,
+[data-pele="maison"] .menu-maison .item-menu-ativo:hover {
+  background: var(--menu-ativo);
+  color: var(--menu-ativo-texto);
+  box-shadow: 0 8px 18px -8px rgba(20, 10, 5, 0.5), inset 0 1px 0 #FFFFFF;
+}
+
+/* =========== DENTRO DO QUADRO DO PAINEL ===========
+   components/Sidebar.tsx vira uma faixa no alto: o menu lateral é o do painel. As cores vêm da clínica
+   (lib/cores-dentro.ts), por isso aqui as variáveis do menu escuro voltam a valer as da página. */
+:root:has([data-pele="maison"]) .faixa-dentro {
+  --aviso-verde: inherit; --aviso-amarelo: inherit; --aviso-vermelho: inherit;
+}
+.faixa-dentro {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; gap: 4px;
+  padding: 6px 10px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-default);
+}
+[data-pele="maison"] .faixa-dentro .menu-maison {
+  --text-primary: inherit; --text-secondary: inherit; --text-muted: inherit; --separator: inherit; --separator-text: inherit;
+  --border-default: inherit; --border-subtle: inherit; --bg-card: inherit; --bg-secondary: inherit; --bg-subtle: inherit;
+  --destaque: inherit; --destaque-texto: inherit; --forte: inherit;
+  color: var(--text-primary);
+}
+.faixa-dentro nav {
+  flex: 1; min-width: 0;
+  display: flex; gap: 2px; overflow-x: auto;
+}
+/* os grupos do menu se desfazem em itens soltos; os títulos dos grupos somem */
+.faixa-dentro nav div { display: contents; }
+.faixa-dentro nav div:has(> span.uppercase) { display: none; }
+[data-pele="maison"] .faixa-dentro .item-menu {
+  flex: none; gap: 6px; padding: 9px; min-height: 40px; margin: 0;
+  color: var(--text-primary); white-space: nowrap; font-size: 13px;
+}
+.faixa-dentro .item-menu svg { width: 16px; height: 16px; }
+[data-pele="maison"] .faixa-dentro .item-menu:hover { background: var(--link-hover-bg); }
+[data-pele="maison"] .faixa-dentro .item-menu-ativo,
+[data-pele="maison"] .faixa-dentro .item-menu-ativo:hover {
+  background: var(--active-bg); color: var(--active-text); box-shadow: none;
+}
+.faixa-todas {
+  flex: none; width: 40px; height: 40px; border-radius: 12px;
+  display: grid; place-items: center;
+  border: 1px solid var(--border-default); background: var(--bg-subtle); cursor: pointer;
+}
+.faixa-conta { flex: none; display: flex; align-items: center; gap: 2px; }
+.faixa-conta > div { margin: 0; }
+.faixa-conta button { min-height: 40px; }
+/* idioma: só o globo; o nome fica para o leitor de tela */
+.faixa-conta > .relative:first-child > button { width: auto; padding: 0 10px; }
+.faixa-conta > .relative:first-child > button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.faixa-conta #user-menu-btn { padding: 3px 6px; gap: 8px; }
+.faixa-conta #user-menu-btn > div:nth-child(2) { max-width: 150px; }
+/* as janelinhas do rodapé abriam para cima */
+.faixa-conta .bottom-full { bottom: auto; top: 100%; left: auto; right: 0; margin: 6px 0 0; }
+.faixa-conta .rounded-2xl.bottom-full { width: min(290px, calc(100vw - 20px)); }
+
+@media (max-width: 1023px) {
+  .faixa-conta #user-menu-btn > div:nth-child(2), .faixa-conta #user-menu-btn > svg { display: none; }
+  .faixa-aberta { flex-wrap: wrap; box-shadow: var(--shadow-glass); }
+  .faixa-aberta nav { flex: 1 0 100%; order: 3; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-height: calc(100vh - 80px); overflow-y: auto; padding-top: 6px; }
+  .faixa-aberta .faixa-conta { margin-left: auto; }
+}
+@media (min-width: 1024px) {
+  .faixa-dentro nav { flex-wrap: wrap; overflow: visible; }
+  .faixa-todas { display: none; }
+}
+
 /* =========== BASE =========== */
 body {
   font-family: var(--font-sans);
@@ -152,7 +465,7 @@ body {
 
 /* =========== BOTÕES =========== */
 .btn-primary {
-  background: linear-gradient(135deg, #D99773 0%, #C07A55 100%);
+  background: linear-gradient(135deg, var(--destaque-fundo, #D99773) 0%, var(--destaque-escuro, #C07A55) 100%);
   color: white;
   border-radius: var(--radius-button);
   padding: 12px 28px;
@@ -167,13 +480,13 @@ body {
 
 .btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 8px 30px rgba(217, 151, 115, 0.4);
+  box-shadow: 0 8px 30px color-mix(in srgb, var(--destaque, #D99773) 40%, transparent);
 }
 
 .btn-secondary {
-  background: rgba(217, 151, 115, 0.1);
-  color: #D99773;
-  border: 1px solid rgba(217, 151, 115, 0.2);
+  background: color-mix(in srgb, var(--destaque, #D99773) 10%, transparent);
+  color: var(--destaque-texto, #D99773);
+  border: 1px solid color-mix(in srgb, var(--destaque, #D99773) 20%, transparent);
   border-radius: var(--radius-button);
   padding: 10px 24px;
   font-weight: 600;
@@ -183,8 +496,8 @@ body {
 }
 
 .btn-secondary:hover {
-  background: rgba(217, 151, 115, 0.2);
-  border-color: rgba(217, 151, 115, 0.4);
+  background: color-mix(in srgb, var(--destaque, #D99773) 20%, transparent);
+  border-color: color-mix(in srgb, var(--destaque, #D99773) 40%, transparent);
 }
 
 /* =========== TÍTULO SERIF =========== */
@@ -195,7 +508,7 @@ body {
 }
 
 [data-theme="dark"] .title-serif {
-  background: linear-gradient(135deg, #D99773, #E8B89A);
+  background: linear-gradient(135deg, var(--destaque, #D99773), var(--destaque-claro, #E8B89A));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -241,8 +554,8 @@ body {
 }
 
 .input-field:focus {
-  border-color: rgba(217, 151, 115, 0.5);
-  box-shadow: 0 0 0 3px rgba(217, 151, 115, 0.1);
+  border-color: color-mix(in srgb, var(--destaque, #D99773) 50%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--destaque, #D99773) 10%, transparent);
 }
 
 .input-field::placeholder {
@@ -259,12 +572,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(217, 151, 115, 0.2);
+  background: color-mix(in srgb, var(--destaque, #D99773) 20%, transparent);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(217, 151, 115, 0.4);
+  background: color-mix(in srgb, var(--destaque, #D99773) 40%, transparent);
 }
 
 /* =========== ANIMATIONS =========== */
@@ -300,11 +613,11 @@ body {
 
   0%,
   100% {
-    box-shadow: 0 0 20px rgba(217, 151, 115, 0.05);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--destaque, #D99773) 5%, transparent);
   }
 
   50% {
-    box-shadow: 0 0 40px rgba(217, 151, 115, 0.15);
+    box-shadow: 0 0 40px color-mix(in srgb, var(--destaque, #D99773) 15%, transparent);
   }
 }
 
@@ -381,8 +694,8 @@ body {
     font-size: 11px !important;
   }
 
-  /* Agenda: hide calendar grid, show list on mobile */
-  .grid-cols-7 {
+  /* Agenda: na semana, um dia embaixo do outro. O mês continua com 7 por linha. */
+  .semana-empilhada {
     grid-template-columns: 1fr !important;
   }
 

@@ -272,7 +272,7 @@ export default function IaraChat() {
                     flex-direction: column;
                     height: calc(100vh - 80px);
                     max-height: 900px;
-                    background: var(--card-bg, #1a1a2e);
+                    background: var(--bg-secondary);
                     border-radius: 16px;
                     overflow: hidden;
                     border: 1px solid var(--border-color, rgba(255,255,255,0.1));
@@ -283,7 +283,7 @@ export default function IaraChat() {
                     align-items: center;
                     gap: 12px;
                     padding: 16px 20px;
-                    background: linear-gradient(135deg, rgba(139, 92, 246, 0.15), rgba(217, 70, 239, 0.1));
+                    background: linear-gradient(135deg, color-mix(in srgb, var(--segunda) 15%, transparent), color-mix(in srgb, var(--segunda) 10%, transparent));
                     border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.08));
                 }
 
@@ -291,7 +291,7 @@ export default function IaraChat() {
                     width: 44px;
                     height: 44px;
                     border-radius: 12px;
-                    background: linear-gradient(135deg, #8b5cf6, #d946ef);
+                    background: linear-gradient(135deg, var(--segunda-fundo), var(--forte));
                     display: flex;
                     align-items: center;
                     justify-content: center;
@@ -307,7 +307,7 @@ export default function IaraChat() {
 
                 .iara-chat-status {
                     font-size: 12px;
-                    color: var(--text-secondary, #a0a0b0);
+                    color: var(--text-secondary, var(--text-muted));
                     display: flex;
                     align-items: center;
                     gap: 4px;
@@ -330,18 +330,18 @@ export default function IaraChat() {
                     justify-content: center;
                     flex: 1;
                     gap: 12px;
-                    color: var(--text-secondary, #a0a0b0);
+                    color: var(--text-secondary, var(--text-muted));
                 }
 
                 .iara-chat-empty-icon {
                     width: 80px;
                     height: 80px;
                     border-radius: 20px;
-                    background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(217, 70, 239, 0.15));
+                    background: linear-gradient(135deg, color-mix(in srgb, var(--segunda) 20%, transparent), color-mix(in srgb, var(--segunda) 15%, transparent));
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    color: #8b5cf6;
+                    color: var(--segunda-texto);
                 }
 
                 .iara-chat-empty h3 {
@@ -351,7 +351,7 @@ export default function IaraChat() {
                 }
 
                 .iara-chat-empty p {
-                    color: var(--text-secondary, #a0a0b0);
+                    color: var(--text-secondary, var(--text-muted));
                     text-align: center;
                     max-width: 300px;
                     margin: 0;
@@ -372,16 +372,16 @@ export default function IaraChat() {
                     padding: 8px 14px;
                     border-radius: 20px;
                     border: 1px solid var(--border-color, rgba(255,255,255,0.15));
-                    background: rgba(139, 92, 246, 0.1);
-                    color: var(--text-primary, #e0e0e8);
+                    background: color-mix(in srgb, var(--segunda) 10%, transparent);
+                    color: var(--text-primary, var(--text-primary));
                     font-size: 13px;
                     cursor: pointer;
                     transition: all 0.2s;
                 }
 
                 .iara-chat-suggestions button:hover {
-                    background: rgba(139, 92, 246, 0.25);
-                    border-color: #8b5cf6;
+                    background: color-mix(in srgb, var(--segunda) 25%, transparent);
+                    border-color: var(--segunda);
                 }
 
                 .iara-chat-date-divider {
@@ -393,8 +393,8 @@ export default function IaraChat() {
 
                 .iara-chat-date-divider span {
                     font-size: 11px;
-                    color: var(--text-secondary, #a0a0b0);
-                    background: var(--card-bg, #1a1a2e);
+                    color: var(--text-secondary, var(--text-muted));
+                    background: var(--bg-secondary);
                     padding: 4px 12px;
                     border-radius: 10px;
                     border: 1px solid var(--border-color, rgba(255,255,255,0.08));
@@ -420,7 +420,7 @@ export default function IaraChat() {
                     width: 28px;
                     height: 28px;
                     border-radius: 8px;
-                    background: linear-gradient(135deg, #8b5cf6, #d946ef);
+                    background: linear-gradient(135deg, var(--segunda-fundo), var(--forte));
                     display: flex;
                     align-items: center;
                     justify-content: center;
@@ -437,14 +437,14 @@ export default function IaraChat() {
                 }
 
                 .iara-chat-message.dra .iara-chat-msg-bubble {
-                    background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+                    background: linear-gradient(135deg, var(--segunda-fundo), var(--forte));
                     color: white;
                     border-bottom-right-radius: 4px;
                 }
 
                 .iara-chat-message.iara .iara-chat-msg-bubble {
                     background: var(--input-bg, rgba(255,255,255,0.06));
-                    color: var(--text-primary, #e0e0e8);
+                    color: var(--text-primary, var(--text-primary));
                     border-bottom-left-radius: 4px;
                     border: 1px solid var(--border-color, rgba(255,255,255,0.08));
                 }
@@ -466,7 +466,7 @@ export default function IaraChat() {
                     display: flex;
                     align-items: center;
                     gap: 2px;
-                    color: #a78bfa;
+                    color: var(--segunda-texto);
                     font-weight: 500;
                     margin-left: 4px;
                 }
@@ -484,7 +484,7 @@ export default function IaraChat() {
                     width: 6px;
                     height: 6px;
                     border-radius: 50%;
-                    background: #8b5cf6;
+                    background: var(--segunda-fundo);
                     animation: typingBounce 1.4s infinite;
                 }
 
@@ -506,7 +506,7 @@ export default function IaraChat() {
                     gap: 8px;
                     padding: 12px 16px;
                     border-top: 1px solid var(--border-color, rgba(255,255,255,0.08));
-                    background: rgba(0,0,0,0.2);
+                    background: var(--bg-subtle);
                 }
 
                 .iara-chat-input-area textarea {
@@ -515,7 +515,7 @@ export default function IaraChat() {
                     border: 1px solid var(--border-color, rgba(255,255,255,0.12));
                     border-radius: 12px;
                     padding: 10px 14px;
-                    color: var(--text-primary, #e0e0e8);
+                    color: var(--text-primary, var(--text-primary));
                     font-size: 14px;
                     resize: none;
                     outline: none;
@@ -525,11 +525,11 @@ export default function IaraChat() {
                 }
 
                 .iara-chat-input-area textarea:focus {
-                    border-color: #8b5cf6;
+                    border-color: var(--segunda);
                 }
 
                 .iara-chat-input-area textarea::placeholder {
-                    color: var(--text-secondary, #a0a0b0);
+                    color: var(--text-secondary, var(--text-muted));
                 }
 
                 .iara-chat-send {
@@ -537,7 +537,7 @@ export default function IaraChat() {
                     height: 40px;
                     border-radius: 12px;
                     border: none;
-                    background: linear-gradient(135deg, #8b5cf6, #d946ef);
+                    background: linear-gradient(135deg, var(--segunda-fundo), var(--forte));
                     color: white;
                     display: flex;
                     align-items: center;
@@ -549,7 +549,7 @@ export default function IaraChat() {
 
                 .iara-chat-send:hover:not(:disabled) {
                     transform: scale(1.05);
-                    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+                    box-shadow: 0 4px 15px color-mix(in srgb, var(--segunda) 40%, transparent);
                 }
 
                 .iara-chat-send:disabled {

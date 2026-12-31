@@ -80,14 +80,14 @@ function LoginContent() {
     }
 
     return (
-        <div className="min-h-screen bg-[#0B0F19] flex items-center justify-center p-4 relative overflow-hidden">
+        <div data-pele="maison" className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
             {/* Noise overlay */}
             <div className="noise-overlay" />
 
             {/* Animated gradient orbs */}
-            <div className="fixed top-[-20%] right-[-10%] w-[600px] h-[600px] bg-[#D99773]/8 rounded-full blur-[160px] animate-float" />
-            <div className="fixed bottom-[-20%] left-[-10%] w-[500px] h-[500px] bg-[#0F4C61]/12 rounded-full blur-[140px] animate-float" style={{ animationDelay: '-2s' }} />
-            <div className="fixed top-[40%] left-[30%] w-[300px] h-[300px] bg-[#8B5CF6]/5 rounded-full blur-[120px] animate-float" style={{ animationDelay: '-4s' }} />
+            <div className="fixed top-[-20%] right-[-10%] w-[600px] h-[600px] bg-destaque/8 rounded-full blur-[160px] animate-float" />
+            <div className="fixed bottom-[-20%] left-[-10%] w-[500px] h-[500px] bg-forte/12 rounded-full blur-[140px] animate-float" style={{ animationDelay: '-2s' }} />
+            <div className="fixed top-[40%] left-[30%] w-[300px] h-[300px] bg-segunda/5 rounded-full blur-[120px] animate-float" style={{ animationDelay: '-4s' }} />
 
             {/* Grid pattern */}
             <div className="fixed inset-0 opacity-[0.015]" style={{
@@ -99,24 +99,24 @@ function LoginContent() {
                 {/* Logo */}
                 <div className="text-center mb-8">
                     <div className="relative inline-block">
-                        <div className="w-24 h-24 rounded-2xl mx-auto mb-5 overflow-hidden shadow-2xl shadow-[#D99773]/20 border border-white/10">
+                        <div className="w-24 h-24 rounded-2xl mx-auto mb-5 overflow-hidden shadow-2xl shadow-destaque/20 border border-white/10">
                             <img src="/iara-avatar.png" alt="IARA" className="w-full h-full object-cover" />
                         </div>
-                        <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-green-400 border-2 border-[#0B0F19] shadow-[0_0_10px_rgba(74,222,128,0.5)]" />
+                        <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-green-400 border-2 border-cartao shadow-[0_0_10px_rgba(74,222,128,0.5)]" />
                     </div>
-                    <h1 className="text-3xl font-bold text-white tracking-tight mb-2">
-                        {t('Bem-vinda à')} <span className="font-serif font-bold" style={{ background: 'linear-gradient(135deg, #D99773, #E8B89A)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>IARA</span>
+                    <h1 className="text-3xl font-bold text-principal tracking-tight mb-2">
+                        {t('Bem-vinda à')} <span className="font-serif font-bold" style={{ background: 'linear-gradient(135deg, var(--destaque-texto), var(--destaque))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>IARA</span>
                     </h1>
-                    <p className="text-sm text-gray-400">
+                    <p className="text-sm text-apagado">
                         {t('Acesse o painel da sua clínica')}
                     </p>
                 </div>
 
                 {/* Card */}
-                <div className="bg-white/[0.03] backdrop-blur-xl rounded-2xl border border-white/[0.06] p-8 shadow-2xl shadow-black/20">
+                <div className="bg-[var(--bg-card)] backdrop-blur-xl rounded-2xl border border-linha p-8 shadow-[var(--shadow-glass)]">
                     <form onSubmit={handleLogin} className="space-y-5">
                         <div>
-                            <label className="text-sm font-medium text-gray-300 mb-2 block">
+                            <label className="text-sm font-medium text-apagado mb-2 block">
                                 {t('E-mail')}
                             </label>
                             <input
@@ -130,7 +130,7 @@ function LoginContent() {
                         </div>
 
                         <div>
-                            <label className="text-sm font-medium text-gray-300 mb-2 block">
+                            <label className="text-sm font-medium text-apagado mb-2 block">
                                 {t('Senha')}
                             </label>
                             <div className="relative">
@@ -145,7 +145,7 @@ function LoginContent() {
                                 <button
                                     type="button"
                                     onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-400 transition-colors"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-secundario hover:text-apagado transition-colors"
                                 >
                                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                                 </button>
@@ -154,7 +154,7 @@ function LoginContent() {
                                 <button
                                     type="button"
                                     onClick={() => { setResetMode(true); setResetEmail(email); setResetSent(false) }}
-                                    className="text-xs text-gray-500 hover:text-[#D99773] transition-colors"
+                                    className="text-xs text-apagado hover:text-destaque-texto transition-colors"
                                 >
                                     {t('Esqueci minha senha')}
                                 </button>
@@ -171,7 +171,7 @@ function LoginContent() {
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#D99773] to-[#C07A55] text-white font-semibold py-3.5 rounded-xl transition-all duration-300 hover:shadow-[0_8px_30px_rgba(217,151,115,0.3)] hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+                            className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-destaque-fundo to-destaque-escuro text-white font-semibold py-3.5 rounded-xl transition-all duration-300 hover:shadow-[0_8px_30px_color-mix(in_srgb,var(--destaque)_30%,transparent)] hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                         >
                             {loading ? (
                                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -188,25 +188,25 @@ function LoginContent() {
                 {/* Reset Password Modal */}
                 {resetMode && (
                     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setResetMode(false)}>
-                        <div className="w-full max-w-sm bg-[#111827] border border-white/[0.06] rounded-2xl p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+                        <div className="w-full max-w-sm bg-cartao border border-linha rounded-2xl p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
                             {resetSent ? (
                                 <div className="text-center">
                                     <p className="text-3xl mb-3">📧</p>
-                                    <h3 className="text-lg font-bold text-white mb-2">{t('Email enviado!')}</h3>
-                                    <p className="text-sm text-gray-400 mb-4">
+                                    <h3 className="text-lg font-bold text-principal mb-2">{t('Email enviado!')}</h3>
+                                    <p className="text-sm text-apagado mb-4">
                                         {t('Se o email estiver cadastrado, você receberá uma nova senha em instantes.')}
                                     </p>
                                     <button
                                         onClick={() => { setResetMode(false); setResetSent(false) }}
-                                        className="w-full py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-[#D99773] to-[#C07A55] text-white"
+                                        className="w-full py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-destaque-fundo to-destaque-escuro text-white"
                                     >
                                         {t('Voltar ao login')}
                                     </button>
                                 </div>
                             ) : (
                                 <>
-                                    <h3 className="text-lg font-bold text-white mb-1">{t('Esqueceu a senha?')} 🔑</h3>
-                                    <p className="text-sm text-gray-400 mb-4">
+                                    <h3 className="text-lg font-bold text-principal mb-1">{t('Esqueceu a senha?')} 🔑</h3>
+                                    <p className="text-sm text-apagado mb-4">
                                         {t('Digite seu email e enviaremos uma nova senha.')}
                                     </p>
                                     <input
@@ -231,7 +231,7 @@ function LoginContent() {
                                             finally { setResetLoading(false) }
                                         }}
                                         disabled={resetLoading || !resetEmail.trim()}
-                                        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-[#D99773] to-[#C07A55] text-white disabled:opacity-50"
+                                        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-destaque-fundo to-destaque-escuro text-white disabled:opacity-50"
                                     >
                                         {resetLoading ? (
                                             <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -239,7 +239,7 @@ function LoginContent() {
                                     </button>
                                     <button
                                         onClick={() => setResetMode(false)}
-                                        className="w-full mt-2 py-2 text-xs text-gray-500 hover:text-gray-300 transition-colors"
+                                        className="w-full mt-2 py-2 text-xs text-apagado hover:text-principal transition-colors"
                                     >
                                         {t('Voltar ao login')}
                                     </button>
@@ -250,16 +250,16 @@ function LoginContent() {
                 )}
 
                 {/* Footer */}
-                <p className="text-center text-xs text-gray-600 mt-6">
+                <p className="text-center text-xs text-secundario mt-6">
                     {t('Precisa de ajuda?')}{' '}
-                    <a href="#" className="text-[#D99773] font-medium hover:text-[#E8B89A] transition-colors">
+                    <a href="#" className="text-destaque-texto font-medium hover:text-destaque-claro transition-colors">
                         {t('Fale com o suporte')}
                     </a>
                 </p>
-                <p className="text-center text-[11px] text-gray-500 mt-3">
-                    <a href="/privacidade" className="hover:text-gray-300 transition-colors underline">{t('Política de Privacidade')}</a>
+                <p className="text-center text-[11px] text-apagado mt-3">
+                    <a href="/privacidade" className="hover:text-apagado transition-colors underline">{t('Política de Privacidade')}</a>
                     {' · '}
-                    <a href="/termos" className="hover:text-gray-300 transition-colors underline">{t('Termos de Serviço')}</a>
+                    <a href="/termos" className="hover:text-apagado transition-colors underline">{t('Termos de Serviço')}</a>
                 </p>
             </div>
         </div>
@@ -268,7 +268,7 @@ function LoginContent() {
 
 export default function LoginPage() {
     return (
-        <Suspense fallback={<div className="min-h-screen bg-[#0B0F19] flex items-center justify-center"><div className="w-8 h-8 border-2 border-[#D99773] border-t-transparent rounded-full animate-spin" /></div>}>
+        <Suspense fallback={<div data-pele="maison" className="min-h-screen flex items-center justify-center"><div className="w-8 h-8 border-2 border-destaque border-t-transparent rounded-full animate-spin" /></div>}>
             {/* O login fica fora do layout do painel: precisa do próprio provedor de idioma. */}
             <IdiomaProvider>
                 <LoginContent />

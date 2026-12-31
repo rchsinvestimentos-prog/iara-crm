@@ -34,7 +34,7 @@ const habilidades: { titulo: string; nivel: number; preco: string; cor: string; 
         titulo: PLANO_UNICO.nome,
         nivel: 1,
         preco: `R$ ${PLANO_UNICO.precos.brl}/mês — tudo incluído`,
-        cor: '#D99773',
+        cor: 'var(--destaque-texto)',
         skills: [
             { nome: 'Atendimento por Texto', descricao: 'Responde clientes via WhatsApp automaticamente', icon: <MessageSquare size={20} />, nivel: 1, slug: 'atendimento' },
             { nome: 'Atendimento por Áudio', descricao: 'Transcreve e responde áudios com IA', icon: <Mic size={20} />, nivel: 1, slug: 'audio' },
@@ -67,7 +67,7 @@ export default function HabilidadesPage() {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <Loader2 size={24} className="animate-spin text-[#D99773]" />
+                <Loader2 size={24} className="animate-spin text-destaque-texto" />
             </div>
         )
     }
@@ -92,7 +92,7 @@ export default function HabilidadesPage() {
                             <div className="flex items-center gap-3 mb-4">
                                 <div
                                     className="w-10 h-10 rounded-2xl flex items-center justify-center text-white font-bold text-sm"
-                                    style={{ backgroundColor: desbloqueado ? grupo.cor : 'var(--text-muted)', opacity: desbloqueado ? 1 : 0.4 }}
+                                    style={{ backgroundColor: desbloqueado ? 'var(--destaque-fundo)' : 'var(--text-muted)', opacity: desbloqueado ? 1 : 0.4 }}
                                 >
                                     {grupo.nivel}
                                 </div>
@@ -103,14 +103,14 @@ export default function HabilidadesPage() {
                                     <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{grupo.preco}</p>
                                 </div>
                                 {desbloqueado ? (
-                                    <span className="ml-auto text-[11px] font-semibold px-3 py-1 rounded-full" style={{ backgroundColor: `${grupo.cor}15`, color: grupo.cor }}>
+                                    <span className="ml-auto text-[11px] font-semibold px-3 py-1 rounded-full" style={{ backgroundColor: `color-mix(in srgb, ${grupo.cor} 8.2%, transparent)`, color: grupo.cor }}>
                                         <Check size={12} className="inline mr-1" /> Ativo
                                     </span>
                                 ) : (
                                     <Link
                                         href="/plano"
                                         className="ml-auto text-[11px] font-semibold px-4 py-2 rounded-xl text-white flex items-center gap-1.5 transition-all hover:-translate-y-0.5"
-                                        style={{ background: `linear-gradient(135deg, ${grupo.cor}, ${grupo.cor}CC)`, boxShadow: `0 4px 16px ${grupo.cor}30` }}
+                                        style={{ background: `linear-gradient(135deg, ${grupo.cor}, color-mix(in srgb, ${grupo.cor} 80%, transparent))`, boxShadow: `0 4px 16px color-mix(in srgb, ${grupo.cor} 18.8%, transparent)` }}
                                     >
                                         <Sparkles size={12} /> Fazer Upgrade <ArrowUpRight size={11} />
                                     </Link>
@@ -142,7 +142,7 @@ export default function HabilidadesPage() {
                                             <div className="flex items-center gap-3 mb-2">
                                                 <div
                                                     className="w-9 h-9 rounded-xl flex items-center justify-center"
-                                                    style={{ backgroundColor: habilitada ? `${grupo.cor}15` : 'var(--bg-subtle)', color: habilitada ? grupo.cor : 'var(--text-muted)' }}
+                                                    style={{ backgroundColor: habilitada ? `color-mix(in srgb, ${grupo.cor} 8.2%, transparent)` : 'var(--bg-subtle)', color: habilitada ? grupo.cor : 'var(--text-muted)' }}
                                                 >
                                                     {habilitada ? skill.icon : <Lock size={18} />}
                                                 </div>
@@ -165,7 +165,7 @@ export default function HabilidadesPage() {
 
                             {/* Upgrade CTA for locked levels */}
                             {!desbloqueado && (
-                                <div className="mt-4 p-4 rounded-xl flex items-center justify-between" style={{ backgroundColor: `${grupo.cor}08`, border: `1px dashed ${grupo.cor}30` }}>
+                                <div className="mt-4 p-4 rounded-xl flex items-center justify-between" style={{ backgroundColor: `color-mix(in srgb, ${grupo.cor} 3.1%, transparent)`, border: `1px dashed color-mix(in srgb, ${grupo.cor} 18.8%, transparent)` }}>
                                     <div>
                                         <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
                                             🔓 Desbloqueie {grupo.skills.length} habilidades com o plano {grupo.titulo}
@@ -177,7 +177,7 @@ export default function HabilidadesPage() {
                                     <Link
                                         href="/plano"
                                         className="text-xs font-semibold px-4 py-2 rounded-lg text-white flex-shrink-0"
-                                        style={{ backgroundColor: grupo.cor }}
+                                        style={{ backgroundColor: 'var(--destaque-fundo)' }}
                                     >
                                         Ver plano →
                                     </Link>

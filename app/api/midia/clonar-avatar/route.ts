@@ -89,8 +89,9 @@ export async function GET() {
         let avatarId = null
         try {
             const result = await prisma.$queryRawUnsafe(
-                `SELECT avatar_id FROM users WHERE nome_clinica ILIKE $1 LIMIT 1`,
-                `%${clinicaId}%`
+                // pela id: por nome parecido, mostrava o avatar de outra clínica
+                `SELECT avatar_id FROM users WHERE id = $1 LIMIT 1`,
+                clinicaId
             ) as { avatar_id: string }[]
             if (Array.isArray(result) && result.length > 0) {
                 avatarId = result[0].avatar_id

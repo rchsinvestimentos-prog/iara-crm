@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { bodoni, jost } from "./fontes";
 import "./globals.css";
+import { SCRIPT_DENTRO } from "@/lib/dentro-script";
 
 export const metadata: Metadata = {
   title: "IARA — Painel da Clínica",
@@ -30,8 +32,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
+    <html lang="pt-BR" className={`${bodoni.variable} ${jost.variable}`} suppressHydrationWarning>
       <head>
+        {/* antes de tudo: dentro do quadro de um painel, carimba a clínica em cada pedido (fora dele, não faz nada) */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_DENTRO }} />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
         <link rel="apple-touch-icon" sizes="152x152" href="/icons/icon-152.png" />
         <link rel="apple-touch-icon" sizes="144x144" href="/icons/icon-144.png" />

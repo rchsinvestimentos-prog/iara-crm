@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getServerSession } from 'next-auth'
+import { authOptions, getClinicaId } from '@/lib/auth'
+import { lerStateGoogle } from '@/lib/state-google'
+import { lerVolta } from '@/lib/enderecos'
 
 /**
  * GET /api/auth/google-calendar/callback
@@ -13,26 +17,33 @@ export async function GET(req: NextRequest) {
     const stateParam = url.searchParams.get('state')
     const error = url.searchParams.get('error')
 
+    // A volta cai sempre no endereço principal. Quem saiu do outro termina lá, onde está a sessão dela (lib/enderecos.ts).
+    const dados = lerStateGoogle('agenda', stateParam)
+    const volta = lerVolta(req, stateParam, dados)
+    if (volta.repasse) return NextResponse.redirect(volta.repasse)
+    const baseUrl = volta.casa
+
     // Se o usuário cancelou
     if (error) {
-        const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000'
-        return NextResponse.redirect(`${baseUrl}/equipe?calendar_error=cancelled`)
+        return NextResponse.redirect(`${baseUrl}/instancias?calendar_error=cancelled`)
     }
 
     if (!code || !stateParam) {
-        return NextResponse.json({ error: 'Parâmetros inválidos' }, { status: 400 })
+        return NextResponse.redirect(`${baseUrl}/instancias?calendar_error=missing_params`)
     }
 
-    // Decodificar state
-    let clinicaId: number
-    let profissionalId: string | undefined
-    try {
-        const parsed = JSON.parse(Buffer.from(stateParam, 'base64').toString())
-        clinicaId = parsed.clinicaId
-        profissionalId = parsed.profissionalId
-    } catch {
-        return NextResponse.json({ error: 'State inválido' }, { status: 400 })
+    // O state precisa ter saído de /api/auth/google-calendar (assinado) E ser
+    // da clínica que está logada neste navegador (ver lib/state-google.ts).
+    const clinicaLogada = await getClinicaId(await getServerSession(authOptions))
+    if (!dados || !clinicaLogada || Number(clinicaLogada) !== dados.clinicaId) {
+        console.warn(`[Google Calendar] ❌ volta recusada: ${dados ? `pedido da clínica ${dados.clinicaId}, logada ${clinicaLogada ?? 'ninguém'}` : 'state inválido ou vencido'}`)
+        return NextResponse.redirect(`${baseUrl}/instancias?calendar_error=invalid_state`)
     }
+    if (!volta.valeAinda()) {
+        console.warn(`[Google Calendar] ❌ volta repetida, clínica ${dados.clinicaId}`)
+        return NextResponse.redirect(`${baseUrl}/instancias?calendar_error=invalid_state`)
+    }
+    const { clinicaId, profissionalId } = dados
 
     const clientId = process.env.GOOGLE_CLIENT_ID
     const clientSecret = process.env.GOOGLE_CLIENT_SECRET
@@ -59,8 +70,7 @@ export async function GET(req: NextRequest) {
         if (!tokenRes.ok) {
             const errData = await tokenRes.text()
             console.error('[Google Calendar] Erro ao trocar code:', errData)
-            const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000'
-            return NextResponse.redirect(`${baseUrl}/equipe?calendar_error=token_exchange_failed`)
+            return NextResponse.redirect(`${baseUrl}/instancias?calendar_error=token_exchange_failed`)
         }
 
         const tokens = await tokenRes.json()
@@ -68,8 +78,7 @@ export async function GET(req: NextRequest) {
 
         if (!access_token) {
             console.error('[Google Calendar] Tokens incompletos:', tokens)
-            const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000'
-            return NextResponse.redirect(`${baseUrl}/equipe?calendar_error=no_access_token`)
+            return NextResponse.redirect(`${baseUrl}/instancias?calendar_error=no_access_token`)
         }
 
         // Buscar lista de calendários para pegar o primary
@@ -92,7 +101,7 @@ export async function GET(req: NextRequest) {
         // Salvar tokens — no profissional OU na clínica
         if (profissionalId) {
             // Per-professional OAuth
-            await prisma.$executeRawUnsafe(`
+            const gravou = await prisma.$executeRawUnsafe(`
                 UPDATE profissionais SET
                     google_calendar_token = $1,
                     google_calendar_refresh_token = COALESCE($2, google_calendar_refresh_token),
@@ -107,6 +116,10 @@ export async function GET(req: NextRequest) {
                 profissionalId,
                 clinicaId,
             )
+            if (!gravou) {
+                console.error(`[Google Calendar] profissional ${profissionalId} não existe na clínica ${clinicaId}: nada foi gravado`)
+                return NextResponse.redirect(`${baseUrl}/instancias?calendar_error=internal`)
+            }
             console.log(`[Google Calendar] ✅ Conectado para profissional ${profissionalId} (clínica ${clinicaId})`)
         } else {
             // Clinic-level OAuth (comportamento original)
@@ -121,13 +134,11 @@ export async function GET(req: NextRequest) {
             console.log(`[Google Calendar] ✅ Conectado para clínica ${clinicaId} — Calendar: ${calendarId}`)
         }
 
-        const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000'
-        const redirectTo = profissionalId ? '/equipe' : '/dashboard'
+        const redirectTo = '/instancias'
         return NextResponse.redirect(`${baseUrl}${redirectTo}?calendar_connected=true`)
 
     } catch (err) {
         console.error('[Google Calendar] Erro geral no callback:', err)
-        const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000'
-        return NextResponse.redirect(`${baseUrl}/equipe?calendar_error=internal`)
+        return NextResponse.redirect(`${baseUrl}/instancias?calendar_error=internal`)
     }
 }

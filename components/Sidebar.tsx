@@ -31,8 +31,9 @@ import {
   Clock,
   UserCheck,
   ChevronUp,
+  LayoutGrid,
 } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useTheme } from './ThemeProvider'
 import SeletorIdioma from './SeletorIdioma'
 import { useT } from './IdiomaProvider'
@@ -40,6 +41,8 @@ import dynamic from 'next/dynamic'
 import UserMenuDropdown from './UserMenuDropdown'
 import TrocarSenhaModal from './TrocarSenhaModal'
 import FotoPerfilModal from './FotoPerfilModal'
+import { useDentro } from '@/lib/dentro'
+import type { TelaNoMenu } from '@/lib/dentro-script'
 
 interface ClinicaItem {
   id: number
@@ -73,6 +76,15 @@ export default function Sidebar() {
   const [showFotoPerfil, setShowFotoPerfil] = useState(false)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const isDark = theme === 'dark'
+  // No quadro do painel o menu lateral é o do painel: este mesmo menu vira uma faixa no alto (.faixa-dentro em
+  // globals.css), com todas as seções e sem Sair.
+  const dentro = useDentro()
+  /** O menu de quem abriu o quadro já tem esta tela? Então ela não se repete na faixa. */
+  const repetida = (tela: TelaNoMenu) => !!dentro?.noMenu.includes(tela)
+  const secoes = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (dentro) secoes.current?.querySelector('.item-menu-ativo')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [dentro, pathname, planoAtual])
 
   // Buscar plano da clínica
   useEffect(() => {
@@ -120,36 +132,27 @@ export default function Sidebar() {
 
   // Prevent body scroll when mobile sidebar is open
   useEffect(() => {
-    if (mobileOpen) {
+    if (mobileOpen && !dentro) {
       document.body.style.overflow = 'hidden'
     } else {
       document.body.style.overflow = ''
     }
     return () => { document.body.style.overflow = '' }
-  }, [mobileOpen])
+  }, [mobileOpen, dentro])
 
-  const linkClass = (href: string) => {
-    const active = pathname === href
-    if (active) {
-      return isDark
-        ? 'flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-300 bg-gradient-to-r from-[#D99773]/15 to-[#D99773]/5 text-[#D99773] border border-[#D99773]/15'
-        : 'flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-300 bg-[#0F4C61] text-white shadow-sm shadow-[#0F4C61]/20'
-    }
-    return isDark
-      ? 'flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-300 text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]'
-      : 'flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-300 text-gray-500 hover:text-[#0F4C61] hover:bg-gray-100/60'
-  }
+  const linkClass = (href: string) =>
+    `item-menu ${pathname === href ? 'item-menu-ativo ' : ''}flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-300`
 
   return (
     <>
       {/* Mobile Header Bar */}
-      <div
+      {!dentro && <div
         className="fixed top-0 left-0 right-0 h-14 flex items-center justify-between px-4 z-50 lg:hidden"
         style={{
-          backgroundColor: isDark ? 'rgba(11,15,25,0.95)' : 'rgba(255,255,255,0.95)',
+          backgroundColor: 'color-mix(in srgb, var(--bg-secondary) 95%, transparent)',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
-          borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,76,97,0.08)'}`,
+          borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'color-mix(in srgb, var(--forte) 8%, transparent)'}`,
         }}
       >
         <div className="flex items-center gap-2">
@@ -157,34 +160,34 @@ export default function Sidebar() {
             onClick={() => setMobileOpen(!mobileOpen)}
             className="w-10 h-10 rounded-xl flex items-center justify-center transition-all"
             style={{
-              backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,76,97,0.06)',
-              color: isDark ? '#D99773' : '#0F4C61',
+              backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'color-mix(in srgb, var(--forte) 6%, transparent)',
+              color: isDark ? 'var(--destaque-texto)' : 'var(--text-primary)',
             }}
           >
             {mobileOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg overflow-hidden shadow-lg shadow-[#D99773]/20 border border-white/10">
+          <div className="w-8 h-8 rounded-lg overflow-hidden shadow-lg shadow-destaque/20 border border-white/10">
             <img src="/iara-avatar.png" alt="IARA" className="w-full h-full object-cover" />
           </div>
-          <h1 className="text-[14px] font-bold tracking-tight" style={{ color: isDark ? '#FFFFFF' : '#0F4C61' }}>IARA</h1>
+          <h1 className="text-[14px] font-bold tracking-tight" style={{ color: isDark ? '#FFFFFF' : 'var(--text-primary)' }}>IARA</h1>
         </div>
 
         <button
           onClick={toggleTheme}
           className="w-10 h-10 rounded-xl flex items-center justify-center transition-all"
           style={{
-            backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,76,97,0.06)',
-            color: isDark ? '#D99773' : '#0F4C61',
+            backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'color-mix(in srgb, var(--forte) 6%, transparent)',
+            color: isDark ? 'var(--destaque-texto)' : 'var(--text-primary)',
           }}
         >
           {isDark ? <Sun size={16} /> : <Moon size={16} />}
         </button>
-      </div>
+      </div>}
 
       {/* Mobile Overlay */}
-      {mobileOpen && (
+      {mobileOpen && !dentro && (
         <div
           className="fixed inset-0 bg-black/50 z-40 lg:hidden"
           onClick={() => setMobileOpen(false)}
@@ -193,42 +196,43 @@ export default function Sidebar() {
 
       {/* Sidebar */}
       <aside
-        className={`
+        className={dentro ? `faixa-dentro ${mobileOpen ? 'faixa-aberta' : ''}` : `
           fixed left-0 top-0 h-screen w-[280px] lg:w-[260px] backdrop-blur-2xl flex flex-col z-50
           transition-all duration-300 ease-in-out
           ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}
           lg:translate-x-0
         `}
-        style={{
-          backgroundColor: isDark ? 'rgba(11,15,25,0.95)' : 'rgba(255,255,255,0.95)',
-          borderRight: `1px solid ${isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,76,97,0.08)'}`,
+        style={dentro ? undefined : {
+          background: 'var(--menu-fundo)',
+          borderRight: '1px solid rgba(255,240,226,0.22)',
         }}
       >
+        {!dentro && <>
         {/* Gradient accent on left edge */}
-        <div className="absolute left-0 top-0 bottom-0 w-[1px] bg-gradient-to-b from-[#D99773]/20 via-transparent to-[#0F4C61]/20" />
+        <div className="absolute left-0 top-0 bottom-0 w-[1px] bg-gradient-to-b from-destaque/20 via-transparent to-forte/20" />
 
         {/* Logo */}
-        <div className="px-5 pt-5 pb-3 lg:px-6 lg:pt-6 lg:pb-4">
+        <div className="menu-maison px-5 pt-5 pb-3 lg:px-6 lg:pt-6 lg:pb-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="relative">
-                <div className="w-10 h-10 rounded-xl overflow-hidden shadow-lg shadow-[#D99773]/20 border border-white/10">
+                <div className="w-10 h-10 rounded-xl overflow-hidden shadow-lg shadow-destaque/20 border border-white/10">
                   <img src="/iara-avatar.png" alt="IARA" className="w-full h-full object-cover" />
                 </div>
-                <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-green-400 border-2" style={{ borderColor: isDark ? '#0B0F19' : '#FFFFFF' }} />
+                <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-green-400 border-2" style={{ borderColor: 'var(--menu-solto)' }} />
               </div>
               <div>
-                <h1 className="text-[15px] font-bold tracking-tight" style={{ color: isDark ? '#FFFFFF' : '#0F4C61' }}>IARA</h1>
-                <p className="text-[10px] font-medium uppercase tracking-wider" style={{ color: isDark ? '#4B5563' : '#94A3B8' }}>
+                <h1 className="text-[15px] font-bold tracking-tight" style={{ color: isDark ? '#FFFFFF' : 'var(--text-primary)' }}>IARA</h1>
+                <p className="text-[10px] font-medium uppercase tracking-wider" style={{ color: isDark ? 'var(--text-secondary)' : 'var(--text-muted)' }}>
                   {isAdmin ? (
                     <span className="flex items-center gap-1">
                       <span>👑</span>
-                      <span style={{ color: '#D99773' }}>Boss Manager</span>
+                      <span style={{ color: 'var(--destaque-texto)' }}>Boss Manager</span>
                     </span>
                   ) : isProfissional ? (
                     <span className="flex items-center gap-1">
                       <span>👩‍⚕️</span>
-                      <span style={{ color: '#D99773' }}>{profissionalNome}</span>
+                      <span style={{ color: 'var(--destaque-texto)' }}>{profissionalNome}</span>
                     </span>
                   ) : t('Painel')}
                 </p>
@@ -240,8 +244,8 @@ export default function Sidebar() {
                 onClick={toggleTheme}
                 className="hidden lg:flex w-8 h-8 rounded-lg items-center justify-center transition-all duration-300 hover:scale-110"
                 style={{
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,76,97,0.06)',
-                  color: isDark ? '#D99773' : '#0F4C61',
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'color-mix(in srgb, var(--forte) 6%, transparent)',
+                  color: isDark ? 'var(--destaque-texto)' : 'var(--text-primary)',
                 }}
                 title={isDark ? t('Modo claro') : t('Modo escuro')}
               >
@@ -252,8 +256,8 @@ export default function Sidebar() {
                 onClick={() => setMobileOpen(false)}
                 className="lg:hidden w-8 h-8 rounded-lg flex items-center justify-center transition-all"
                 style={{
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,76,97,0.06)',
-                  color: isDark ? '#9CA3AF' : '#6B7280',
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'color-mix(in srgb, var(--forte) 6%, transparent)',
+                  color: 'var(--text-muted)',
                 }}
               >
                 <X size={16} />
@@ -262,9 +266,10 @@ export default function Sidebar() {
           </div>
 
         </div>
+        </>}
 
         {/* Nav */}
-        <nav className="flex-1 px-3 overflow-y-auto">
+        <nav ref={secoes} aria-label={dentro ? t('Seções da IARA') : undefined} className={dentro ? 'menu-maison' : 'menu-maison flex-1 px-3 overflow-y-auto'}>
 
           {/* ─── PROFISSIONAL: sidebar simplificada ─── */}
           {isProfissional ? (
@@ -277,8 +282,8 @@ export default function Sidebar() {
               </div>
 
               <div className="flex items-center gap-2 px-3 mb-2 mt-4">
-                <span className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: isDark ? '#374151' : '#CBD5E1' }}>{t('Meu Painel')}</span>
-                <div className="flex-1 h-px" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,76,97,0.08)' }} />
+                <span className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: isDark ? 'var(--text-primary)' : 'var(--text-muted)' }}>{t('Meu Painel')}</span>
+                <div className="flex-1 h-px" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'color-mix(in srgb, var(--forte) 8%, transparent)' }} />
               </div>
 
               <Link href="/habilidades/agendamento" className={linkClass('/habilidades/agendamento')}>
@@ -295,8 +300,8 @@ export default function Sidebar() {
               </Link>
 
               <div className="flex items-center gap-2 px-3 mb-2 mt-4">
-                <span className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: isDark ? '#374151' : '#CBD5E1' }}>{t('Serviços')}</span>
-                <div className="flex-1 h-px" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,76,97,0.08)' }} />
+                <span className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: isDark ? 'var(--text-primary)' : 'var(--text-muted)' }}>{t('Serviços')}</span>
+                <div className="flex-1 h-px" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'color-mix(in srgb, var(--forte) 8%, transparent)' }} />
               </div>
 
               <Link href="/meus-procedimentos" className={linkClass('/meus-procedimentos')}>
@@ -317,8 +322,8 @@ export default function Sidebar() {
               </Link>
 
               <div className="flex items-center gap-2 px-3 mb-2 mt-4">
-                <span className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: isDark ? '#374151' : '#CBD5E1' }}>{t('Status')}</span>
-                <div className="flex-1 h-px" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,76,97,0.08)' }} />
+                <span className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: isDark ? 'var(--text-primary)' : 'var(--text-muted)' }}>{t('Status')}</span>
+                <div className="flex-1 h-px" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'color-mix(in srgb, var(--forte) 8%, transparent)' }} />
               </div>
 
               <Link href="/ferias" className={linkClass('/ferias')}>
@@ -343,10 +348,10 @@ export default function Sidebar() {
                   <MessageCircle size={17} strokeWidth={1.8} />
                   <span>{t('Conversas')}</span>
                 </Link>
-                <Link href="/agenda" className={linkClass('/agenda')}>
+                {!repetida('agenda') && <Link href="/agenda" className={linkClass('/agenda')}>
                   <Calendar size={17} strokeWidth={1.8} />
                   <span>{t('Agenda')}</span>
-                </Link>
+                </Link>}
                 <Link href="/crm" className={linkClass('/crm')}>
                   <Users size={17} strokeWidth={1.8} />
                   <span>{t('CRM / Contatos')}</span>
@@ -356,8 +361,8 @@ export default function Sidebar() {
 
               {/* Separator */}
               <div className="flex items-center gap-2 px-3 mb-2">
-                <span className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: isDark ? '#374151' : '#CBD5E1' }}>{t('Conta')}</span>
-                <div className="flex-1 h-px" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,76,97,0.08)' }} />
+                <span className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: isDark ? 'var(--text-primary)' : 'var(--text-muted)' }}>{t('Conta')}</span>
+                <div className="flex-1 h-px" style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'color-mix(in srgb, var(--forte) 8%, transparent)' }} />
               </div>
 
               <div className="space-y-0.5">
@@ -365,7 +370,7 @@ export default function Sidebar() {
                   <UsersRound size={17} strokeWidth={1.8} />
                   <span>{t('Equipe')}</span>
                 </Link>
-                {!isProfissional && <Link href="/aplicativo" className={linkClass('/aplicativo')}>
+                {!isProfissional && !repetida('aplicativo') && <Link href="/aplicativo" className={linkClass('/aplicativo')}>
                   <Link2 size={17} strokeWidth={1.8} />
                   <span>{t('Aplicativo')}</span>
                 </Link>}
@@ -388,23 +393,23 @@ export default function Sidebar() {
                 {(isTester || planoAtual >= 2) && (
                   <>
                     <div className="flex items-center gap-2 px-3 mb-2 mt-4">
-                      <span className="text-[10px] font-semibold uppercase tracking-widest text-[#D99773]">
+                      <span className="text-[10px] font-semibold uppercase tracking-widest text-destaque-texto">
                         {isTester && planoAtual < 2 ? <>{t('Novos Recursos')} 🧪</> : t('Recursos Pro')}
                       </span>
                       <div className="flex-1 h-px bg-white/5" />
                     </div>
-                    <Link href="/anamnese" className={linkClass('/anamnese')}>
+                    {!repetida('anamnese') && <Link href="/anamnese" className={linkClass('/anamnese')}>
                       <Stethoscope size={17} strokeWidth={1.8} />
                       <span>{t('Ficha de Anamnese')}</span>
-                    </Link>
+                    </Link>}
                     <Link href="/follow-up" className={linkClass('/follow-up')}>
                       <Clock size={17} strokeWidth={1.8} />
                       <span>Follow UP</span>
                     </Link>
-                    <Link href="/clientes" className={linkClass('/clientes')}>
+                    {!repetida('clientes') && <Link href="/clientes" className={linkClass('/clientes')}>
                       <UserCheck size={17} strokeWidth={1.8} />
                       <span>{t('Clientes')}</span>
-                    </Link>
+                    </Link>}
                     {/* O link para /integracoes-agenda foi removido: a página nunca
                         existiu e dava 404. A conexão com Google e Apple Calendar
                         fica na tela de Conexões. */}
@@ -415,8 +420,14 @@ export default function Sidebar() {
           )}
         </nav>
 
+        {dentro && (
+          <button type="button" className="faixa-todas menu-maison" aria-expanded={mobileOpen} aria-label={t('Ver todas as seções')} onClick={() => setMobileOpen(v => !v)}>
+            {mobileOpen ? <X size={18} /> : <LayoutGrid size={18} />}
+          </button>
+        )}
+
         {/* Footer */}
-        <div className="px-3 pb-4 pt-2" style={{ borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,76,97,0.06)'}` }}>
+        <div className={dentro ? 'faixa-conta menu-maison' : 'menu-maison px-3 pb-4 pt-2'} style={dentro ? undefined : { borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.04)' : 'color-mix(in srgb, var(--forte) 6%, transparent)'}` }}>
           <SeletorIdioma />
 
           {/* ── Botão do usuário (abre menu) ── */}
@@ -427,10 +438,10 @@ export default function Sidebar() {
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all group"
               style={{
                 backgroundColor: showUserMenu
-                  ? (isDark ? 'rgba(217,151,115,0.08)' : 'rgba(15,76,97,0.06)')
+                  ? (isDark ? 'color-mix(in srgb, var(--destaque) 8%, transparent)' : 'color-mix(in srgb, var(--forte) 6%, transparent)')
                   : 'transparent',
                 border: `1px solid ${showUserMenu
-                  ? (isDark ? 'rgba(217,151,115,0.2)' : 'rgba(15,76,97,0.12)')
+                  ? (isDark ? 'color-mix(in srgb, var(--destaque) 20%, transparent)' : 'color-mix(in srgb, var(--forte) 12%, transparent)')
                   : 'transparent'}`,
               }}
             >
@@ -438,8 +449,8 @@ export default function Sidebar() {
               <div
                 className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center font-bold text-white text-[11px] flex-shrink-0"
                 style={{
-                  background: 'linear-gradient(135deg, #D99773, #0F4C61)',
-                  boxShadow: '0 2px 8px rgba(217,151,115,0.25)',
+                  background: 'linear-gradient(135deg, var(--destaque-fundo), var(--escuro))',
+                  boxShadow: '0 2px 8px color-mix(in srgb, var(--destaque) 25%, transparent)',
                 }}
               >
                 {avatarUrl ? (
@@ -453,10 +464,10 @@ export default function Sidebar() {
               </div>
 
               <div className="flex-1 min-w-0 text-left">
-                <p className="text-[11px] font-semibold truncate" style={{ color: isDark ? '#E5E7EB' : '#0F4C61' }}>
+                <p className="text-[11px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
                   {(contaEClinicaJuntas && nomeClinica) || (session?.user as any)?.name || session?.user?.email || t('Minha conta')}
                 </p>
-                <p className="text-[9px]" style={{ color: isDark ? '#4B5563' : '#94A3B8' }}>
+                <p className="text-[9px]" style={{ color: isDark ? 'var(--text-secondary)' : 'var(--text-muted)' }}>
                   {contaEClinicaJuntas ? t('Plano {nome}', { nome: nomePlano }) : t('Configurações da conta')}
                 </p>
               </div>
@@ -464,7 +475,7 @@ export default function Sidebar() {
               <ChevronUp
                 size={12}
                 className={`transition-transform ${showUserMenu ? '' : 'rotate-180'}`}
-                style={{ color: isDark ? '#4B5563' : '#94A3B8' }}
+                style={{ color: isDark ? 'var(--text-secondary)' : 'var(--text-muted)' }}
               />
             </button>
 
@@ -480,21 +491,21 @@ export default function Sidebar() {
           </div>
 
           {/* Seletor de clínica — só para quem tem mais de uma (nunca para profissional) */}
-          {!isProfissional && !contaEClinicaJuntas && <div className="relative">
+          {!dentro && !isProfissional && !contaEClinicaJuntas && <div className="relative">
             <button
               onClick={() => clinicas.length > 1 && setShowClinicaDropdown(!showClinicaDropdown)}
               className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl mb-2 transition-all ${clinicas.length > 1 ? 'cursor-pointer hover:opacity-80' : ''}`}
-              style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,76,97,0.03)' }}
+              style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'color-mix(in srgb, var(--forte) 3%, transparent)' }}
             >
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#D99773] to-[#0F4C61] flex items-center justify-center shadow-lg shadow-[#D99773]/10">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-destaque-fundo to-escuro flex items-center justify-center shadow-lg shadow-destaque/10">
                 <span className="text-[11px] font-bold text-white">{nomeClinica ? nomeClinica.slice(0, 2).toUpperCase() : 'IA'}</span>
               </div>
               <div className="flex-1 min-w-0 text-left">
-                <p className="text-[12px] font-semibold truncate" style={{ color: isDark ? '#FFFFFF' : '#0F4C61' }}>{nomeClinica || t('Minha Clínica')}</p>
-                <p className="text-[10px]" style={{ color: isDark ? '#374151' : '#94A3B8' }}>{t('Plano {nome}', { nome: nomePlano })}</p>
+                <p className="text-[12px] font-semibold truncate" style={{ color: isDark ? '#FFFFFF' : 'var(--text-primary)' }}>{nomeClinica || t('Minha Clínica')}</p>
+                <p className="text-[10px]" style={{ color: isDark ? 'var(--text-primary)' : 'var(--text-muted)' }}>{t('Plano {nome}', { nome: nomePlano })}</p>
               </div>
               {clinicas.length > 1 && (
-                <ChevronDown size={13} className={`transition-transform ${showClinicaDropdown ? 'rotate-180' : ''}`} style={{ color: isDark ? '#4B5563' : '#94A3B8' }} />
+                <ChevronDown size={13} className={`transition-transform ${showClinicaDropdown ? 'rotate-180' : ''}`} style={{ color: isDark ? 'var(--text-secondary)' : 'var(--text-muted)' }} />
               )}
             </button>
 
@@ -503,34 +514,34 @@ export default function Sidebar() {
               <div
                 className="absolute bottom-full left-0 right-0 mb-1 rounded-xl py-1 shadow-xl z-50 border"
                 style={{
-                  backgroundColor: isDark ? '#1a1f2e' : '#ffffff',
-                  borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,76,97,0.1)',
+                  backgroundColor: isDark ? 'var(--escuro)' : 'var(--bg-secondary)',
+                  borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'color-mix(in srgb, var(--forte) 10%, transparent)',
                 }}
               >
                 {clinicas.map(c => (
                   <button
                     key={c.id}
                     onClick={() => switchClinica(c.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-all hover:opacity-80 ${clinicaAtiva === c.id ? 'bg-[#0F4C61]/10' : ''}`}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-all hover:opacity-80 ${clinicaAtiva === c.id ? 'bg-forte/10' : ''}`}
                   >
-                    <Building2 size={13} style={{ color: clinicaAtiva === c.id ? '#D99773' : isDark ? '#4B5563' : '#94A3B8' }} />
+                    <Building2 size={13} style={{ color: clinicaAtiva === c.id ? 'var(--destaque-texto)' : isDark ? 'var(--text-secondary)' : 'var(--text-muted)' }} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-[11px] font-medium truncate" style={{ color: clinicaAtiva === c.id ? '#D99773' : isDark ? '#FFFFFF' : '#0F4C61' }}>
+                      <p className="text-[11px] font-medium truncate" style={{ color: clinicaAtiva === c.id ? 'var(--destaque-texto)' : isDark ? '#FFFFFF' : 'var(--text-primary)' }}>
                         {c.nomeClinica || c.nome || t('Clínica')}
                       </p>
-                      {c.endereco && <p className="text-[9px] truncate" style={{ color: isDark ? '#374151' : '#94A3B8' }}>{c.endereco}</p>}
+                      {c.endereco && <p className="text-[9px] truncate" style={{ color: isDark ? 'var(--text-primary)' : 'var(--text-muted)' }}>{c.endereco}</p>}
                     </div>
-                    {clinicaAtiva === c.id && <div className="w-1.5 h-1.5 rounded-full bg-[#D99773]" />}
+                    {clinicaAtiva === c.id && <div className="w-1.5 h-1.5 rounded-full bg-destaque-fundo" />}
                   </button>
                 ))}
               </div>
             )}
           </div>}
 
-          <button onClick={() => signOut({ callbackUrl: '/login' })} className="flex items-center gap-3 px-3 py-2 rounded-xl text-[12px] w-full transition-all text-gray-400 hover:text-red-400 hover:bg-red-500/5">
+          {!dentro && <button onClick={() => signOut({ callbackUrl: '/login' })} className="flex items-center gap-3 px-3 py-2 rounded-xl text-[12px] w-full transition-all text-apagado hover:text-red-400 hover:bg-red-500/5">
             <LogOut size={15} strokeWidth={1.8} />
             <span>{t('Sair')}</span>
-          </button>
+          </button>}
         </div>
 
         {/* ── Modais globais ── */}
@@ -538,13 +549,14 @@ export default function Sidebar() {
           isOpen={showTrocarSenha}
           onClose={() => setShowTrocarSenha(false)}
         />
-        <FotoPerfilModal
+      </aside>
+      {/* fora do menu: dentro dele a janela ficava presa na largura do menu */}
+      <FotoPerfilModal
           isOpen={showFotoPerfil}
           onClose={() => setShowFotoPerfil(false)}
           currentAvatarUrl={avatarUrl}
           onAvatarUpdated={(url) => setAvatarUrl(url || null)}
         />
-      </aside>
     </>
   )
 }

@@ -242,7 +242,7 @@ export default function MidiaPage() {
     ]
 
     if (loading) {
-        return <div className="flex justify-center py-20"><Loader2 size={28} className="animate-spin text-[#D99773]" /></div>
+        return <div className="flex justify-center py-20"><Loader2 size={28} className="animate-spin text-destaque-texto" /></div>
     }
 
     return (
@@ -250,7 +250,7 @@ export default function MidiaPage() {
             {/* Header */}
             <div>
                 <h1 className="text-2xl font-bold flex items-center gap-3" style={{ color: 'var(--text-primary)' }}>
-                    <Upload size={26} className="text-[#D99773]" /> Mídia & Clonagem
+                    <Upload size={26} className="text-destaque-texto" /> Mídia & Clonagem
                 </h1>
                 <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
                     Envie fotos, clone sua voz e crie seu avatar com IA
@@ -269,7 +269,7 @@ export default function MidiaPage() {
                         <div className="flex-1">
                             <p className="text-sm font-semibold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
                                 {card.label}
-                                {card.locked && <Lock size={12} className="text-[#D99773]" />}
+                                {card.locked && <Lock size={12} className="text-destaque-texto" />}
                                 {card.ok && !card.locked && <CheckCircle2 size={13} className="text-green-400" />}
                             </p>
                             <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{card.desc}</p>
@@ -307,7 +307,7 @@ export default function MidiaPage() {
                 <div className="rounded-2xl p-5 space-y-3" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                     <div>
                         <h3 className="text-[14px] font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                            <CheckCircle2 size={16} style={{ color: '#06D6A0' }} /> A sua voz está ativa
+                            <CheckCircle2 size={16} style={{ color: 'var(--aviso-verde)' }} /> A sua voz está ativa
                         </h3>
                         <p className="text-[12px] mt-1" style={{ color: 'var(--text-muted)' }}>
                             Ouça como ficou antes de a primeira paciente ouvir.
@@ -322,13 +322,13 @@ export default function MidiaPage() {
                             </p>
                         </div>
                     ) : erroAmostra ? (
-                        <p className="text-[12px] rounded-lg px-3 py-2" style={{ backgroundColor: 'rgba(239,68,68,0.1)', color: '#EF4444' }}>{erroAmostra}</p>
+                        <p className="text-[12px] rounded-lg px-3 py-2" style={{ backgroundColor: 'rgba(239,68,68,0.1)', color: 'var(--aviso-vermelho)' }}>{erroAmostra}</p>
                     ) : null}
 
                     <div className="flex flex-wrap gap-2">
                         <button onClick={ouvirMinhaVoz} disabled={ouvindo}
                             className="px-4 py-2.5 rounded-xl text-[13px] font-semibold text-white flex items-center gap-2 disabled:opacity-60"
-                            style={{ background: 'linear-gradient(135deg, #D99773, #C07A55)' }}>
+                            style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}>
                             {ouvindo ? <Loader2 size={14} className="animate-spin" /> : <Mic size={14} />}
                             {ouvindo ? 'Gerando...' : amostraVoz ? 'Ouvir de novo' : 'Ouvir a minha voz'}
                         </button>
@@ -346,14 +346,14 @@ export default function MidiaPage() {
                 <div className="rounded-2xl p-5 space-y-4" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                     <div>
                         <h3 className="text-[14px] font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                            <Mic size={16} style={{ color: '#D99773' }} /> Gravar a sua voz
+                            <Mic size={16} style={{ color: 'var(--destaque-texto)' }} /> Gravar a sua voz
                         </h3>
                         <p className="text-[12px] mt-1" style={{ color: 'var(--text-muted)' }}>
                             Leva um minuto. O resultado depende bem mais de <strong>onde</strong> você grava do que do que você fala.
                         </p>
                     </div>
 
-                    <div className="rounded-xl p-4 space-y-2.5" style={{ backgroundColor: 'rgba(217,151,115,0.08)', border: '1px solid rgba(217,151,115,0.2)' }}>
+                    <div className="rounded-xl p-4 space-y-2.5" style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 20%, transparent)' }}>
                         <p className="text-[12px] font-semibold" style={{ color: 'var(--text-primary)' }}>Antes de começar</p>
                         <ul className="text-[12px] space-y-1.5 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                             <li><strong>Grave dentro do closet, com a porta fechada</strong>, ou num quarto com cortina, tapete e cama. Roupa e tecido absorvem o eco.</li>
@@ -382,7 +382,7 @@ export default function MidiaPage() {
                     </div>
 
                     {erroMic && (
-                        <p className="text-[12px] rounded-lg px-3 py-2" style={{ backgroundColor: 'rgba(239,68,68,0.1)', color: '#EF4444' }}>{erroMic}</p>
+                        <p className="text-[12px] rounded-lg px-3 py-2" style={{ backgroundColor: 'rgba(239,68,68,0.1)', color: 'var(--aviso-vermelho)' }}>{erroMic}</p>
                     )}
 
                     {gravando ? (
@@ -397,14 +397,14 @@ export default function MidiaPage() {
                                 <span className="text-[15px] font-mono font-semibold" style={{ color: 'var(--text-primary)' }}>
                                     {String(Math.floor(segundos / 60)).padStart(2, '0')}:{String(segundos % 60).padStart(2, '0')}
                                 </span>
-                                <span className="text-[11px]" style={{ color: segundos < SEGUNDOS_MINIMO ? '#D99773' : '#06D6A0' }}>
+                                <span className="text-[11px]" style={{ color: segundos < SEGUNDOS_MINIMO ? 'var(--destaque-texto)' : '#06D6A0' }}>
                                     {segundos < SEGUNDOS_MINIMO ? `continue falando — faltam ${SEGUNDOS_MINIMO - segundos}s` : 'já dá! pode parar quando quiser'}
                                 </span>
                             </div>
                         </div>
                     ) : gravacao ? (
                         <div className="space-y-3">
-                            <div className="flex items-center gap-2 text-[12px] font-semibold" style={{ color: segundos < SEGUNDOS_MINIMO ? '#D99773' : '#06D6A0' }}>
+                            <div className="flex items-center gap-2 text-[12px] font-semibold" style={{ color: segundos < SEGUNDOS_MINIMO ? 'var(--destaque-texto)' : '#06D6A0' }}>
                                 {segundos < SEGUNDOS_MINIMO
                                     ? `Ficou com ${segundos}s — curto demais. O ideal é passar de ${SEGUNDOS_MINIMO}s.`
                                     : `Gravação de ${segundos}s pronta. Ouça antes de usar.`}
@@ -421,7 +421,7 @@ export default function MidiaPage() {
                                 </button>
                                 <button onClick={() => setConfirmandoClone(true)} disabled={clonando === 'voz' || segundos < SEGUNDOS_MINIMO}
                                     className="px-4 py-2.5 rounded-xl text-[13px] font-semibold text-white flex items-center gap-2 disabled:opacity-50"
-                                    style={{ background: 'linear-gradient(135deg, #D99773, #C07A55)' }}>
+                                    style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}>
                                     {clonando === 'voz' ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
                                     Usar esta gravação
                                 </button>
@@ -430,7 +430,7 @@ export default function MidiaPage() {
                     ) : (
                         <button onClick={comecarGravacao}
                             className="px-5 py-3 rounded-xl text-[13px] font-semibold text-white flex items-center gap-2"
-                            style={{ background: 'linear-gradient(135deg, #D99773, #C07A55)' }}>
+                            style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}>
                             <Mic size={15} /> Começar a gravar
                         </button>
                     )}
@@ -456,9 +456,9 @@ export default function MidiaPage() {
                     onChange={e => { const f = e.target.files?.[0]; if (f) upload(f) }}
                 />
                 {uploading ? (
-                    <Loader2 size={32} className="mx-auto animate-spin text-[#D99773] mb-3" />
+                    <Loader2 size={32} className="mx-auto animate-spin text-destaque-texto mb-3" />
                 ) : (
-                    <Upload size={32} className="mx-auto mb-3 text-[#D99773]" />
+                    <Upload size={32} className="mx-auto mb-3 text-destaque-texto" />
                 )}
                 <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
                     {uploading ? 'Enviando...' : tab === 'foto'
@@ -475,8 +475,8 @@ export default function MidiaPage() {
             {/* Mensagem de feedback */}
             {msg && (
                 <div className="flex items-center gap-2 p-3 rounded-xl text-sm" style={{
-                    backgroundColor: msg.startsWith('✅') ? 'rgba(6,214,160,0.1)' : msg.startsWith('❌') ? 'rgba(239,68,68,0.1)' : 'rgba(217,151,115,0.1)',
-                    color: msg.startsWith('✅') ? '#06D6A0' : msg.startsWith('❌') ? '#EF4444' : '#D99773',
+                    backgroundColor: msg.startsWith('✅') ? 'rgba(6,214,160,0.1)' : msg.startsWith('❌') ? 'rgba(239,68,68,0.1)' : 'color-mix(in srgb, var(--destaque) 10%, transparent)',
+                    color: msg.startsWith('✅') ? '#06D6A0' : msg.startsWith('❌') ? '#EF4444' : 'var(--destaque-texto)',
                 }}>
                     <span className="flex-1">{msg}</span>
                     <button onClick={() => setMsg('')}><X size={14} /></button>
@@ -489,7 +489,7 @@ export default function MidiaPage() {
                     onClick={() => setConfirmandoClone(true)}
                     disabled={!!clonando}
                     className="w-full py-3 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2"
-                    style={{ background: 'linear-gradient(135deg, #D99773, #C07A55)' }}
+                    style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}
                 >
                     {clonando === 'voz' ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
                     {temVoz ? 'Reclonar Minha Voz' : 'Clonar Minha Voz'}
@@ -501,7 +501,7 @@ export default function MidiaPage() {
                     onClick={clonarAvatar}
                     disabled={!!clonando}
                     className="w-full py-3 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2"
-                    style={{ background: 'linear-gradient(135deg, #0F4C61, #0A3845)' }}
+                    style={{ background: 'linear-gradient(135deg, var(--forte), var(--forte-claro))' }}
                 >
                     {clonando === 'avatar' ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
                     {temAvatar ? 'Recriar Avatar (HeyGen)' : 'Criar Meu Avatar (HeyGen)'}
@@ -519,7 +519,7 @@ export default function MidiaPage() {
                     <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
                         Some ao seu plano atual, seja ele qual for. Nenhum plano já inclui.
                     </p>
-                    <Link href="/plano" className="inline-flex items-center gap-1 text-sm font-semibold text-[#D99773]">
+                    <Link href="/plano" className="inline-flex items-center gap-1 text-sm font-semibold text-destaque-texto">
                         Ver o pacote <ChevronRight size={14} />
                     </Link>
                 </div>
@@ -549,7 +549,7 @@ export default function MidiaPage() {
                             {arquivos.map(a => (
                                 <div key={a.nome} className="p-3 flex items-center gap-3">
                                     <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-                                        {tab === 'audio' ? <Mic size={14} className="text-[#D99773]" /> : <Video size={14} className="text-[#D99773]" />}
+                                        {tab === 'audio' ? <Mic size={14} className="text-destaque-texto" /> : <Video size={14} className="text-destaque-texto" />}
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm truncate" style={{ color: 'var(--text-primary)' }}>{a.nome}</p>
@@ -563,7 +563,7 @@ export default function MidiaPage() {
             )}
 
             {/* Info block */}
-            <div className="rounded-xl p-4 text-xs space-y-1" style={{ backgroundColor: 'rgba(217,151,115,0.08)', border: '1px solid rgba(217,151,115,0.15)', color: 'var(--text-muted)' }}>
+            <div className="rounded-xl p-4 text-xs space-y-1" style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 15%, transparent)', color: 'var(--text-muted)' }}>
                 <p><strong style={{ color: 'var(--text-primary)' }}>📁 Onde seus arquivos ficam salvos?</strong></p>
                 <p>Seus arquivos são armazenados no servidor da IARA em pasta exclusiva da sua clínica. Nenhum dado é compartilhado entre clínicas.</p>
                 <p>• Fotos: usadas para posts e portfólio IA</p>
@@ -579,18 +579,18 @@ export default function MidiaPage() {
             {confirmandoClone && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4"
-                    style={{ backgroundColor: 'rgba(8,20,26,0.55)' }}
+                    style={{ backgroundColor: 'color-mix(in srgb, var(--escuro) 55%, transparent)' }}
                     onClick={() => setConfirmandoClone(false)}
                 >
                     <div
                         className="w-full max-w-md rounded-2xl p-6 flex flex-col gap-4"
-                        style={{ backgroundColor: 'var(--bg-card, #fff)', border: '1px solid var(--border-default)' }}
+                        style={{ backgroundColor: 'var(--bg-card, var(--bg-secondary))', border: '1px solid var(--border-default)' }}
                         onClick={e => e.stopPropagation()}
                     >
                         <div className="flex items-start gap-3">
                             <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                                style={{ backgroundColor: 'rgba(217,151,115,0.15)' }}>
-                                <Mic size={18} style={{ color: '#D99773' }} />
+                                style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 15%, transparent)' }}>
+                                <Mic size={18} style={{ color: 'var(--destaque-texto)' }} />
                             </div>
                             <div className="flex-1">
                                 <h3 className="text-[15px] font-bold" style={{ color: 'var(--text-primary)' }}>
@@ -604,7 +604,7 @@ export default function MidiaPage() {
                         </div>
 
                         <div className="rounded-xl p-4 flex flex-col gap-3"
-                            style={{ backgroundColor: 'rgba(217,151,115,0.08)', border: '1px solid rgba(217,151,115,0.25)' }}>
+                            style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 25%, transparent)' }}>
                             <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                                 Só falta um ajuste: hoje a IARA se apresenta dizendo o nome dela.
                                 Com a sua voz, isso soa estranho — a voz é sua, mas o nome é de
@@ -612,7 +612,7 @@ export default function MidiaPage() {
                             </p>
 
                             {modoAjustado ? (
-                                <div className="flex items-center gap-2 text-[12.5px] font-semibold" style={{ color: '#06D6A0' }}>
+                                <div className="flex items-center gap-2 text-[12.5px] font-semibold" style={{ color: 'var(--aviso-verde)' }}>
                                     <CheckCircle2 size={15} />
                                     Pronto! Agora ela responde direto, sem se apresentar.
                                 </div>
@@ -621,7 +621,7 @@ export default function MidiaPage() {
                                     onClick={ativarModoIA}
                                     disabled={ajustandoModo}
                                     className="w-full py-2.5 rounded-xl text-[13px] font-semibold text-white flex items-center justify-center gap-2"
-                                    style={{ background: 'linear-gradient(135deg, #D99773, #C07A55)', opacity: ajustandoModo ? 0.6 : 1 }}
+                                    style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))', opacity: ajustandoModo ? 0.6 : 1 }}
                                 >
                                     {ajustandoModo ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
                                     Ajustar para não se apresentar
@@ -645,7 +645,7 @@ export default function MidiaPage() {
                             <button
                                 onClick={clonarVoz}
                                 className="flex-1 py-2.5 rounded-xl text-[13px] font-semibold text-white"
-                                style={{ background: 'linear-gradient(135deg, #0F4C61, #0A3845)' }}
+                                style={{ background: 'linear-gradient(135deg, var(--forte), var(--forte-claro))' }}
                             >
                                 Clonar minha voz
                             </button>

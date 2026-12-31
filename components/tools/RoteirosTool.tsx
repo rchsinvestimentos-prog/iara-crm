@@ -41,13 +41,13 @@ export default function RoteirosTool() {
             <FeatureLimitBanner {...feature} />
             {/* Criar roteiro */}
             <div className="glass-card p-6">
-                <h3 className="font-semibold text-petroleo mb-4 flex items-center gap-2">
-                    <FileText size={16} className="text-terracota" />
+                <h3 className="font-semibold text-principal mb-4 flex items-center gap-2">
+                    <FileText size={16} className="text-destaque-texto" />
                     Criar Roteiro de Reels
                 </h3>
                 <div className="space-y-4">
                     <div>
-                        <label className="text-sm font-medium text-petroleo mb-1.5 block">Sobre o que é o Reels?</label>
+                        <label className="text-sm font-medium text-principal mb-1.5 block">Sobre o que é o Reels?</label>
                         <input
                             className="input-field"
                             value={assunto}
@@ -56,7 +56,7 @@ export default function RoteirosTool() {
                         />
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-petroleo mb-1.5 block">Estilo</label>
+                        <label className="text-sm font-medium text-principal mb-1.5 block">Estilo</label>
                         <select className="input-field" value={estilo} onChange={(e) => setEstilo(e.target.value)}>
                             <option value="educativo">📚 Educativo (Dica/Tutorial)</option>
                             <option value="antes-depois">✨ Antes e Depois</option>
@@ -88,7 +88,7 @@ export default function RoteirosTool() {
             {roteiro && (
                 <div className="glass-card p-6 animate-fade-in">
                     <div className="flex items-center justify-between mb-4">
-                        <h3 className="font-semibold text-petroleo">📝 Roteiro Pronto!</h3>
+                        <h3 className="font-semibold text-principal">📝 Roteiro Pronto!</h3>
                         <div className="flex gap-2">
                             <button
                                 onClick={() => navigator.clipboard.writeText(roteiro)}
@@ -101,8 +101,8 @@ export default function RoteirosTool() {
                             </button>
                         </div>
                     </div>
-                    <div className="p-5 bg-glacial rounded-2xl">
-                        <pre className="text-sm text-petroleo whitespace-pre-wrap font-sans leading-relaxed">
+                    <div className="p-5 bg-suave rounded-2xl">
+                        <pre className="text-sm text-principal whitespace-pre-wrap font-sans leading-relaxed">
                             {roteiro}
                         </pre>
                     </div>
@@ -116,21 +116,21 @@ export default function RoteirosTool() {
 
             {/* Roteiros anteriores */}
             <div className="glass-card p-6">
-                <h3 className="font-semibold text-petroleo mb-4">📁 Meus Roteiros</h3>
+                <h3 className="font-semibold text-principal mb-4">📁 Meus Roteiros</h3>
                 <div className="space-y-2">
                     {['Dica de Micropigmentação', 'Trend: Get Ready With Me', 'Bastidores do estúdio'].map((r, i) => (
-                        <div key={i} className="flex items-center justify-between p-3 bg-glacial rounded-xl hover:bg-verde-agua transition-colors cursor-pointer">
+                        <div key={i} className="flex items-center justify-between p-3 bg-suave rounded-xl hover:bg-verde-agua transition-colors cursor-pointer">
                             <div className="flex items-center gap-3">
-                                <FileText size={16} className="text-terracota" />
+                                <FileText size={16} className="text-destaque-texto" />
                                 <div>
-                                    <p className="text-sm font-medium text-petroleo">{r}</p>
-                                    <p className="text-xs text-acinzentado flex items-center gap-2">
+                                    <p className="text-sm font-medium text-principal">{r}</p>
+                                    <p className="text-xs text-secundario flex items-center gap-2">
                                         <Clock size={10} /> {i + 1} dia atrás
                                         <Hash size={10} /> 15-30s
                                     </p>
                                 </div>
                             </div>
-                            <Copy size={14} className="text-acinzentado hover:text-terracota" />
+                            <Copy size={14} className="text-secundario hover:text-destaque-texto" />
                         </div>
                     ))}
                 </div>

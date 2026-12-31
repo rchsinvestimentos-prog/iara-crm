@@ -187,9 +187,9 @@ export default function QuadroTriagem({ contatoId, nomeCliente, midias, marcarAc
         <div className="space-y-3">
             {/* 1. FOTOS — toque para escolher */}
             <div className="space-y-1.5">
-                <p className="text-[10px] font-semibold text-petroleo dark:text-white">
+                <p className="text-[10px] font-semibold text-principal dark:text-white">
                     {midias.length === 1 ? '1 arquivo aguardando avaliação' : `${midias.length} arquivos aguardando avaliação`}
-                    <span className="font-normal text-gray-500"> — toque em cada foto e diga o que fazer com ela</span>
+                    <span className="font-normal text-apagado"> — toque em cada foto e diga o que fazer com ela</span>
                 </p>
                 <div className="flex flex-wrap gap-2">
                     {midias.map(m => {
@@ -208,7 +208,7 @@ export default function QuadroTriagem({ contatoId, nomeCliente, midias, marcarAc
                                 {m.tipo === 'imagem' ? (
                                     <img src={m.url} alt={`Foto ${ordem.get(m.id)}`} className="w-20 h-20 object-cover rounded-md" />
                                 ) : (
-                                    <div className="w-20 h-20 rounded-md bg-white/5 border flex flex-col items-center justify-center text-gray-400">
+                                    <div className="w-20 h-20 rounded-md bg-white/5 border flex flex-col items-center justify-center text-apagado">
                                         <FileText size={18} />
                                     </div>
                                 )}
@@ -221,7 +221,7 @@ export default function QuadroTriagem({ contatoId, nomeCliente, midias, marcarAc
                                 {dispensada && (
                                     <span className="absolute top-1 right-1 bg-gray-500 text-white rounded-full px-1 text-[8px] font-bold" title="Não precisa de resposta">—</span>
                                 )}
-                                <span className="block text-[9px] text-gray-500 text-center">{hora(m.createdAt)}</span>
+                                <span className="block text-[9px] text-apagado text-center">{hora(m.createdAt)}</span>
                             </button>
                         )
                     })}
@@ -298,7 +298,7 @@ export default function QuadroTriagem({ contatoId, nomeCliente, midias, marcarAc
             {/* 3. O QUE A DOUTORA FAZ AGORA */}
             {etapa === 'comentando' && selecionada && (
                 <div className="space-y-2">
-                    <p className="text-[10px] font-semibold text-petroleo dark:text-white">
+                    <p className="text-[10px] font-semibold text-principal dark:text-white">
                         Foto {ordem.get(selecionada.id)} — o que fazer com esta foto?
                     </p>
                     <textarea
@@ -324,7 +324,7 @@ export default function QuadroTriagem({ contatoId, nomeCliente, midias, marcarAc
                                 type="button"
                                 onClick={salvarComentario}
                                 disabled={!rascunho.trim()}
-                                className="px-3 py-1 rounded-lg bg-petroleo text-white font-bold text-[9px] flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                className="px-3 py-1 rounded-lg bg-forte text-white font-bold text-[9px] flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
                                 <Check size={10} /> {comentarios[selecionada.id] ? 'Atualizar comentário' : 'Salvar comentário'}
                             </button>
@@ -372,7 +372,7 @@ export default function QuadroTriagem({ contatoId, nomeCliente, midias, marcarAc
                     <button
                         type="button"
                         onClick={voltarParaComentarios}
-                        className="px-3 py-1.5 rounded-lg text-gray-500 font-bold text-[10px] flex items-center gap-1 cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg text-apagado font-bold text-[10px] flex items-center gap-1 cursor-pointer"
                     >
                         <RotateCcw size={11} /> Mudar comentários
                     </button>
@@ -392,7 +392,7 @@ export default function QuadroTriagem({ contatoId, nomeCliente, midias, marcarAc
                             <button
                                 type="button"
                                 onClick={() => setEtapa('aprovando')}
-                                className="px-3 py-1 rounded-lg text-gray-500 font-bold text-[9px] cursor-pointer"
+                                className="px-3 py-1 rounded-lg text-apagado font-bold text-[9px] cursor-pointer"
                             >
                                 Voltar
                             </button>
@@ -410,7 +410,7 @@ export default function QuadroTriagem({ contatoId, nomeCliente, midias, marcarAc
             )}
 
             {etapa === 'enviando' && (
-                <p className="text-[10px] text-gray-500 flex items-center gap-1"><Loader2 size={10} className="animate-spin" /> Enviando para {primeiroNome}...</p>
+                <p className="text-[10px] text-apagado flex items-center gap-1"><Loader2 size={10} className="animate-spin" /> Enviando para {primeiroNome}...</p>
             )}
         </div>
     )
@@ -419,8 +419,8 @@ export default function QuadroTriagem({ contatoId, nomeCliente, midias, marcarAc
 function BalaoIara({ children }: { children: React.ReactNode }) {
     return (
         <div className="flex gap-1.5 items-start max-w-[90%]">
-            <Bot size={12} className="text-[#D99773] mt-1 shrink-0" />
-            <div className="px-3 py-2 rounded-2xl rounded-tl-sm bg-[#D99773]/10 border border-[#D99773]/20 text-[11px] text-petroleo dark:text-white leading-relaxed">
+            <Bot size={12} className="text-destaque-texto mt-1 shrink-0" />
+            <div className="px-3 py-2 rounded-2xl rounded-tl-sm bg-destaque/10 border border-destaque/20 text-[11px] text-principal dark:text-white leading-relaxed">
                 {children}
             </div>
         </div>
@@ -430,10 +430,10 @@ function BalaoIara({ children }: { children: React.ReactNode }) {
 function BalaoDoutora({ children }: { children: React.ReactNode }) {
     return (
         <div className="flex gap-1.5 items-start justify-end ml-auto max-w-[90%]">
-            <div className="px-3 py-2 rounded-2xl rounded-tr-sm bg-petroleo/10 border border-petroleo/20 text-[11px] text-petroleo dark:text-white leading-relaxed">
+            <div className="px-3 py-2 rounded-2xl rounded-tr-sm bg-forte/10 border border-forte/20 text-[11px] text-principal dark:text-white leading-relaxed">
                 {children}
             </div>
-            <User size={12} className="text-petroleo mt-1 shrink-0" />
+            <User size={12} className="text-principal mt-1 shrink-0" />
         </div>
     )
 }

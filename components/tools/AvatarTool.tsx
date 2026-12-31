@@ -69,29 +69,29 @@ export default function AvatarTool() {
 
             {/* Foto base */}
             <div className="glass-card p-6">
-                <h3 className="font-semibold text-petroleo mb-4 flex items-center gap-2">
-                    <Camera size={16} className="text-terracota" />
+                <h3 className="font-semibold text-principal mb-4 flex items-center gap-2">
+                    <Camera size={16} className="text-destaque-texto" />
                     Sua Foto Base
                 </h3>
                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleUploadFoto} />
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div
                         onClick={() => fileRef.current?.click()}
-                        className="aspect-square rounded-2xl bg-gradient-to-br from-terracota/10 to-petroleo/5 flex items-center justify-center cursor-pointer hover:opacity-80 transition overflow-hidden"
+                        className="aspect-square rounded-2xl bg-gradient-to-br from-destaque/10 to-forte/5 flex items-center justify-center cursor-pointer hover:opacity-80 transition overflow-hidden"
                     >
                         {fotoPreview ? (
                             <img src={fotoPreview} alt="Foto base" className="w-full h-full object-cover" />
                         ) : (
                             <div className="text-center">
-                                <div className="w-16 h-16 rounded-full bg-terracota/20 mx-auto mb-2 flex items-center justify-center">
-                                    <Upload size={24} className="text-terracota" />
+                                <div className="w-16 h-16 rounded-full bg-destaque/20 mx-auto mb-2 flex items-center justify-center">
+                                    <Upload size={24} className="text-destaque-texto" />
                                 </div>
-                                <p className="text-xs text-acinzentado">Clique para enviar foto</p>
+                                <p className="text-xs text-secundario">Clique para enviar foto</p>
                             </div>
                         )}
                     </div>
                     <div className="md:col-span-2 space-y-3">
-                        <p className="text-sm text-acinzentado">
+                        <p className="text-sm text-secundario">
                             Envie uma foto de rosto nítida, com boa iluminação. A IA usará essa referência para criar fotos profissionais no estilo escolhido.
                         </p>
                         <button onClick={() => fileRef.current?.click()} className="btn-secondary text-xs flex items-center gap-1.5">
@@ -103,20 +103,20 @@ export default function AvatarTool() {
 
             {/* Escolher estilo */}
             <div className="glass-card p-6">
-                <h3 className="font-semibold text-petroleo mb-4">🎨 Escolha o Estilo</h3>
+                <h3 className="font-semibold text-principal mb-4">🎨 Escolha o Estilo</h3>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     {estilos.map((e, i) => (
                         <button
                             key={i}
                             onClick={() => setEstiloSel(i)}
                             className={`p-4 rounded-2xl border-2 transition-all text-center ${estiloSel === i
-                                ? 'border-terracota bg-terracota/5'
-                                : 'border-transparent bg-glacial hover:border-terracota/30'
+                                ? 'border-destaque bg-destaque/5'
+                                : 'border-transparent bg-suave hover:border-destaque/30'
                                 }`}
                         >
                             <span className="text-2xl block mb-2">{e.emoji}</span>
-                            <p className="font-semibold text-petroleo text-sm">{e.nome}</p>
-                            <p className="text-xs text-acinzentado">{e.desc}</p>
+                            <p className="font-semibold text-principal text-sm">{e.nome}</p>
+                            <p className="text-xs text-secundario">{e.desc}</p>
                         </button>
                     ))}
                 </div>
@@ -141,17 +141,17 @@ export default function AvatarTool() {
             {/* Fotos geradas */}
             {fotosGeradas.length > 0 && (
                 <div className="glass-card p-6 animate-fade-in">
-                    <h3 className="font-semibold text-petroleo mb-4">📸 Fotos Geradas!</h3>
+                    <h3 className="font-semibold text-principal mb-4">📸 Fotos Geradas!</h3>
                     <div className="grid grid-cols-2 gap-3">
                         {fotosGeradas.map((url, i) => (
-                            <div key={i} className="group relative aspect-[9/16] rounded-2xl overflow-hidden bg-glacial">
+                            <div key={i} className="group relative aspect-[9/16] rounded-2xl overflow-hidden bg-suave">
                                 <img src={url} alt={`Foto ${i + 1}`} className="w-full h-full object-cover" />
-                                <div className="absolute inset-0 bg-petroleo/0 group-hover:bg-petroleo/20 transition-colors flex items-end justify-center pb-4 opacity-0 group-hover:opacity-100">
+                                <div className="absolute inset-0 bg-forte/0 group-hover:bg-forte/20 transition-colors flex items-end justify-center pb-4 opacity-0 group-hover:opacity-100">
                                     <a
                                         href={url}
                                         target="_blank"
                                         download={`foto-ia-${i + 1}.jpg`}
-                                        className="bg-white/90 text-petroleo px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 shadow-md"
+                                        className="bg-white/90 text-principal px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 shadow-md"
                                     >
                                         <Download size={12} /> Baixar
                                     </a>

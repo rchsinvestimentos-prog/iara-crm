@@ -4,7 +4,7 @@ export default function TermosPage() {
     return (
         <div className="max-w-3xl mx-auto py-8 px-4">
             <h1 className="text-2xl font-bold mb-6" style={{ color: 'var(--text-primary)' }}>Termos de Uso — IARA</h1>
-            <div className="prose prose-sm max-w-none space-y-4" style={{ color: 'var(--text-secondary, #9CA3AF)' }}>
+            <div className="prose prose-sm max-w-none space-y-4" style={{ color: 'var(--text-secondary, var(--text-muted))' }}>
 
                 <p className="text-[11px] italic" style={{ color: 'var(--text-muted)' }}>Última atualização: Março de 2025</p>
 

@@ -290,7 +290,7 @@ export default function AtendimentoTool() {
             onClick={() => salvarBloco(blocoId, dados)}
             disabled={savingBloco === blocoId}
             className="mt-4 w-full py-2.5 rounded-xl text-[12px] font-medium flex items-center justify-center gap-2 transition-all hover:opacity-90 disabled:opacity-50"
-            style={{ backgroundColor: 'rgba(15,76,97,0.1)', color: '#0F4C61', border: '1px solid rgba(15,76,97,0.2)' }}
+            style={{ backgroundColor: 'color-mix(in srgb, var(--forte) 10%, transparent)', color: 'var(--text-primary)', border: '1px solid color-mix(in srgb, var(--forte) 20%, transparent)' }}
         >
             {savingBloco === blocoId ? (
                 <><Loader2 size={14} className="animate-spin" /> {t('Salvando...')}</>
@@ -306,7 +306,7 @@ export default function AtendimentoTool() {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <Loader2 size={24} className="animate-spin text-[#D99773]" />
+                <Loader2 size={24} className="animate-spin text-destaque-texto" />
                 <span className="ml-3 text-sm" style={{ color: 'var(--text-muted)' }}>{t('Carregando configurações da secretária...')}</span>
             </div>
         )
@@ -333,21 +333,21 @@ export default function AtendimentoTool() {
                         onClick={() => setModoIA('secretaria')}
                         className="p-4 rounded-xl text-left transition-all"
                         style={{
-                            backgroundColor: modoIA === 'secretaria' ? 'rgba(217,151,115,0.12)' : 'var(--bg-subtle)',
-                            border: `2px solid ${modoIA === 'secretaria' ? '#D99773' : 'var(--border-default)'}`,
+                            backgroundColor: modoIA === 'secretaria' ? 'color-mix(in srgb, var(--destaque) 12%, transparent)' : 'var(--bg-subtle)',
+                            border: `2px solid ${modoIA === 'secretaria' ? 'var(--destaque)' : 'var(--border-default)'}`,
                         }}
                     >
                         <div className="flex items-center gap-2 mb-2">
                             <span className="text-xl">💬</span>
-                            <span className="text-[13px] font-bold" style={{ color: modoIA === 'secretaria' ? '#D99773' : 'var(--text-primary)' }}>
+                            <span className="text-[13px] font-bold" style={{ color: modoIA === 'secretaria' ? 'var(--destaque-texto)' : 'var(--text-primary)' }}>
                                 {t('Ela se apresenta')}
                             </span>
-                            {modoIA === 'secretaria' && <Check size={14} className="text-[#D99773] ml-auto" />}
+                            {modoIA === 'secretaria' && <Check size={14} className="text-destaque-texto ml-auto" />}
                         </div>
                         <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                             {t('Ela diz o nome dela e que cuida da agenda. A paciente sabe que está falando com a secretária da clínica.')}
                         </p>
-                        <p className="text-[10px] mt-2 italic" style={{ color: 'var(--text-muted)', opacity: 0.75 }}>
+                        <p className="text-[10px] mt-2 italic" style={{ color: 'var(--text-muted)' }}>
                             “{t('Oi! Sou a {nome}, secretária da clínica', { nome: nomeIA || 'IARA' })} 😊”
                         </p>
                     </button>
@@ -356,24 +356,24 @@ export default function AtendimentoTool() {
                         onClick={() => setModoIA('ia_pura')}
                         className="p-4 rounded-xl text-left transition-all"
                         style={{
-                            backgroundColor: modoIA === 'ia_pura' ? 'rgba(139,92,246,0.12)' : 'var(--bg-subtle)',
-                            border: `2px solid ${modoIA === 'ia_pura' ? '#8B5CF6' : 'var(--border-default)'}`,
+                            backgroundColor: modoIA === 'ia_pura' ? 'color-mix(in srgb, var(--segunda) 12%, transparent)' : 'var(--bg-subtle)',
+                            border: `2px solid ${modoIA === 'ia_pura' ? 'var(--segunda)' : 'var(--border-default)'}`,
                         }}
                     >
                         <div className="flex items-center gap-2 mb-2">
                             <span className="text-xl">🤖</span>
-                            <span className="text-[13px] font-bold" style={{ color: modoIA === 'ia_pura' ? '#8B5CF6' : 'var(--text-primary)' }}>
+                            <span className="text-[13px] font-bold" style={{ color: modoIA === 'ia_pura' ? 'var(--segunda-texto)' : 'var(--text-primary)' }}>
                                 {t('Ela responde direto')}
                             </span>
-                            {modoIA === 'ia_pura' && <Check size={14} className="text-[#8B5CF6] ml-auto" />}
+                            {modoIA === 'ia_pura' && <Check size={14} className="text-segunda-texto ml-auto" />}
                         </div>
                         <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                             {t('Ela não diz nome nem cargo. Responde como se você mesma estivesse digitando.')}
                         </p>
-                        <p className="text-[10px] mt-2 italic" style={{ color: 'var(--text-muted)', opacity: 0.75 }}>
+                        <p className="text-[10px] mt-2 italic" style={{ color: 'var(--text-muted)' }}>
                             “{t('Oi! Me conta, qual procedimento te interessa?')}”
                         </p>
-                        <p className="text-[10px] mt-2 font-medium" style={{ color: '#8B5CF6' }}>
+                        <p className="text-[10px] mt-2 font-medium" style={{ color: 'var(--segunda-texto)' }}>
                             {t('Recomendado se você clonou a sua voz — assim o áudio na sua voz não diz que é outra pessoa falando.')}
                         </p>
                     </button>
@@ -389,7 +389,7 @@ export default function AtendimentoTool() {
             {userType !== 'profissional' && (
             <div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle}>
                 <h3 className="text-[13px] font-semibold flex items-center gap-2 mb-2" style={{ color: 'var(--text-primary)' }}>
-                    <Clock size={15} className="text-[#D99773]" />
+                    <Clock size={15} className="text-destaque-texto" />
                     {t('Horário de Operação da {nome}', { nome: nomeIA || 'IARA' })}
                 </h3>
                 <p className="text-[10px] mb-4" style={{ color: 'var(--text-muted)' }}>
@@ -422,16 +422,16 @@ export default function AtendimentoTool() {
                         onClick={() => setSempreLigada(false)}
                         className="p-3 rounded-xl text-left transition-all"
                         style={{
-                            backgroundColor: !sempreLigada ? 'rgba(217,151,115,0.1)' : 'var(--bg-subtle)',
-                            border: `2px solid ${!sempreLigada ? '#D99773' : 'var(--border-default)'}`,
+                            backgroundColor: !sempreLigada ? 'color-mix(in srgb, var(--destaque) 10%, transparent)' : 'var(--bg-subtle)',
+                            border: `2px solid ${!sempreLigada ? 'var(--destaque)' : 'var(--border-default)'}`,
                         }}
                     >
                         <div className="flex items-center gap-2">
                             <span className="text-lg">🕐</span>
-                            <span className="text-[12px] font-bold" style={{ color: !sempreLigada ? '#D99773' : 'var(--text-primary)' }}>
+                            <span className="text-[12px] font-bold" style={{ color: !sempreLigada ? 'var(--destaque-texto)' : 'var(--text-primary)' }}>
                                 {t('Horários Específicos')}
                             </span>
-                            {!sempreLigada && <Check size={14} className="text-[#D99773] ml-auto" />}
+                            {!sempreLigada && <Check size={14} className="text-destaque-texto ml-auto" />}
                         </div>
                         <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>
                             {t('A {nome} atende somente nos horários e dias definidos.', { nome: nomeIA || 'IARA' })}
@@ -500,7 +500,7 @@ export default function AtendimentoTool() {
                                                         const fim = `${String(Math.min(h + 2, 23)).padStart(2, '0')}:00`
                                                         mudar([...faixas, [ini, fim]])
                                                     }}
-                                                        className="text-[10px] font-medium" style={{ color: '#D99773' }}>
+                                                        className="text-[10px] font-medium" style={{ color: 'var(--destaque-texto)' }}>
                                                         + {t('outro período neste dia')}
                                                     </button>
                                                 )}
@@ -543,7 +543,7 @@ export default function AtendimentoTool() {
             {modoIA === 'secretaria' && (
                 <div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle}>
                     <h3 className="text-[13px] font-semibold flex items-center gap-2 mb-4" style={{ color: 'var(--text-primary)' }}>
-                        <Sparkles size={15} className="text-[#D99773]" />
+                        <Sparkles size={15} className="text-destaque-texto" />
                         {t('Personalidade da {nome}', { nome: nomeIA || 'IARA' })}
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -602,7 +602,7 @@ export default function AtendimentoTool() {
             {/* ============ MENSAGEM DE BOAS-VINDAS ============ */}
             <div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle}>
                 <h3 className="text-[13px] font-semibold flex items-center gap-2 mb-2" style={{ color: 'var(--text-primary)' }}>
-                    <MessageSquareText size={15} className="text-[#D99773]" />
+                    <MessageSquareText size={15} className="text-destaque-texto" />
                     {t('Mensagem de Boas-Vindas')}
                 </h3>
                 <p className="text-[10px] mb-3" style={{ color: 'var(--text-muted)' }}>
@@ -619,7 +619,7 @@ export default function AtendimentoTool() {
             {/* ============ FUNCIONALIDADES (toggles) ============ */}
             <div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle}>
                 <h3 className="text-[13px] font-semibold flex items-center gap-2 mb-2" style={{ color: 'var(--text-primary)' }}>
-                    <Shield size={15} className="text-[#D99773]" />
+                    <Shield size={15} className="text-destaque-texto" />
                     {t('O que a {nome} pode fazer', { nome: nomeIA || 'IARA' })}
                 </h3>
                 <p className="text-[10px] mb-4" style={{ color: 'var(--text-muted)' }}>
@@ -662,7 +662,7 @@ export default function AtendimentoTool() {
                 {/* Input para adicionar novo número */}
                 <div className="flex gap-2 mb-3">
                     <div className="flex-1 flex items-center rounded-xl overflow-hidden" style={{ ...inputStyle, padding: 0 }}>
-                        <span className="px-3 py-2 text-[12px] font-semibold shrink-0" style={{ background: 'rgba(99,102,241,0.15)', color: '#818cf8' }}>+55</span>
+                        <span className="px-3 py-2 text-[12px] font-semibold shrink-0" style={{ background: 'color-mix(in srgb, var(--segunda) 15%, transparent)', color: 'var(--segunda-texto)' }}>+55</span>
                         <input
                             id="blacklist-input"
                             type="tel"
@@ -766,7 +766,7 @@ export default function AtendimentoTool() {
             {/* ============ FEEDBACKS ============ */}
             <div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle}>
                 <h3 className="text-[13px] font-semibold flex items-center gap-2 mb-2" style={{ color: 'var(--text-primary)' }}>
-                    <MessageCircle size={15} className="text-[#D99773]" />
+                    <MessageCircle size={15} className="text-destaque-texto" />
                     {t('Instruções para a {nome}', { nome: nomeIA || 'IARA' })}
                 </h3>
                 <p className="text-[10px] mb-4" style={{ color: 'var(--text-muted)' }}>
@@ -810,7 +810,7 @@ export default function AtendimentoTool() {
                                 setNovoFeedback('')
                             }
                         }}
-                        className="text-[11px] font-medium px-3 py-2 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1.5"
+                        className="text-[11px] font-medium px-3 py-2 bg-forte text-white rounded-lg flex items-center gap-1.5"
                     >
                         <Plus size={14} />
                     </button>
@@ -822,7 +822,7 @@ export default function AtendimentoTool() {
             <button
                 onClick={salvar}
                 disabled={saving}
-                className="w-full py-3 bg-[#0F4C61] text-white rounded-xl text-[13px] font-medium flex items-center justify-center gap-2 hover:bg-[#0F4C61]/90 transition-colors disabled:opacity-50"
+                className="w-full py-3 bg-forte text-white rounded-xl text-[13px] font-medium flex items-center justify-center gap-2 hover:bg-forte/90 transition-colors disabled:opacity-50"
             >
                 {saving ? (
                     <><Loader2 size={16} className="animate-spin" /> {t('Salvando...')}</>

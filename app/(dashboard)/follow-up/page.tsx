@@ -174,11 +174,11 @@ export default function FollowUpPage() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-petroleo dark:text-white flex items-center gap-2">
-                        <Clock className="text-terracota" />
+                    <h1 className="text-2xl font-bold tracking-tight text-principal dark:text-white flex items-center gap-2">
+                        <Clock className="text-destaque-texto" />
                         Follow-Up Automático 🔄
                     </h1>
-                    <p className="text-xs text-acinzentado mt-1">
+                    <p className="text-xs text-secundario mt-1">
                         Configure réguas de relacionamento inteligentes baseadas em tempo. A IARA dispara tudo síncronamente via WhatsApp.
                     </p>
                 </div>
@@ -193,25 +193,25 @@ export default function FollowUpPage() {
 
             {loading ? (
                 <div className="flex flex-col items-center justify-center py-16">
-                    <div className="w-10 h-10 border-4 border-[#D99773] border-t-transparent rounded-full animate-spin mb-4" />
-                    <p className="text-xs text-acinzentado">Carregando régua de follow-up...</p>
+                    <div className="w-10 h-10 border-4 border-destaque border-t-transparent rounded-full animate-spin mb-4" />
+                    <p className="text-xs text-secundario">Carregando régua de follow-up...</p>
                 </div>
             ) : (
                 <div className="space-y-5">
                     {/* Informações Planos */}
                     <div className="glass-card p-6 flex flex-col md:flex-row items-center justify-between gap-6 border-dashed" style={{ borderColor: 'var(--border-hover)' }}>
                         <div className="flex-1">
-                            <h3 className="font-bold text-sm text-petroleo dark:text-white flex items-center gap-1.5 mb-1.5">
-                                <Sparkles size={16} className="text-terracota" /> Automação de CRM de Alto Valor
+                            <h3 className="font-bold text-sm text-principal dark:text-white flex items-center gap-1.5 mb-1.5">
+                                <Sparkles size={16} className="text-destaque-texto" /> Automação de CRM de Alto Valor
                             </h3>
-                            <p className="text-acinzentado leading-relaxed">
+                            <p className="text-secundario leading-relaxed">
                                 Manter contato pós-procedimento aumenta a retenção de pacientes em até <strong>75%</strong>. A IARA lê a agenda de procedimentos e dispara mensagens no momento perfeito, coletando feedbacks, PIX de sinal e agendando retornos.
                             </p>
                         </div>
-                        <div className="flex flex-col items-center justify-center p-3 bg-petroleo/5 dark:bg-white/5 rounded-2xl w-full md:w-44 border">
-                            <p className="text-gray-400">Total de Campanhas:</p>
-                            <p className="text-2xl font-bold text-terracota mt-0.5">{configs.filter(c => c.ativo).length} de {configs.length}</p>
-                            <p className="text-[10px] text-gray-500 mt-0.5">Ativadas</p>
+                        <div className="flex flex-col items-center justify-center p-3 bg-forte/5 dark:bg-white/5 rounded-2xl w-full md:w-44 border">
+                            <p className="text-apagado">Total de Campanhas:</p>
+                            <p className="text-2xl font-bold text-destaque-texto mt-0.5">{configs.filter(c => c.ativo).length} de {configs.length}</p>
+                            <p className="text-[10px] text-apagado mt-0.5">Ativadas</p>
                         </div>
                     </div>
 
@@ -225,26 +225,26 @@ export default function FollowUpPage() {
                             return (
                                 <div 
                                     key={c.id} 
-                                    className={`glass-card p-5 transition-all duration-300 ${isSelected ? '' : 'opacity-65 bg-gray-50/10'}`}
+                                    className={`glass-card p-5 transition-all duration-300 ${isSelected ? '' : 'opacity-65 bg-suave/10'}`}
                                 >
                                     <div className="flex items-start justify-between gap-6">
                                         <div className="flex-1 space-y-3.5">
                                             {/* Título & Descrição */}
                                             <div>
                                                 <div className="flex items-center gap-2 mb-1">
-                                                    <h3 className="font-bold text-sm text-petroleo dark:text-white">{info.nome}</h3>
-                                                    <span className={`badge text-[9px] py-0.5 ${isSelected ? 'badge-success' : 'bg-gray-100 text-gray-400 dark:bg-white/5'}`}>
+                                                    <h3 className="font-bold text-sm text-principal dark:text-white">{info.nome}</h3>
+                                                    <span className={`badge text-[9px] py-0.5 ${isSelected ? 'badge-success' : 'bg-gray-100 text-apagado dark:bg-white/5'}`}>
                                                         {isSelected ? 'Ativa' : 'Inativa'}
                                                     </span>
                                                 </div>
-                                                <p className="text-[11px] text-gray-400 leading-relaxed">{info.descricao}</p>
+                                                <p className="text-[11px] text-apagado leading-relaxed">{info.descricao}</p>
                                             </div>
 
                                             {/* Delay Config (exclusivo para Retorno_30d) */}
                                             {c.tipo === 'retorno_30d' && (
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-3.5 bg-gray-50 dark:bg-white/5 rounded-2xl border" style={{ borderColor: 'var(--border-default)' }}>
                                                     <div>
-                                                        <label className="block text-gray-500 font-bold mb-1.5">Enviar após quantos dias do atendimento?</label>
+                                                        <label className="block text-apagado font-bold mb-1.5">Enviar após quantos dias do atendimento?</label>
                                                         <div className="flex items-center gap-2">
                                                             <input 
                                                                 type="number"
@@ -253,15 +253,15 @@ export default function FollowUpPage() {
                                                                 onChange={(e) => handleDelayChange(c.tipo, Number(e.target.value))}
                                                                 className="input-field py-1 px-3 w-20 text-center"
                                                             />
-                                                            <span className="text-acinzentado">dias</span>
+                                                            <span className="text-secundario">dias</span>
                                                         </div>
                                                     </div>
 
                                                     <div>
-                                                        <label className="block text-gray-500 font-bold mb-1.5">Gatilho ativo para quais procedimentos?</label>
+                                                        <label className="block text-apagado font-bold mb-1.5">Gatilho ativo para quais procedimentos?</label>
                                                         <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
                                                             {procedimentos.length === 0 ? (
-                                                                <span className="text-[10px] text-gray-400 italic">Cadastre procedimentos na aba Avançado</span>
+                                                                <span className="text-[10px] text-apagado italic">Cadastre procedimentos na aba Avançado</span>
                                                             ) : (
                                                                 procedimentos.map(p => {
                                                                     const pSelected = c.procedimentoIds?.includes(p.id)
@@ -273,8 +273,8 @@ export default function FollowUpPage() {
                                                                             onClick={() => handleProcToggle(c.tipo, p.id)}
                                                                             className={`px-2 py-1 rounded text-[9px] font-semibold border cursor-pointer ${
                                                                                 pSelected 
-                                                                                    ? 'bg-terracota border-terracota text-white' 
-                                                                                    : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/5 text-gray-500 hover:opacity-85'
+                                                                                    ? 'bg-destaque-fundo border-destaque text-white' 
+                                                                                    : 'bg-white dark:bg-white/5 border-gray-200 dark:border-white/5 text-apagado hover:opacity-85'
                                                                             }`}
                                                                         >
                                                                             {p.nome}
@@ -289,8 +289,8 @@ export default function FollowUpPage() {
 
                                             {/* Customização de texto */}
                                             <div>
-                                                <div className="flex items-center gap-1 text-[10px] text-gray-400 mb-1.5">
-                                                    <MessageSquare size={12} className="text-terracota" />
+                                                <div className="flex items-center gap-1 text-[10px] text-apagado mb-1.5">
+                                                    <MessageSquare size={12} className="text-destaque-texto" />
                                                     <span className="font-bold uppercase tracking-wider">Configuração da Mensagem WhatsApp:</span>
                                                 </div>
                                                 <textarea
@@ -303,30 +303,30 @@ export default function FollowUpPage() {
                                                 />
                                                 
                                                 {/* Placeholders baseados no tipo */}
-                                                <div className="flex flex-wrap gap-1.5 mt-1.5 text-[9px] text-acinzentado">
+                                                <div className="flex flex-wrap gap-1.5 mt-1.5 text-[9px] text-secundario">
                                                     <span>Placeholders permitidos:</span>
-                                                    <span className="font-mono bg-petroleo/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{nome_cliente}"}</span>
+                                                    <span className="font-mono bg-forte/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{nome_cliente}"}</span>
                                                     {c.tipo === 'lembrete_dia' && (
                                                         <>
-                                                            <span className="font-mono bg-petroleo/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{horario}"}</span>
-                                                            <span className="font-mono bg-petroleo/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{endereco_clinica}"}</span>
-                                                            <span className="font-mono bg-petroleo/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{link_maps}"}</span>
+                                                            <span className="font-mono bg-forte/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{horario}"}</span>
+                                                            <span className="font-mono bg-forte/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{endereco_clinica}"}</span>
+                                                            <span className="font-mono bg-forte/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{link_maps}"}</span>
                                                         </>
                                                     )}
                                                     {c.tipo === 'pix_agendamento' && (
-                                                        <span className="font-mono bg-petroleo/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{codigo_pix}"}</span>
+                                                        <span className="font-mono bg-forte/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{codigo_pix}"}</span>
                                                     )}
                                                     {c.tipo === 'anamnese_24h' && (
-                                                        <span className="font-mono bg-petroleo/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{link_anamnese}"}</span>
+                                                        <span className="font-mono bg-forte/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{link_anamnese}"}</span>
                                                     )}
                                                     {c.tipo === 'pos_24h' && (
-                                                        <span className="font-mono bg-petroleo/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{link_avaliacao_google}"}</span>
+                                                        <span className="font-mono bg-forte/5 dark:bg-white/5 px-1 py-0.2 rounded font-bold">{"{link_avaliacao_google}"}</span>
                                                     )}
                                                 </div>
                                             </div>
 
                                             {/* Informações extras */}
-                                            <div className="text-[10px] text-gray-500">
+                                            <div className="text-[10px] text-apagado">
                                                 Gatilho de Disparo: <strong>{info.quando}</strong>
                                             </div>
                                         </div>
@@ -365,29 +365,29 @@ export default function FollowUpPage() {
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fade-in">
                     <div 
                         className="glass-card w-full max-w-md p-8 text-center relative overflow-hidden border border-amber-500/30"
-                        style={{ boxShadow: '0 20px 50px rgba(217,151,115,0.15)' }}
+                        style={{ boxShadow: '0 20px 50px color-mix(in srgb, var(--destaque) 15%, transparent)' }}
                     >
                         {/* Glow effect */}
-                        <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-transparent via-[#D99773] to-transparent animate-pulse" />
+                        <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-transparent via-destaque-fundo to-transparent animate-pulse" />
 
                         {/* Pulsing premium icon */}
-                        <div className="w-16 h-16 mx-auto rounded-full bg-[#D99773]/10 flex items-center justify-center mb-5 animate-bounce">
-                            <Crown size={30} className="text-[#D99773]" />
+                        <div className="w-16 h-16 mx-auto rounded-full bg-destaque/10 flex items-center justify-center mb-5 animate-bounce">
+                            <Crown size={30} className="text-destaque-texto" />
                         </div>
 
-                        <h2 className="text-lg font-bold text-petroleo dark:text-white mb-2">Funcionalidade Exclusiva do Plano Pro ⚡</h2>
-                        <p className="text-xs text-acinzentado leading-relaxed mb-6">
+                        <h2 className="text-lg font-bold text-principal dark:text-white mb-2">Funcionalidade Exclusiva do Plano Pro ⚡</h2>
+                        <p className="text-xs text-secundario leading-relaxed mb-6">
                             A régua de <strong>Follow-Up Automático</strong> da IARA é uma ferramenta avançada disponível a partir do <strong>Plano Pro</strong>. Automatize cobranças de PIX, lembretes de prontuários de anamnese, acompanhamento semestral e multiplique seus retornos estéticos!
                         </p>
 
                         {/* Comparativo simples */}
-                        <div className="bg-petroleo/5 dark:bg-white/5 p-4 rounded-2xl mb-6 text-left space-y-2 border">
-                            <div className="flex items-center gap-2 text-gray-500">
-                                <Check size={14} className="text-gray-400" />
+                        <div className="bg-forte/5 dark:bg-white/5 p-4 rounded-2xl mb-6 text-left space-y-2 border">
+                            <div className="flex items-center gap-2 text-apagado">
+                                <Check size={14} className="text-apagado" />
                                 <span>Plano Essencial: WhatsApp IA síncrono (texto e áudio)</span>
                             </div>
-                            <div className="flex items-center gap-2 text-[#D99773] font-bold">
-                                <Crown size={14} className="text-[#D99773] animate-pulse" />
+                            <div className="flex items-center gap-2 text-destaque-texto font-bold">
+                                <Crown size={14} className="text-destaque-texto animate-pulse" />
                                 <span>Plano Pro: Réguas automáticas síncronas + Instagram DM</span>
                             </div>
                         </div>
@@ -398,8 +398,8 @@ export default function FollowUpPage() {
                                 href="/plano"
                                 className="w-full py-3 rounded-xl font-bold text-white text-xs flex items-center justify-center gap-1.5 transition-all hover:scale-[1.01]"
                                 style={{
-                                    background: 'linear-gradient(135deg, #D99773 0%, #C07A55 100%)',
-                                    boxShadow: '0 4px 20px rgba(217,151,115,0.3)'
+                                    background: 'linear-gradient(135deg, var(--destaque-fundo) 0%, var(--destaque-escuro) 100%)',
+                                    boxShadow: '0 4px 20px color-mix(in srgb, var(--destaque) 30%, transparent)'
                                 }}
                             >
                                 Fazer Upgrade Agora <ArrowRight size={13} />

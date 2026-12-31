@@ -304,8 +304,8 @@ export default function CollagemTool() {
             <FeatureLimitBanner {...feature} />
             {/* Step 1: Upload */}
             <div className="glass-card p-6">
-                <h3 className="font-semibold text-petroleo mb-4 flex items-center gap-2">
-                    <Upload size={16} className="text-terracota" />
+                <h3 className="font-semibold text-principal mb-4 flex items-center gap-2">
+                    <Upload size={16} className="text-destaque-texto" />
                     Fotos Antes & Depois
                 </h3>
                 <div className="grid grid-cols-2 gap-4">
@@ -324,7 +324,7 @@ export default function CollagemTool() {
                                 <span className="absolute top-2 left-2 bg-black/60 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">ANTES</span>
                             </>
                         ) : (
-                            <div className="h-full flex flex-col items-center justify-center gap-2 text-acinzentado">
+                            <div className="h-full flex flex-col items-center justify-center gap-2 text-secundario">
                                 <Upload size={24} />
                                 <span className="text-sm font-semibold">ANTES</span>
                                 <span className="text-[10px]">Clique para enviar</span>
@@ -347,7 +347,7 @@ export default function CollagemTool() {
                                 <span className="absolute top-2 left-2 bg-black/60 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">DEPOIS</span>
                             </>
                         ) : (
-                            <div className="h-full flex flex-col items-center justify-center gap-2 text-acinzentado">
+                            <div className="h-full flex flex-col items-center justify-center gap-2 text-secundario">
                                 <Upload size={24} />
                                 <span className="text-sm font-semibold">DEPOIS</span>
                                 <span className="text-[10px]">Clique para enviar</span>
@@ -359,8 +359,8 @@ export default function CollagemTool() {
 
             {/* Step 2: Formato */}
             <div className="glass-card p-6">
-                <h3 className="font-semibold text-petroleo mb-3 flex items-center gap-2">
-                    <Layers size={16} className="text-terracota" />
+                <h3 className="font-semibold text-principal mb-3 flex items-center gap-2">
+                    <Layers size={16} className="text-destaque-texto" />
                     Formato
                 </h3>
                 <div className="flex gap-2">
@@ -369,8 +369,8 @@ export default function CollagemTool() {
                             key={f.id}
                             onClick={() => setFormatoSel(i)}
                             className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${formatoSel === i
-                                ? 'bg-terracota text-white'
-                                : 'bg-glacial text-petroleo hover:bg-terracota/10'
+                                ? 'bg-destaque-fundo text-white'
+                                : 'bg-suave text-principal hover:bg-destaque/10'
                                 }`}
                         >
                             {f.label}
@@ -381,8 +381,8 @@ export default function CollagemTool() {
 
             {/* Step 3: Template */}
             <div className="glass-card p-6">
-                <h3 className="font-semibold text-petroleo mb-3 flex items-center gap-2">
-                    <ImageIcon size={16} className="text-terracota" />
+                <h3 className="font-semibold text-principal mb-3 flex items-center gap-2">
+                    <ImageIcon size={16} className="text-destaque-texto" />
                     Template Premium
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -391,13 +391,13 @@ export default function CollagemTool() {
                             key={t.id}
                             onClick={() => setTemplateSel(i)}
                             className={`p-4 rounded-2xl border-2 transition-all text-left ${templateSel === i
-                                ? 'border-terracota bg-terracota/5 shadow-lg shadow-terracota/10'
-                                : 'border-transparent bg-glacial hover:border-terracota/30'
+                                ? 'border-destaque bg-destaque/5 shadow-lg shadow-destaque/10'
+                                : 'border-transparent bg-suave hover:border-destaque/30'
                                 }`}
                         >
                             <span className="text-xl block mb-1">{t.emoji}</span>
-                            <p className="font-semibold text-petroleo text-sm">{t.nome}</p>
-                            <p className="text-[11px] text-acinzentado">{t.desc}</p>
+                            <p className="font-semibold text-principal text-sm">{t.nome}</p>
+                            <p className="text-[11px] text-secundario">{t.desc}</p>
                         </button>
                     ))}
                 </div>
@@ -406,25 +406,25 @@ export default function CollagemTool() {
             {/* Slider control (only for slider template) */}
             {templates[templateSel].id === 'slider' && (
                 <div className="glass-card p-6">
-                    <h3 className="font-semibold text-petroleo mb-3">↔️ Posição do Slider</h3>
+                    <h3 className="font-semibold text-principal mb-3">↔️ Posição do Slider</h3>
                     <input
                         type="range" min={10} max={90} value={sliderPos}
                         onChange={(e) => setSliderPos(Number(e.target.value))}
-                        className="w-full accent-terracota"
+                        className="w-full accent-destaque-fundo"
                     />
-                    <p className="text-xs text-acinzentado text-center mt-1">{sliderPos}%</p>
+                    <p className="text-xs text-secundario text-center mt-1">{sliderPos}%</p>
                 </div>
             )}
 
             {/* Step 4: Logo */}
             <div className="glass-card p-6">
                 <div className="flex items-center justify-between mb-3">
-                    <h3 className="font-semibold text-petroleo flex items-center gap-2">
-                        <Type size={16} className="text-terracota" />
+                    <h3 className="font-semibold text-principal flex items-center gap-2">
+                        <Type size={16} className="text-destaque-texto" />
                         Logo da Clínica
                     </h3>
-                    <label className="flex items-center gap-2 text-xs text-acinzentado">
-                        <input type="checkbox" checked={mostrarLabels} onChange={(e) => setMostrarLabels(e.target.checked)} className="accent-terracota" />
+                    <label className="flex items-center gap-2 text-xs text-secundario">
+                        <input type="checkbox" checked={mostrarLabels} onChange={(e) => setMostrarLabels(e.target.checked)} className="accent-destaque-fundo" />
                         Mostrar "Antes / Depois"
                     </label>
                 </div>
@@ -437,14 +437,14 @@ export default function CollagemTool() {
                     </button>
                     {logo && (
                         <>
-                            <div className="flex items-center gap-2 text-xs text-acinzentado">
+                            <div className="flex items-center gap-2 text-xs text-secundario">
                                 <ZoomOut size={12} />
-                                <input type="range" min={5} max={40} value={logoSize} onChange={(e) => setLogoSize(Number(e.target.value))} className="w-20 accent-terracota" />
+                                <input type="range" min={5} max={40} value={logoSize} onChange={(e) => setLogoSize(Number(e.target.value))} className="w-20 accent-destaque-fundo" />
                                 <ZoomIn size={12} />
                             </div>
-                            <div className="flex items-center gap-2 text-xs text-acinzentado">
+                            <div className="flex items-center gap-2 text-xs text-secundario">
                                 Opacidade:
-                                <input type="range" min={20} max={100} value={logoOpacity} onChange={(e) => setLogoOpacity(Number(e.target.value))} className="w-20 accent-terracota" />
+                                <input type="range" min={20} max={100} value={logoOpacity} onChange={(e) => setLogoOpacity(Number(e.target.value))} className="w-20 accent-destaque-fundo" />
                                 {logoOpacity}%
                             </div>
                             <button onClick={() => setLogo(null)} className="text-red-400 hover:text-red-500 transition-colors">
@@ -457,7 +457,7 @@ export default function CollagemTool() {
 
             {/* Preview */}
             <div className="glass-card p-6">
-                <h3 className="font-semibold text-petroleo mb-4">👁️ Preview</h3>
+                <h3 className="font-semibold text-principal mb-4">👁️ Preview</h3>
                 <div className="flex justify-center bg-[#111] rounded-2xl p-4">
                     {temAmbasFotos ? (
                         <canvas
@@ -466,7 +466,7 @@ export default function CollagemTool() {
                             style={{ maxWidth: '100%', maxHeight: '70vh' }}
                         />
                     ) : (
-                        <div className="py-20 text-center text-acinzentado">
+                        <div className="py-20 text-center text-secundario">
                             <ImageIcon size={40} className="mx-auto mb-3 opacity-30" />
                             <p className="font-semibold">Envie as duas fotos para ver o preview</p>
                             <p className="text-xs mt-1">Antes & Depois</p>
@@ -480,8 +480,8 @@ export default function CollagemTool() {
                 <div className="glass-card p-6 animate-fade-in">
                     <div className="flex items-center justify-between">
                         <div>
-                            <h3 className="font-semibold text-petroleo">📤 Exportar</h3>
-                            <p className="text-xs text-acinzentado mt-0.5">
+                            <h3 className="font-semibold text-principal">📤 Exportar</h3>
+                            <p className="text-xs text-secundario mt-0.5">
                                 {formatos[formatoSel].w}×{formatos[formatoSel].h}px • PNG de alta qualidade
                             </p>
                         </div>

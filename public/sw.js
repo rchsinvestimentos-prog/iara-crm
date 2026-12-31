@@ -38,6 +38,8 @@ self.addEventListener('fetch', (event) => {
 
     // Skip non-GET and API requests
     if (request.method !== 'GET') return;
+    // Dentro do quadro do painel quem decide é o servidor (sessão e clínica): sem cópia guardada
+    if (request.destination === 'iframe') return;
     if (request.url.includes('/api/')) return;
     if (request.url.includes('_next/')) return;
 

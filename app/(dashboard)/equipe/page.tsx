@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { confirmar } from '@/lib/dentro'
 
 // ========== Types ==========
 
@@ -95,7 +96,7 @@ export default function ProfissionaisPage() {
     }
 
     async function remover(id: string) {
-        if (!confirm('Deseja remover este profissional?')) return
+        if (!(await confirmar('Deseja remover este profissional?'))) return
         await fetch(`/api/clinica/profissionais?id=${id}`, { method: 'DELETE' })
         fetchEquipe()
     }
@@ -104,7 +105,7 @@ export default function ProfissionaisPage() {
     if (loading) return (
         <div style={{ maxWidth: 700, margin: '0 auto', padding: '60px 16px', textAlign: 'center' }}>
             <div style={{ fontSize: 32, marginBottom: 12 }}>⏳</div>
-            <p style={{ color: '#64748b', fontSize: 15 }}>Carregando profissionais...</p>
+            <p style={{ color: 'var(--text-secondary)', fontSize: 15 }}>Carregando profissionais...</p>
         </div>
     )
 
@@ -114,8 +115,8 @@ export default function ProfissionaisPage() {
             {/* Header */}
             <div style={{ marginBottom: 28, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
-                    <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: '#0F4C61' }}>👩‍⚕️ Equipe</h1>
-                    <p style={{ margin: '6px 0 0', color: '#64748b', fontSize: 14 }}>
+                    <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>👩‍⚕️ Equipe</h1>
+                    <p style={{ margin: '6px 0 0', color: 'var(--text-secondary)', fontSize: 14 }}>
                         {profissionais.length} profissional(is) cadastrado(s)
                     </p>
                 </div>
@@ -123,18 +124,18 @@ export default function ProfissionaisPage() {
             </div>
 
             {/* Dica no topo */}
-            <div style={{ background: 'rgba(217,151,115,0.06)', borderRadius: 16, padding: '16px 20px', border: '1px solid rgba(217,151,115,0.15)', marginBottom: 20 }}>
-                <p style={{ margin: 0, fontSize: 13, color: '#64748b', lineHeight: 1.6 }}>
-                    💡 Cadastre os profissionais da sua clínica aqui. Depois, vá em <strong style={{ color: '#0F4C61' }}>Meus Procedimentos</strong> e vincule cada procedimento aos profissionais que o realizam. A IARA usará essas informações para direcionar clientes!
+            <div style={{ background: 'color-mix(in srgb, var(--destaque) 6%, transparent)', borderRadius: 16, padding: '16px 20px', border: '1px solid color-mix(in srgb, var(--destaque) 15%, transparent)', marginBottom: 20 }}>
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                    💡 Cadastre os profissionais da sua clínica aqui. Depois, vá em <strong style={{ color: 'var(--text-primary)' }}>Meus Procedimentos</strong> e vincule cada procedimento aos profissionais que o realizam. A IARA usará essas informações para direcionar clientes!
                 </p>
             </div>
 
             {/* Lista vazia */}
             {profissionais.length === 0 && !showForm && (
-                <div style={{ background: '#fff', borderRadius: 20, padding: '40px 24px', border: '1px solid #e2e8f0', textAlign: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+                <div style={{ background: 'var(--bg-secondary)', borderRadius: 20, padding: '40px 24px', border: '1px solid var(--border-default)', textAlign: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
                     <div style={{ fontSize: 48, marginBottom: 12 }}>👩‍⚕️</div>
-                    <h3 style={{ margin: '0 0 8px', color: '#1e293b', fontSize: 18 }}>Cadastre seus profissionais</h3>
-                    <p style={{ color: '#64748b', fontSize: 14, marginBottom: 20, lineHeight: 1.5 }}>
+                    <h3 style={{ margin: '0 0 8px', color: 'var(--text-primary)', fontSize: 18 }}>Cadastre seus profissionais</h3>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 20, lineHeight: 1.5 }}>
                         Cadastre você e sua equipe. Cada profissional poderá ser vinculado aos procedimentos que realiza.
                     </p>
                     <button onClick={() => abrirForm()} style={{ ...btnPrimary, padding: '12px 28px', fontSize: 15 }}>Começar cadastro</button>
@@ -143,37 +144,37 @@ export default function ProfissionaisPage() {
 
             {/* ========== Cards ========== */}
             {profissionais.map(prof => (
-                <div key={prof.id} style={{ background: '#fff', borderRadius: 18, padding: '20px 24px', border: `1px solid ${prof.isDono ? 'rgba(15,76,97,0.2)' : '#e2e8f0'}`, marginBottom: 14, boxShadow: '0 1px 3px rgba(0,0,0,0.04)', opacity: prof.ativo ? 1 : 0.5 }}>
+                <div key={prof.id} style={{ background: 'var(--bg-secondary)', borderRadius: 18, padding: '20px 24px', border: `1px solid ${prof.isDono ? 'color-mix(in srgb, var(--forte) 20%, transparent)' : 'var(--border-default)'}`, marginBottom: 14, boxShadow: '0 1px 3px rgba(0,0,0,0.04)', opacity: prof.ativo ? 1 : 0.5 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                        <div style={{ width: 48, height: 48, borderRadius: 14, background: prof.isDono ? 'linear-gradient(135deg, #D99773, #C07A55)' : 'linear-gradient(135deg, #0F4C61, #1a6b84)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: '#fff', fontWeight: 700, flexShrink: 0, backgroundImage: prof.fotoUrl ? `url(${prof.fotoUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
+                        <div style={{ width: 48, height: 48, borderRadius: 14, background: prof.isDono ? 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' : 'linear-gradient(135deg, var(--forte), var(--forte-claro))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: '#fff', fontWeight: 700, flexShrink: 0, ...(prof.fotoUrl ? { backgroundImage: `url(${prof.fotoUrl})` } : {}), backgroundSize: 'cover', backgroundPosition: 'center' }}>
                             {!prof.fotoUrl && prof.nome.charAt(0).toUpperCase()}
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                {prof.tratamento && prof.tratamento !== 'nome' && <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(15,76,97,0.1)', color: '#0F4C61', padding: '2px 6px', borderRadius: 4 }}>{prof.tratamento}</span>}
-                                <span style={{ fontWeight: 700, fontSize: 16, color: '#1e293b' }}>{prof.nome}</span>
-                                {prof.isDono && <span style={{ fontSize: 10, fontWeight: 700, background: 'linear-gradient(135deg, #D99773, #C07A55)', color: '#fff', padding: '2px 8px', borderRadius: 6 }}>Titular</span>}
+                                {prof.tratamento && prof.tratamento !== 'nome' && <span style={{ fontSize: 10, fontWeight: 700, background: 'color-mix(in srgb, var(--forte) 10%, transparent)', color: 'var(--text-primary)', padding: '2px 6px', borderRadius: 4 }}>{prof.tratamento}</span>}
+                                <span style={{ fontWeight: 700, fontSize: 16, color: 'var(--text-primary)' }}>{prof.nome}</span>
+                                {prof.isDono && <span style={{ fontSize: 10, fontWeight: 700, background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))', color: '#fff', padding: '2px 8px', borderRadius: 6 }}>Titular</span>}
                             </div>
-                            <p style={{ margin: '2px 0 0', fontSize: 13, color: '#94a3b8' }}>{prof.especialidade || (prof.procedimentos?.length ? `${prof.procedimentos.length} procedimento(s)` : 'Sem especialidade')}</p>
+                            <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>{prof.especialidade || (prof.procedimentos?.length ? `${prof.procedimentos.length} procedimento(s)` : 'Sem especialidade')}</p>
                         </div>
                         <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
                             <button onClick={() => setExpandedId(expandedId === prof.id ? null : prof.id)} style={btnOutlineSmall}>{expandedId === prof.id ? '▲' : '▼'}</button>
-                            <button onClick={() => abrirForm(prof)} style={{ ...btnOutlineSmall, border: '1px solid rgba(15,76,97,0.15)', padding: '8px 14px' }} title="Editar profissional">✏️</button>
+                            <button onClick={() => abrirForm(prof)} style={{ ...btnOutlineSmall, border: '1px solid color-mix(in srgb, var(--forte) 15%, transparent)', padding: '8px 14px' }} title="Editar profissional">✏️</button>
                         </div>
                     </div>
 
                     {expandedId === prof.id && (
-                        <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid #f1f5f9' }}>
+                        <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border-default)' }}>
                             {prof.bio && <DetailBlock label="Bio">{prof.bio}</DetailBlock>}
                             {prof.diferenciais && <DetailBlock label="Diferenciais">{prof.diferenciais}</DetailBlock>}
                             {prof.whatsapp && <DetailBlock label="WhatsApp">📱 {prof.whatsapp}</DetailBlock>}
                             {prof.procedimentos?.length > 0 && (
                                 <div style={{ marginBottom: 12 }}>
-                                    <span style={{ fontSize: 12, fontWeight: 600, color: '#64748b' }}>Procedimentos</span>
+                                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>Procedimentos</span>
                                     <div style={{ marginTop: 6 }}>{prof.procedimentos.map(p => (
-                                        <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 10px', borderRadius: 8, marginBottom: 4, background: 'rgba(15,76,97,0.04)' }}>
-                                            <span style={{ fontSize: 13, color: '#1e293b', fontWeight: 500 }}>{p.nome}</span>
-                                            <span style={{ fontSize: 12, color: '#0F4C61', fontWeight: 600 }}>R$ {Number(p.valor).toFixed(2)}{p.duracao ? ` · ${p.duracao}min` : ''}</span>
+                                        <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 10px', borderRadius: 8, marginBottom: 4, background: 'color-mix(in srgb, var(--forte) 4%, transparent)' }}>
+                                            <span style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 500 }}>{p.nome}</span>
+                                            <span style={{ fontSize: 12, color: 'var(--text-primary)', fontWeight: 600 }}>R$ {Number(p.valor).toFixed(2)}{p.duracao ? ` · ${p.duracao}min` : ''}</span>
                                         </div>
                                     ))}</div>
                                 </div>
@@ -186,10 +187,10 @@ export default function ProfissionaisPage() {
 
             {/* ========== FORMULÁRIO SIMPLIFICADO ========== */}
             {showForm && (
-                <div style={{ background: '#fff', borderRadius: 18, padding: '24px', border: '1px solid #e2e8f0', marginBottom: 14, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+                <div style={{ background: 'var(--bg-secondary)', borderRadius: 18, padding: '24px', border: '1px solid var(--border-default)', marginBottom: 14, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-                        <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#0F4C61' }}>{editId ? '✏️ Editar Profissional' : '➕ Novo Profissional'}</h3>
-                        <button onClick={() => { setShowForm(false); resetForm() }} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#94a3b8' }}>✕</button>
+                        <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: 'var(--text-primary)' }}>{editId ? '✏️ Editar Profissional' : '➕ Novo Profissional'}</h3>
+                        <button onClick={() => { setShowForm(false); resetForm() }} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: 'var(--text-muted)' }}>✕</button>
                     </div>
 
                     <div style={{ display: 'grid', gap: 14 }}>
@@ -224,7 +225,7 @@ export default function ProfissionaisPage() {
                         </div>
                         <div>
                             <label style={labelStyle}>📸 Foto do profissional</label>
-                            {fotoUrl && <div style={{ marginBottom: 10 }}><img src={fotoUrl} alt="Foto" style={{ width: 80, height: 80, borderRadius: 14, objectFit: 'cover' as const, border: '2px solid #e2e8f0' }} /></div>}
+                            {fotoUrl && <div style={{ marginBottom: 10 }}><img src={fotoUrl} alt="Foto" style={{ width: 80, height: 80, borderRadius: 14, objectFit: 'cover' as const, border: '2px solid var(--border-default)' }} /></div>}
                             <input type="file" accept="image/*" onChange={async (e) => {
                                 const file = e.target.files?.[0]
                                 if (!file) return
@@ -237,14 +238,14 @@ export default function ProfissionaisPage() {
                                     if (data.url) { setFotoUrl(data.url); alert('✅ Foto enviada!') }
                                     else { alert(data.error || 'Erro no upload') }
                                 } catch { alert('Erro ao enviar foto') }
-                            }} style={{ fontSize: 13, color: '#475569' }} />
+                            }} style={{ fontSize: 13, color: 'var(--text-secondary)' }} />
                         </div>
                     </div>
 
                     {/* Botões */}
                     <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>
                         <button onClick={salvarDados} disabled={saving} style={{ ...btnPrimary, flex: 1, padding: '14px', fontSize: 16, opacity: saving ? 0.6 : 1 }}>{saving ? '⏳ Salvando...' : editId ? '💾 Salvar' : '✅ Adicionar'}</button>
-                        <button onClick={() => { setShowForm(false); resetForm() }} style={{ background: 'none', border: '1px solid #e2e8f0', borderRadius: 12, padding: '14px 20px', cursor: 'pointer', fontSize: 14, color: '#64748b' }}>Cancelar</button>
+                        <button onClick={() => { setShowForm(false); resetForm() }} style={{ background: 'none', border: '1px solid var(--border-default)', borderRadius: 12, padding: '14px 20px', cursor: 'pointer', fontSize: 14, color: 'var(--text-secondary)' }}>Cancelar</button>
                     </div>
                 </div>
             )}
@@ -257,16 +258,16 @@ export default function ProfissionaisPage() {
 function DetailBlock({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <div style={{ marginBottom: 12 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: '#64748b' }}>{label}</span>
-            <p style={{ margin: '4px 0 0', fontSize: 14, color: '#334155', lineHeight: 1.5 }}>{children}</p>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>{label}</span>
+            <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--text-primary)', lineHeight: 1.5 }}>{children}</p>
         </div>
     )
 }
 
 // ========== Styles ==========
 
-const labelStyle: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: '#64748b', marginBottom: 4 }
-const inputStyle: React.CSSProperties = { width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid #e2e8f0', fontSize: 14, color: '#1e293b', background: '#f8fafc', outline: 'none', boxSizing: 'border-box' }
-const hintStyle: React.CSSProperties = { fontSize: 11, color: '#94a3b8', display: 'block', marginTop: 4 }
-const btnPrimary: React.CSSProperties = { background: 'linear-gradient(135deg, #0F4C61, #1a6b84)', color: '#fff', border: 'none', borderRadius: 12, padding: '10px 22px', cursor: 'pointer', fontWeight: 600, fontSize: 14 }
-const btnOutlineSmall: React.CSSProperties = { background: 'rgba(15,76,97,0.06)', border: 'none', borderRadius: 10, padding: '8px 12px', cursor: 'pointer', fontSize: 13, color: '#0F4C61', fontWeight: 500 }
+const labelStyle: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }
+const inputStyle: React.CSSProperties = { width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--border-default)', fontSize: 14, color: 'var(--text-primary)', background: 'var(--bg-subtle)', outline: 'none', boxSizing: 'border-box' }
+const hintStyle: React.CSSProperties = { fontSize: 11, color: 'var(--text-muted)', display: 'block', marginTop: 4 }
+const btnPrimary: React.CSSProperties = { background: 'linear-gradient(135deg, var(--forte), var(--forte-claro))', color: '#fff', border: 'none', borderRadius: 12, padding: '10px 22px', cursor: 'pointer', fontWeight: 600, fontSize: 14 }
+const btnOutlineSmall: React.CSSProperties = { background: 'color-mix(in srgb, var(--forte) 6%, transparent)', border: 'none', borderRadius: 10, padding: '8px 12px', cursor: 'pointer', fontSize: 13, color: 'var(--text-primary)', fontWeight: 500 }

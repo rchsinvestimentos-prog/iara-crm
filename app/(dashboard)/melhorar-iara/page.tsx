@@ -23,7 +23,7 @@ const statusLabel: Record<string, { text: string; color: string; icon: typeof Cl
     novo: { text: 'Enviado', color: 'text-amber-400 bg-amber-500/10', icon: Clock },
     lido: { text: 'Visualizado', color: 'text-blue-400 bg-blue-500/10', icon: CheckCircle },
     respondido: { text: 'Respondido', color: 'text-green-400 bg-green-500/10', icon: MessageCircle },
-    implementado: { text: 'Implementado! ✨', color: 'text-purple-400 bg-purple-500/10', icon: Sparkles },
+    implementado: { text: 'Implementado! ✨', color: 'text-segunda-texto bg-segunda/10', icon: Sparkles },
 }
 
 export default function MelhorarIARA() {
@@ -88,7 +88,7 @@ export default function MelhorarIARA() {
                     <ArrowLeft size={14} /> Voltar ao Dashboard
                 </Link>
                 <div className="flex items-center gap-3 mb-2">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#D99773] to-[#0F4C61] flex items-center justify-center shadow-lg shadow-[#D99773]/20">
+                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-destaque-fundo to-forte flex items-center justify-center shadow-lg shadow-destaque/20">
                         <Sparkles size={22} className="text-white" />
                     </div>
                     <div>
@@ -106,7 +106,7 @@ export default function MelhorarIARA() {
                 style={{ animationDelay: '0.1s' }}
             >
                 <h3 className="text-[14px] font-semibold mb-4 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                    <Send size={15} className="text-[#D99773]" />
+                    <Send size={15} className="text-destaque-texto" />
                     Enviar Sugestão
                 </h3>
 
@@ -122,8 +122,8 @@ export default function MelhorarIARA() {
                             key={t.key}
                             onClick={() => setTipo(t.key as typeof tipo)}
                             className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-medium transition-all ${tipo === t.key
-                                    ? 'bg-[#D99773]/15 text-[#D99773] border border-[#D99773]/20'
-                                    : 'border hover:border-[#D99773]/15'
+                                    ? 'bg-destaque/15 text-destaque-texto border border-destaque/20'
+                                    : 'border hover:border-destaque/15'
                                 }`}
                             style={{
                                 borderColor: tipo === t.key ? undefined : 'var(--border-default)',
@@ -154,15 +154,15 @@ export default function MelhorarIARA() {
                 {/* Audio/Video/File placeholder */}
                 {tipo !== 'texto' && (
                     <div
-                        className="flex flex-col items-center justify-center rounded-xl p-8 cursor-pointer transition-all hover:border-[#D99773]/30"
+                        className="flex flex-col items-center justify-center rounded-xl p-8 cursor-pointer transition-all hover:border-destaque/30"
                         style={{
                             border: '2px dashed var(--border-default)',
                             backgroundColor: 'var(--bg-subtle)',
                         }}
                     >
-                        {tipo === 'audio' && <Mic size={28} className="text-[#D99773] mb-2" />}
-                        {tipo === 'video' && <Video size={28} className="text-[#D99773] mb-2" />}
-                        {tipo === 'arquivo' && <Paperclip size={28} className="text-[#D99773] mb-2" />}
+                        {tipo === 'audio' && <Mic size={28} className="text-destaque-texto mb-2" />}
+                        {tipo === 'video' && <Video size={28} className="text-destaque-texto mb-2" />}
+                        {tipo === 'arquivo' && <Paperclip size={28} className="text-destaque-texto mb-2" />}
                         <p className="text-[13px] font-medium" style={{ color: 'var(--text-secondary)' }}>
                             Clique para enviar {tipo === 'audio' ? 'um áudio' : tipo === 'video' ? 'um vídeo' : 'um arquivo'}
                         </p>
@@ -190,7 +190,7 @@ export default function MelhorarIARA() {
                         disabled={enviando || !mensagem.trim()}
                         className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-[13px] font-semibold transition-all disabled:opacity-30"
                         style={{
-                            background: enviado ? '#06D6A0' : 'linear-gradient(135deg, #D99773, #C07A55)',
+                            background: enviado ? '#06D6A0' : 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))',
                             color: 'white',
                         }}
                     >
@@ -203,13 +203,13 @@ export default function MelhorarIARA() {
             {/* History */}
             <div className="animate-fade-in" style={{ animationDelay: '0.2s' }}>
                 <h3 className="text-[14px] font-semibold mb-3 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                    <Clock size={15} className="text-[#D99773]" />
+                    <Clock size={15} className="text-destaque-texto" />
                     Suas Sugestões
                 </h3>
 
                 {loading ? (
                     <div className="flex items-center justify-center py-12">
-                        <Loader2 size={20} className="animate-spin text-[#D99773]" />
+                        <Loader2 size={20} className="animate-spin text-destaque-texto" />
                     </div>
                 ) : sugestoes.length === 0 ? (
                     <div className="glass-card text-center py-12">
@@ -245,11 +245,11 @@ export default function MelhorarIARA() {
                                         <div
                                             className="mt-3 p-3 rounded-xl"
                                             style={{
-                                                backgroundColor: 'rgba(217, 151, 115, 0.05)',
-                                                border: '1px solid rgba(217, 151, 115, 0.1)',
+                                                backgroundColor: 'color-mix(in srgb, var(--destaque) 5%, transparent)',
+                                                border: '1px solid color-mix(in srgb, var(--destaque) 10%, transparent)',
                                             }}
                                         >
-                                            <p className="text-[10px] font-semibold text-[#D99773] mb-1">💬 Resposta da equipe IARA:</p>
+                                            <p className="text-[10px] font-semibold text-destaque-texto mb-1">💬 Resposta da equipe IARA:</p>
                                             <p className="text-[12px]" style={{ color: 'var(--text-secondary)' }}>
                                                 {s.resposta_admin}
                                             </p>

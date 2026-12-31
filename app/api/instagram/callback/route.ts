@@ -9,6 +9,7 @@ import { getServerSession } from 'next-auth'
 import { prisma } from '@/lib/prisma'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { META_APP_ID, META_GRAPH_URL, lerState } from '@/lib/meta'
+import { lerVolta } from '@/lib/enderecos'
 
 const META_APP_SECRET = process.env.META_APP_SECRET || ''
 
@@ -18,7 +19,12 @@ export async function GET(request: NextRequest) {
     const state = searchParams.get('state')
     const error = searchParams.get('error')
 
-    const baseUrl = process.env.NEXTAUTH_URL || 'https://app.iara.click'
+    // A volta cai sempre no endereço principal, e lá quem saiu do outro não tem sessão: por isso esta rota é pública no
+    // middleware e confere tudo aqui. Quem saiu do outro termina lá (lib/enderecos.ts).
+    const dadosState = lerState(state)
+    const volta = lerVolta(request, state, dadosState)
+    if (volta.repasse) return NextResponse.redirect(volta.repasse)
+    const baseUrl = volta.casa
 
     // Se a cliente cancelou (a tela /instagram não existe: o retorno é na tela WhatsApp/Conexões)
     if (error) {
@@ -33,7 +39,6 @@ export async function GET(request: NextRequest) {
     // clínica que está logada neste navegador. Antes era só o número da
     // clínica em base64: dava para mandar a uma doutora um link com o número
     // de outra clínica, e o Instagram dela ficava conectado na conta alheia.
-    const dadosState = lerState(state)
     if (!dadosState) {
         console.warn('[IG Callback] ❌ state inválido ou vencido')
         return NextResponse.redirect(`${baseUrl}/instancias?ig_error=invalid_state`)
@@ -43,10 +48,15 @@ export async function GET(request: NextRequest) {
         console.warn(`[IG Callback] ❌ state da clínica ${dadosState.clinicaId}, mas quem está logada é ${clinicaLogada ?? 'ninguém'}`)
         return NextResponse.redirect(`${baseUrl}/instancias?ig_error=invalid_state`)
     }
+    if (!volta.valeAinda()) {
+        console.warn(`[IG Callback] ❌ volta repetida, clínica ${dadosState.clinicaId}`)
+        return NextResponse.redirect(`${baseUrl}/instancias?ig_error=invalid_state`)
+    }
     const clinicaId = dadosState.clinicaId
 
     try {
-        const redirectUri = `${baseUrl}/api/instagram/callback`
+        // O mesmo da ida (/api/instagram/auth), que é sempre o do endereço principal.
+        const redirectUri = `${process.env.NEXTAUTH_URL || 'https://app.iara.click'}/api/instagram/callback`
 
         // ============================================
         // 1. Trocar code → short-lived token

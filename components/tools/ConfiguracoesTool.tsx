@@ -805,7 +805,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <Loader2 size={24} className="animate-spin text-[#D99773]" />
+                <Loader2 size={24} className="animate-spin text-destaque-texto" />
                 <span className="ml-3 text-sm" style={{ color: 'var(--text-muted)' }}>{t('Carregando configurações...')}</span>
             </div>
         )
@@ -835,7 +835,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             {(section === 'all' || section === 'clinica') && (<>
             <div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle}>
                 <h3 className="text-[13px] font-semibold flex items-center gap-2 mb-4" style={{ color: 'var(--text-primary)' }}>
-                    <Building2 size={15} className="text-[#D99773]" />
+                    <Building2 size={15} className="text-destaque-texto" />
                     {t('Sua Clínica')}
                 </h3>
                 <div className="space-y-3">
@@ -846,12 +846,12 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('WhatsApp da Clínica')}</label>
-                            <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)', opacity: 0.7 }}>{t('Número que a IARA usa para atender seus clientes')}</p>
+                            <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>{t('Número que a IARA usa para atender seus clientes')}</p>
                             <CampoWhatsapp value={whatsappClinica} onChange={setWhatsappClinica} placeholder="41999999999" inputClassName={inputClass} style={inputStyle} />
                         </div>
                         <div>
                             <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('WhatsApp Pessoal (Dra)')}</label>
-                            <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)', opacity: 0.7 }}>{t('Você recebe relatórios e notificações neste número')}</p>
+                            <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>{t('Você recebe relatórios e notificações neste número')}</p>
                             <CampoWhatsapp value={whatsappPessoal} onChange={setWhatsappPessoal} placeholder="41988888888" inputClassName={inputClass} style={inputStyle} />
                         </div>
                     </div>
@@ -987,7 +987,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     <div>
                         <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('Link do Google Maps')} <span className="text-[9px] font-normal">{t('(gerado automaticamente)')}</span></label>
                         <input className={inputClass} style={inputStyle} value={linkMaps} onChange={(e) => setLinkMaps(e.target.value)} placeholder="https://maps.google.com/..." />
-                        {linkMaps && <a href={linkMaps} target="_blank" rel="noopener noreferrer" className="text-[9px] mt-1 inline-block hover:underline" style={{ color: '#0F4C61' }}>🔗 {t('Testar link no Maps')}</a>}
+                        {linkMaps && <a href={linkMaps} target="_blank" rel="noopener noreferrer" className="text-[9px] mt-1 inline-block hover:underline" style={{ color: 'var(--text-primary)' }}>🔗 {t('Testar link no Maps')}</a>}
                     </div>
 
                     {/* Link Google Review — busca automática via Places */}
@@ -995,7 +995,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                         <div className="flex items-center justify-between mb-2">
                             <label className="text-[12px] font-semibold" style={{ color: 'var(--text-primary)' }}>
                                 ⭐ {t('Avaliação Google')}
-                                <span className="ml-2 text-[9px] font-normal px-1.5 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(6,214,160,0.15)', color: '#06D6A0' }}>{t('Automático no NPS')}</span>
+                                <span className="ml-2 text-[9px] font-normal px-1.5 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(6,214,160,0.15)', color: 'var(--aviso-verde)' }}>{t('Automático no NPS')}</span>
                             </label>
                         </div>
 
@@ -1060,7 +1060,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                             <div className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor: 'rgba(6,214,160,0.08)', border: '1px solid rgba(6,214,160,0.2)' }}>
                                 <span className="text-lg">✅</span>
                                 <div className="flex-1">
-                                    <p className="text-[12px] font-semibold" style={{ color: '#06D6A0' }}>{t('Clínica conectada!')}</p>
+                                    <p className="text-[12px] font-semibold" style={{ color: 'var(--aviso-verde)' }}>{t('Clínica conectada!')}</p>
                                     <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{t('A IARA vai pedir avaliação automaticamente após cada atendimento.')}</p>
                                 </div>
                                 <button onClick={() => { setLinkGoogleReview(''); setPlacesResults([]) }} className="text-[10px] px-2 py-1 rounded-lg" style={{ color: 'var(--text-muted)', border: '1px solid var(--border-default)' }}>{t('Trocar')}</button>
@@ -1075,7 +1075,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 onClick={() => salvarBloco('dados')}
                 disabled={savingBloco === 'dados'}
                 className="w-full py-2.5 rounded-xl text-[12px] font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-                style={{ backgroundColor: savingBloco === 'dados' ? '#0F4C61' : savedBloco === 'dados' ? '#16a34a' : '#0F4C61', color: '#fff' }}
+                style={{ backgroundColor: savingBloco === 'dados' ? 'var(--forte)' : savedBloco === 'dados' ? '#16a34a' : 'var(--forte)', color: '#fff' }}
             >
                 {savingBloco === 'dados' ? (
                     <><Loader2 size={14} className="animate-spin" /> {t('Salvando...')}</>
@@ -1089,7 +1089,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             {/* --- Diferenciais (também tab clínica) --- */}
             <div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle}>
                 <h3 className="text-[13px] font-semibold flex items-center gap-2 mb-2" style={{ color: 'var(--text-primary)' }}>
-                    <Award size={15} className="text-[#D99773]" />
+                    <Award size={15} className="text-destaque-texto" />
                     {t('Diferenciais da Clínica')}
                 </h3>
                 <p className="text-[10px] mb-3" style={{ color: 'var(--text-muted)' }}>{t('A IARA usa esses diferenciais para convencer as clientes a agendarem. Ex: “10 anos de experiência”, “Especialização internacional”, “Atendimento humanizado”.')}</p>
@@ -1112,7 +1112,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                         if (e.key === 'Escape') setEditandoDifIdx(null)
                                     }}
                                 />
-                                <button onClick={() => { const items = [...diferencialItems]; items[idx] = editandoDifTexto.trim(); setDiferencialItems(items); setEditandoDifIdx(null); }} className="text-[10px] px-2 py-1 rounded-lg" style={{ backgroundColor: '#D99773', color: '#fff' }}>✓</button>
+                                <button onClick={() => { const items = [...diferencialItems]; items[idx] = editandoDifTexto.trim(); setDiferencialItems(items); setEditandoDifIdx(null); }} className="text-[10px] px-2 py-1 rounded-lg" style={{ backgroundColor: 'var(--destaque-fundo)', color: '#fff' }}>✓</button>
                                 <button onClick={() => setEditandoDifIdx(null)} className="text-[10px] px-2 py-1 rounded-lg" style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-muted)' }}>✕</button>
                             </>
                         ) : (
@@ -1149,7 +1149,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     <button
                         onClick={() => { if (novoDiferencial.trim()) { setDiferencialItems([...diferencialItems, novoDiferencial.trim()]); setNovoDiferencial('') } }}
                         className="text-[10px] px-3 py-1 rounded-lg flex items-center gap-1 disabled:opacity-40"
-                        style={{ backgroundColor: '#D99773', color: '#fff' }}
+                        style={{ backgroundColor: 'var(--destaque-fundo)', color: '#fff' }}
                         disabled={!novoDiferencial.trim()}
                     >
                         <Plus size={11} /> {t('Adicionar')}
@@ -1162,7 +1162,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 onClick={() => salvarBloco('diferenciais')}
                 disabled={savingBloco === 'diferenciais'}
                 className="w-full py-2.5 rounded-xl text-[12px] font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-                style={{ backgroundColor: savingBloco === 'diferenciais' ? '#0F4C61' : savedBloco === 'diferenciais' ? '#16a34a' : '#0F4C61', color: '#fff' }}
+                style={{ backgroundColor: savingBloco === 'diferenciais' ? 'var(--forte)' : savedBloco === 'diferenciais' ? '#16a34a' : 'var(--forte)', color: '#fff' }}
             >
                 {savingBloco === 'diferenciais' ? (
                     <><Loader2 size={14} className="animate-spin" /> {t('Salvando...')}</>
@@ -1181,7 +1181,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     <h3 className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>💉 {t('Procedimentos ({n})', { n: procedimentos.length })}</h3>
                     <button
                         onClick={() => { setNovoProc(true); setEditandoProc(null); setFormProc({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '', tipoValor: 'fixo', valorAte: '', traducoes: {} }) }}
-                        className="text-[11px] font-medium px-3 py-1.5 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1.5"
+                        className="text-[11px] font-medium px-3 py-1.5 bg-forte text-white rounded-lg flex items-center gap-1.5"
                     >
                         <Plus size={12} /> {t('Adicionar')}
                     </button>
@@ -1244,7 +1244,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 </div>
                             </div>
                             <div className="col-span-2">
-                                <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>📋 {t('Mais Informações')} <span className="text-[9px]" style={{ color: 'var(--text-muted)', opacity: 0.7 }}>{t('(opcional — ajuda a IARA falar com mais propriedade)')}</span></label>
+                                <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>📋 {t('Mais Informações')} <span className="text-[9px]" style={{ color: 'var(--text-muted)' }}>{t('(opcional — ajuda a IARA falar com mais propriedade)')}</span></label>
                                 <TextoEmIdiomas idiomaClinica={idiomaClinica} original={formProc.descricao || ''} linhas={2} className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none resize-none" style={innerInputStyle}
                                     traducoes={doCampo(formProc.traducoes, 'descricao')} velhas={velhasDoCampo(formProc.traducoes, 'descricao', formProc.descricao || '')} onMudar={(l, texto) => setFormProc(p => ({ ...p, traducoes: comCampo(p.traducoes, l, 'descricao', texto, p.descricao || '') }))}>
                                     <textarea
@@ -1275,7 +1275,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                                             : [...currentIds, String(prof.id)]
                                                         setFormProc({ ...formProc, profissionalIds: newIds })
                                                     }}
-                                                    className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${isChecked ? 'bg-[#D99773]/20 text-[#D99773] border border-[#D99773]/30' : 'border hover:opacity-80'}`}
+                                                    className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${isChecked ? 'bg-destaque/20 text-destaque-texto border border-destaque/30' : 'border hover:opacity-80'}`}
                                                     style={!isChecked ? { color: 'var(--text-muted)', borderColor: 'var(--border-default)' } : {}}
                                                 >
                                                     {prof.tratamento ? `${prof.tratamento} ` : ''}{prof.nome}
@@ -1320,7 +1320,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 )}
                             </div>
                             <div className="flex gap-2">
-                                <button onClick={salvarProc} disabled={savingProc} className="text-[11px] font-medium px-4 py-2 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1.5 disabled:opacity-50">
+                                <button onClick={salvarProc} disabled={savingProc} className="text-[11px] font-medium px-4 py-2 bg-forte text-white rounded-lg flex items-center gap-1.5 disabled:opacity-50">
                                     {savingProc ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} {t('Salvar')}
                                 </button>
                                 <button onClick={() => { setNovoProc(false); setEditandoProc(null) }} className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('Cancelar')}</button>
@@ -1342,7 +1342,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 <div className="flex-1 min-w-0">
                                     <p className="text-[12px] font-medium" style={{ color: 'var(--text-primary)' }}>{p.nome}</p>
                                     <div className="flex items-center gap-3 mt-1">
-                                        <span className="text-[11px] font-semibold" style={{ color: '#0F4C61' }}>{textoDoPreco(p, moeda, t)}</span>
+                                        <span className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{textoDoPreco(p, moeda, t)}</span>
                                         {p.duracao && <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>⏱ {p.duracao} min</span>}
                                         {p.desconto > 0 && <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-500/10 text-green-600">-{p.desconto}%</span>}
                                         {p.parcelas && <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>💳 {p.parcelas}</span>}
@@ -1352,7 +1352,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                         <div className="flex flex-wrap gap-1 mt-1.5 items-center">
                                             <span className="text-[9px]" style={{ color: 'var(--text-muted)' }}>{t('Realizado por:')}</span>
                                             {p.profissionaisInfo.map((pr: any) => (
-                                                <span key={pr.id} className="text-[9px] px-1.5 py-0.5 rounded-md bg-[#0F4C61]/10 text-[#0F4C61] dark:bg-[#D99773]/10 dark:text-[#D99773] font-medium">
+                                                <span key={pr.id} className="text-[9px] px-1.5 py-0.5 rounded-md bg-forte/10 text-principal dark:bg-destaque/10 dark:text-destaque-texto font-medium">
                                                     {pr.tratamento ? `${pr.tratamento} ` : ''}{pr.nome}
                                                 </span>
                                             ))}
@@ -1375,12 +1375,12 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             < div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle} >
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="text-[13px] font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                        <GraduationCap size={15} className="text-[#D99773]" />
+                        <GraduationCap size={15} className="text-destaque-texto" />
                         {t('Cursos')}
                     </h3>
                     <button
                         onClick={() => setDaCursos(!daCursos)}
-                        className={`relative w-10 h-5 rounded-full transition-colors ${daCursos ? 'bg-[#0F4C61]' : 'bg-gray-300 dark:bg-gray-600'}`}
+                        className={`relative w-10 h-5 rounded-full transition-colors ${daCursos ? 'bg-forte' : 'bg-gray-300 dark:bg-gray-600'}`}
                     >
                         <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${daCursos ? 'translate-x-5' : ''}`} />
                     </button>
@@ -1394,7 +1394,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                             {!novoCurso && (
                                 <button
                                     onClick={() => { setNovoCurso(true); setEditandoCurso(null); setFormCurso({ id: '', nome: '', modalidade: 'presencial', valor: 0, duracao: '', vagas: null, desconto: 0, parcelas: '', descricao: '', link: '' }) }}
-                                    className="text-[11px] font-medium px-3 py-1.5 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1.5 mb-4"
+                                    className="text-[11px] font-medium px-3 py-1.5 bg-forte text-white rounded-lg flex items-center gap-1.5 mb-4"
                                 >
                                     <Plus size={12} /> {t('Adicionar Curso')}
                                 </button>
@@ -1419,7 +1419,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                                         key={m}
                                                         onClick={() => setFormCurso({ ...formCurso, modalidade: m })}
                                                         className={`px-3 py-1.5 rounded-lg text-[11px] font-medium capitalize transition-all ${formCurso.modalidade === m
-                                                            ? 'bg-[#D99773]/20 text-[#D99773] border border-[#D99773]/30'
+                                                            ? 'bg-destaque/20 text-destaque-texto border border-destaque/30'
                                                             : 'border border-white/10 hover:bg-white/5'
                                                             }`}
                                                         style={formCurso.modalidade !== m ? { color: 'var(--text-muted)', borderColor: 'var(--border-default)' } : {}}
@@ -1476,7 +1476,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                         </div>
                                     </div>
                                     <div className="flex gap-2">
-                                        <button onClick={salvarCurso} disabled={savingCurso} className="text-[11px] font-medium px-4 py-2 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1.5 disabled:opacity-50">
+                                        <button onClick={salvarCurso} disabled={savingCurso} className="text-[11px] font-medium px-4 py-2 bg-forte text-white rounded-lg flex items-center gap-1.5 disabled:opacity-50">
                                             {savingCurso ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} {t('Salvar')}
                                         </button>
                                         <button onClick={() => { setNovoCurso(false); setEditandoCurso(null) }} className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('Cancelar')}</button>
@@ -1498,14 +1498,14 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                                     <div className="flex items-center gap-2">
                                                         <p className="text-[12px] font-medium" style={{ color: 'var(--text-primary)' }}>{c.nome}</p>
                                                         <span className={`text-[9px] px-2 py-0.5 rounded-full font-medium capitalize ${c.modalidade === 'presencial' ? 'bg-blue-500/10 text-blue-600'
-                                                            : c.modalidade === 'online' ? 'bg-purple-500/10 text-purple-600'
+                                                            : c.modalidade === 'online' ? 'bg-segunda/10 text-segunda-texto'
                                                                 : 'bg-amber-500/10 text-amber-600'
                                                             }`}>
                                                             {c.modalidade === 'hibrido' ? t('Híbrido') : c.modalidade === 'presencial' ? t('Presencial') : c.modalidade === 'online' ? t('Online') : c.modalidade}
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center gap-3 mt-1">
-                                                        <span className="text-[11px] font-semibold" style={{ color: '#0F4C61' }}>{moeda} {c.valor}</span>
+                                                        <span className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{moeda} {c.valor}</span>
                                                         {c.duracao && <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>⏱ {c.duracao}</span>}
                                                         {c.vagas && <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>👥 {t('{n} vagas', { n: c.vagas })}</span>}
                                                         {c.desconto > 0 && <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-500/10 text-green-600">-{c.desconto}%</span>}
@@ -1535,7 +1535,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             {(section === 'all' || section === 'avancado') && (<>
             < div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle} >
                 <h3 className="text-[13px] font-semibold flex items-center gap-2 mb-4" style={{ color: 'var(--text-primary)' }}>
-                    <Clock size={15} className="text-[#D99773]" />
+                    <Clock size={15} className="text-destaque-texto" />
                     {t('Horários de Funcionamento')}
                 </h3>
 
@@ -1567,7 +1567,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                         <div className="flex items-center justify-between mb-2">
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Sábado')}</p>
-                            <button onClick={() => setAtendeSabado(!atendeSabado)} className={`relative w-9 h-5 rounded-full transition-colors ${atendeSabado ? 'bg-[#0F4C61]' : 'bg-gray-300 dark:bg-gray-600'}`}>
+                            <button onClick={() => setAtendeSabado(!atendeSabado)} className={`relative w-9 h-5 rounded-full transition-colors ${atendeSabado ? 'bg-forte' : 'bg-gray-300 dark:bg-gray-600'}`}>
                                 <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${atendeSabado ? 'translate-x-4' : ''}`} />
                             </button>
                         </div>
@@ -1597,7 +1597,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                         <div className="flex items-center justify-between mb-2">
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Domingo')}</p>
-                            <button onClick={() => setAtendeDomingo(!atendeDomingo)} className={`relative w-9 h-5 rounded-full transition-colors ${atendeDomingo ? 'bg-[#0F4C61]' : 'bg-gray-300 dark:bg-gray-600'}`}>
+                            <button onClick={() => setAtendeDomingo(!atendeDomingo)} className={`relative w-9 h-5 rounded-full transition-colors ${atendeDomingo ? 'bg-forte' : 'bg-gray-300 dark:bg-gray-600'}`}>
                                 <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${atendeDomingo ? 'translate-x-4' : ''}`} />
                             </button>
                         </div>
@@ -1627,7 +1627,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                         <div className="flex items-center justify-between mb-2">
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Feriados')}</p>
-                            <button onClick={() => setAtendeFeriado(!atendeFeriado)} className={`relative w-9 h-5 rounded-full transition-colors ${atendeFeriado ? 'bg-[#0F4C61]' : 'bg-gray-300 dark:bg-gray-600'}`}>
+                            <button onClick={() => setAtendeFeriado(!atendeFeriado)} className={`relative w-9 h-5 rounded-full transition-colors ${atendeFeriado ? 'bg-forte' : 'bg-gray-300 dark:bg-gray-600'}`}>
                                 <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${atendeFeriado ? 'translate-x-4' : ''}`} />
                             </button>
                         </div>
@@ -1662,7 +1662,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                     key={min}
                                     onClick={() => setIntervaloAtendimento(min)}
                                     className={`px-3 py-1.5 rounded-lg text-[11px] font-medium transition-all ${intervaloAtendimento === min
-                                        ? 'bg-[#D99773]/20 text-[#D99773] border border-[#D99773]/30'
+                                        ? 'bg-destaque/20 text-destaque-texto border border-destaque/30'
                                         : 'border hover:opacity-80'
                                         }`}
                                     style={intervaloAtendimento !== min ? { color: 'var(--text-muted)', borderColor: 'var(--border-default)' } : {}}
@@ -1686,7 +1686,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 onClick={() => salvarBloco('horarios')}
                 disabled={savingBloco === 'horarios'}
                 className="w-full py-2.5 rounded-xl text-[12px] font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-                style={{ backgroundColor: savingBloco === 'horarios' ? '#0F4C61' : savedBloco === 'horarios' ? '#16a34a' : '#0F4C61', color: '#fff' }}
+                style={{ backgroundColor: savingBloco === 'horarios' ? 'var(--forte)' : savedBloco === 'horarios' ? '#16a34a' : 'var(--forte)', color: '#fff' }}
             >
                 {savingBloco === 'horarios' ? (
                     <><Loader2 size={14} className="animate-spin" /> {t('Salvando...')}</>
@@ -1703,11 +1703,11 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             < div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle} >
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="text-[13px] font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                        <Tag size={15} className="text-[#D99773]" />
+                        <Tag size={15} className="text-destaque-texto" />
                         {t('Promoções')}
                     </h3>
                     {!novaPromo && (
-                        <button onClick={() => { setNovaPromo(true); setEditandoPromo(null); setFormPromo({ nome: '', descricao: '', instrucaoIara: '', tipoDesconto: 'percentual', valorDesconto: 0, dataInicio: '', dataFim: '', procedimentoIds: [] }) }} className="text-[11px] font-medium px-3 py-1.5 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1.5">
+                        <button onClick={() => { setNovaPromo(true); setEditandoPromo(null); setFormPromo({ nome: '', descricao: '', instrucaoIara: '', tipoDesconto: 'percentual', valorDesconto: 0, dataInicio: '', dataFim: '', procedimentoIds: [] }) }} className="text-[11px] font-medium px-3 py-1.5 bg-forte text-white rounded-lg flex items-center gap-1.5">
                             <Plus size={12} /> {t('Nova Promoção')}
                         </button>
                     )}
@@ -1730,7 +1730,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                             const sid = String(p.id)
                                             const ids = formPromo.procedimentoIds.includes(sid) ? formPromo.procedimentoIds.filter(id => id !== sid) : [...formPromo.procedimentoIds, sid]
                                             setFormPromo({ ...formPromo, procedimentoIds: ids })
-                                        }} className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${formPromo.procedimentoIds.includes(String(p.id)) ? 'bg-[#D99773]/20 text-[#D99773] border border-[#D99773]/30' : 'border hover:opacity-80'}`} style={!formPromo.procedimentoIds.includes(String(p.id)) ? { color: 'var(--text-muted)', borderColor: 'var(--border-default)' } : {}}>
+                                        }} className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${formPromo.procedimentoIds.includes(String(p.id)) ? 'bg-destaque/20 text-destaque-texto border border-destaque/30' : 'border hover:opacity-80'}`} style={!formPromo.procedimentoIds.includes(String(p.id)) ? { color: 'var(--text-muted)', borderColor: 'var(--border-default)' } : {}}>
                                             {p.nome} — {textoDoPreco(p, moeda, t)}
                                         </button>
                                     ))}
@@ -1768,7 +1768,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 <textarea className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none resize-none h-16" style={innerInputStyle} value={formPromo.instrucaoIara} onChange={e => setFormPromo({ ...formPromo, instrucaoIara: e.target.value })} placeholder={t('Ex: Quando a cliente perguntar sobre micro, falar que estamos com promoção especial. Criar urgência mencionando que são poucas vagas...')} />
                             </div>
                             <div className="flex gap-2">
-                                <button onClick={salvarPromo} disabled={savingPromo} className="text-[11px] font-medium px-4 py-2 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1.5 disabled:opacity-50">
+                                <button onClick={salvarPromo} disabled={savingPromo} className="text-[11px] font-medium px-4 py-2 bg-forte text-white rounded-lg flex items-center gap-1.5 disabled:opacity-50">
                                     {savingPromo ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} {t('Salvar')}
                                 </button>
                                 <button onClick={() => { setNovaPromo(false); setEditandoPromo(null) }} className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('Cancelar')}</button>
@@ -1791,7 +1791,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                         <div className="flex-1">
                                             <div className="flex items-center gap-2">
                                                 <p className="text-[12px] font-medium" style={{ color: 'var(--text-primary)' }}>{p.nome}</p>
-                                                <span className={`text-[9px] px-2 py-0.5 rounded-full font-medium ${ativa ? 'bg-green-500/10 text-green-600' : 'bg-gray-500/10 text-gray-500'}`}>
+                                                <span className={`text-[9px] px-2 py-0.5 rounded-full font-medium ${ativa ? 'bg-green-500/10 text-green-600' : 'bg-gray-500/10 text-apagado'}`}>
                                                     {/* Com o emoji na chave: "Agendada" sozinho já é traduzido no CRM com outro sentido. */}
                                                     {ativa ? t('🟢 Ativa') : t('⏳ Agendada')}
                                                 </span>
@@ -1814,11 +1814,11 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             < div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle} >
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="text-[13px] font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                        <Package size={15} className="text-[#D99773]" />
+                        <Package size={15} className="text-destaque-texto" />
                         {t('Combos / Pacotes')}
                     </h3>
                     {!novoCombo && (
-                        <button onClick={() => { setNovoCombo(true); setEditandoCombo(null); setFormCombo({ nome: '', descricao: '', valorCombo: 0, procedimentoIds: [] }) }} className="text-[11px] font-medium px-3 py-1.5 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1.5">
+                        <button onClick={() => { setNovoCombo(true); setEditandoCombo(null); setFormCombo({ nome: '', descricao: '', valorCombo: 0, procedimentoIds: [] }) }} className="text-[11px] font-medium px-3 py-1.5 bg-forte text-white rounded-lg flex items-center gap-1.5">
                             <Plus size={12} /> {t('Novo Combo')}
                         </button>
                     )}
@@ -1841,7 +1841,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                             const sid = String(p.id)
                                             const ids = formCombo.procedimentoIds.includes(sid) ? formCombo.procedimentoIds.filter(id => id !== sid) : [...formCombo.procedimentoIds, sid]
                                             setFormCombo({ ...formCombo, procedimentoIds: ids })
-                                        }} className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${formCombo.procedimentoIds.includes(String(p.id)) ? 'bg-[#D99773]/20 text-[#D99773] border border-[#D99773]/30' : 'border hover:opacity-80'}`} style={!formCombo.procedimentoIds.includes(String(p.id)) ? { color: 'var(--text-muted)', borderColor: 'var(--border-default)' } : {}}>
+                                        }} className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${formCombo.procedimentoIds.includes(String(p.id)) ? 'bg-destaque/20 text-destaque-texto border border-destaque/30' : 'border hover:opacity-80'}`} style={!formCombo.procedimentoIds.includes(String(p.id)) ? { color: 'var(--text-muted)', borderColor: 'var(--border-default)' } : {}}>
                                             {p.nome} — {textoDoPreco(p, moeda, t)}
                                         </button>
                                     ))}
@@ -1863,7 +1863,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 <textarea className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none resize-none h-16" style={innerInputStyle} value={formCombo.descricao} onChange={e => setFormCombo({ ...formCombo, descricao: e.target.value })} placeholder={t('Ex: Pacote completo para noivas com limpeza de pele, design de sobrancelhas e micropigmentação labial...')} />
                             </div>
                             <div className="flex gap-2">
-                                <button onClick={salvarCombo} disabled={savingCombo} className="text-[11px] font-medium px-4 py-2 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1.5 disabled:opacity-50">
+                                <button onClick={salvarCombo} disabled={savingCombo} className="text-[11px] font-medium px-4 py-2 bg-forte text-white rounded-lg flex items-center gap-1.5 disabled:opacity-50">
                                     {savingCombo ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} {t('Salvar')}
                                 </button>
                                 <button onClick={() => { setNovoCombo(false); setEditandoCombo(null) }} className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('Cancelar')}</button>
@@ -1886,7 +1886,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                             <p className="text-[12px] font-medium" style={{ color: 'var(--text-primary)' }}>{c.nome}</p>
                                             <div className="flex items-center gap-3 mt-1">
                                                 <span className="text-[10px] line-through" style={{ color: 'var(--text-muted)' }}>{moeda} {c.valorOriginal}</span>
-                                                <span className="text-[11px] font-semibold" style={{ color: '#0F4C61' }}>{moeda} {c.valorCombo}</span>
+                                                <span className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{moeda} {c.valorCombo}</span>
                                                 {economia > 0 && <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-500/10 text-green-600">{t('Economia {moeda} {valor}', { moeda, valor: economia.toFixed(0) })}</span>}
                                             </div>
                                             {procsNomes.length > 0 && <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>📋 {procsNomes.join(' + ')}</p>}
@@ -1904,10 +1904,10 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             <div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle}>
                 <div className="flex items-center justify-between mb-3">
                     <h3 className="text-[13px] font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                        <Heart size={15} className="text-[#D99773]" />
+                        <Heart size={15} className="text-destaque-texto" />
                         {t('Orientações Pós-Procedimento ({n})', { n: cuidadosPos.length })}
                     </h3>
-                    <button onClick={handleAddCuidadoPos} disabled={procedimentos.length === 0} className="text-[11px] px-3 py-1.5 bg-[#0F4C61] text-white rounded-lg flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"><Plus size={12} /> {t('Adicionar')}</button>
+                    <button onClick={handleAddCuidadoPos} disabled={procedimentos.length === 0} className="text-[11px] px-3 py-1.5 bg-forte text-white rounded-lg flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"><Plus size={12} /> {t('Adicionar')}</button>
                 </div>
                 <div className="p-2 rounded-lg mb-3 bg-amber-500/10">
                     <p className="text-[10px] font-medium text-amber-600">💡 {t('A IARA passa estes cuidados para a cliente depois do procedimento: o que ela faz ou evita e por quanto tempo. Produto (pomada, creme) só entra se você marcar e autorizar.')}</p>
@@ -1922,7 +1922,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                         {cuidadosPos.map((item, i) => (
                             <div key={i} className="p-3 rounded-xl space-y-2" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] font-bold" style={{ color: '#D99773' }}>{t('Orientação {n}', { n: i + 1 })}</span>
+                                    <span className="text-[10px] font-bold" style={{ color: 'var(--destaque-texto)' }}>{t('Orientação {n}', { n: i + 1 })}</span>
                                     <button onClick={() => setCuidadosPos(cuidadosPos.filter((_, j) => j !== i))} className="p-1 rounded hover:bg-red-500/10" style={{ color: 'var(--text-muted)' }}><Trash2 size={11} /></button>
                                 </div>
                                 <select className="w-full px-2 py-1.5 text-[11px] rounded-lg focus:outline-none" style={innerInputStyle}
@@ -1945,7 +1945,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                         <button onClick={() => mudarOrientacao(i, { cuidados: item.cuidados.filter((_, j) => j !== k) })} className="p-1 rounded hover:bg-red-500/10 shrink-0" style={{ color: 'var(--text-muted)' }}><Trash2 size={11} /></button>
                                     </div>
                                 ))}
-                                <button onClick={() => mudarOrientacao(i, { cuidados: [...item.cuidados, { oQue: '', tempo: '' }] })} className="text-[10px] font-medium flex items-center gap-1" style={{ color: '#0F4C61' }}><Plus size={10} /> {t('Adicionar cuidado')}</button>
+                                <button onClick={() => mudarOrientacao(i, { cuidados: [...item.cuidados, { oQue: '', tempo: '' }] })} className="text-[10px] font-medium flex items-center gap-1" style={{ color: 'var(--text-primary)' }}><Plus size={10} /> {t('Adicionar cuidado')}</button>
 
                                 <label className="flex items-start gap-2 pt-2 cursor-pointer">
                                     <input type="checkbox" className="mt-0.5" checked={!!item.produto}
@@ -1973,7 +1973,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     onClick={() => salvarBloco('cuidados')}
                     disabled={savingBloco === 'cuidados'}
                     className="w-full mt-4 py-2.5 rounded-xl text-[12px] font-medium flex items-center justify-center gap-2 transition-colors"
-                    style={{ backgroundColor: savedBloco === 'cuidados' ? '#16a34a' : '#0F4C61', color: '#fff' }}
+                    style={{ backgroundColor: savedBloco === 'cuidados' ? '#16a34a' : 'var(--forte)', color: '#fff' }}
                 >
                     {savingBloco === 'cuidados' ? (
                         <><Loader2 size={14} className="animate-spin" /> {t('Salvando...')}</>
@@ -1990,7 +1990,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             {(section === 'all' || section === 'avancado') && (<>
             < div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle} >
                 <h3 className="text-[13px] font-semibold flex items-center gap-2 mb-4" style={{ color: 'var(--text-primary)' }}>
-                    <Heart size={15} className="text-[#D99773]" />
+                    <Heart size={15} className="text-destaque-texto" />
                     {t('Personalização VIP')}
                 </h3>
                 <p className="text-[10px] mb-4" style={{ color: 'var(--text-muted)' }}>{t('Quanto mais detalhes, mais inteligente e personalizada a IARA fica para sua clínica')}</p>
@@ -2001,7 +2001,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     {/* Formas de pagamento */}
                     <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                         <div className="flex items-center gap-2 mb-2">
-                            <CreditCard size={13} className="text-[#D99773]" />
+                            <CreditCard size={13} className="text-destaque-texto" />
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Formas de Pagamento')}</p>
                         </div>
                         <div className="flex flex-wrap gap-3 mb-2">
@@ -2025,7 +2025,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     {/* Cobrar para agendar — vem logo depois das formas de pagamento porque usa o mesmo dado */}
                     <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                         <div className="flex items-center gap-2 mb-2">
-                            <ShieldCheck size={13} className="text-[#D99773]" />
+                            <ShieldCheck size={13} className="text-destaque-texto" />
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Cobrar para agendar')}</p>
                         </div>
                         <label className="flex items-start gap-2 cursor-pointer mb-2">
@@ -2077,7 +2077,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     {/* Redes sociais */}
                     <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                         <div className="flex items-center gap-2 mb-2">
-                            <Instagram size={13} className="text-[#D99773]" />
+                            <Instagram size={13} className="text-destaque-texto" />
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Redes Sociais')}</p>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
@@ -2091,7 +2091,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     {/* Política de cancelamento */}
                     <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                         <div className="flex items-center gap-2 mb-2">
-                            <ShieldCheck size={13} className="text-[#D99773]" />
+                            <ShieldCheck size={13} className="text-destaque-texto" />
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Política de Cancelamento')}</p>
                         </div>
                         <TextoEmIdiomas idiomaClinica={idiomaClinica} original={politicaCancelamento} linhas={3} className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none resize-none" style={innerInputStyle}
@@ -2110,7 +2110,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 onClick={() => salvarBloco('vip')}
                 disabled={savingBloco === 'vip'}
                 className="w-full py-2.5 rounded-xl text-[12px] font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-                style={{ backgroundColor: savingBloco === 'vip' ? '#0F4C61' : savedBloco === 'vip' ? '#16a34a' : '#0F4C61', color: '#fff' }}
+                style={{ backgroundColor: savingBloco === 'vip' ? 'var(--forte)' : savedBloco === 'vip' ? '#16a34a' : 'var(--forte)', color: '#fff' }}
             >
                 {savingBloco === 'vip' ? (
                     <><Loader2 size={14} className="animate-spin" /> {t('Salvando...')}</>
@@ -2126,7 +2126,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             < button
                 onClick={handleSalvarComDisclaimer}
                 disabled={saving}
-                className="w-full py-3 bg-[#0F4C61] text-white rounded-xl text-[13px] font-medium flex items-center justify-center gap-2 hover:bg-[#0F4C61]/90 transition-colors disabled:opacity-50"
+                className="w-full py-3 bg-forte text-white rounded-xl text-[13px] font-medium flex items-center justify-center gap-2 hover:bg-forte/90 transition-colors disabled:opacity-50"
             >
                 {
                     saving ? (
@@ -2167,7 +2167,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                         </div>
                         <div className="flex gap-2">
                             <button onClick={() => setDisclaimerPosIdx(null)} className="flex-1 py-2 rounded-lg text-[11px] font-medium" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}>{t('Cancelar')}</button>
-                            <button onClick={confirmarDisclaimer} className="flex-1 py-2 rounded-lg text-[11px] font-medium bg-[#0F4C61] text-white">{t('Li e Autorizo')}</button>
+                            <button onClick={confirmarDisclaimer} className="flex-1 py-2 rounded-lg text-[11px] font-medium bg-forte text-white">{t('Li e Autorizo')}</button>
                         </div>
                     </div>
                 </div>

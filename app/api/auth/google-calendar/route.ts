@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
+import { assinarStateGoogle } from '@/lib/state-google'
+import { origemParaOState } from '@/lib/enderecos'
 
 /**
  * GET /api/auth/google-calendar
@@ -33,9 +35,9 @@ export async function GET(req: NextRequest) {
         'https://www.googleapis.com/auth/calendar.events',
     ].join(' ')
 
-    // State contém clinicaId e opcionalmente profissionalId
+    // State contém clinicaId, opcionalmente profissionalId, e de que endereço da IARA a pessoa saiu
     const profissionalId = new URL(req.url).searchParams.get('profissionalId') || undefined
-    const state = Buffer.from(JSON.stringify({ clinicaId, profissionalId })).toString('base64')
+    const state = assinarStateGoogle('agenda', { clinicaId: Number(clinicaId), profissionalId, ...origemParaOState(req.headers) })
 
     const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth')
     authUrl.searchParams.set('client_id', clientId)

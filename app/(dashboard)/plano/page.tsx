@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react'
 import { PLANO_UNICO, PLANO_UNICO_CHAVE, PACOTES, INSTAGRAM_HABILITADO } from '@/lib/planos'
 import { CARENCIA_PAGAMENTO_DIAS, diasPendente } from '@/lib/pagamentos/pendencia'
 import CheckoutModal from '@/components/CheckoutModal'
+import { useT } from '@/components/IdiomaProvider'
+import { prepararSaida, useVolta } from '@/lib/dentro'
 import { Check, Loader2, Smartphone, Plus, Crown, Mic, AlertTriangle } from 'lucide-react'
 
 // Plano único desde 10/11/2026. A Hotmart não aparece aqui: ela fica só para
 // as vendas dos afiliados, que chegam pelo link deles.
-const COR = '#D99773'
+const COR = 'var(--destaque-texto)'
 
 const DESTAQUES: string[] = [
     'WhatsApp com IA 24h (texto e áudio)',
@@ -83,12 +85,22 @@ export default function PlanoPage() {
             })
     }
 
+    const buscarUso = () => fetch('/api/stats')
+        .then(r => {
+            if (!r.ok) throw new Error(`/api/stats respondeu ${r.status}`)
+            return r.json()
+        })
+        .then(setStats)
+        .catch(console.error)
+        .finally(() => setLoading(false))
+
+    // Voltou da aba do pagamento (só dentro do quadro do painel)
+    const { t } = useT()
+    const [voltouDoPagamento, setVoltouDoPagamento] = useState(false)
+    useVolta(() => { setVoltouDoPagamento(true); buscarUso(); conferirVozRealista() })
+
     useEffect(() => {
-        fetch('/api/stats')
-            .then(r => r.json())
-            .then(setStats)
-            .catch(console.error)
-            .finally(() => setLoading(false))
+        buscarUso()
 
         // Detect currency from clinic country
         fetch('/api/clinica')
@@ -116,6 +128,7 @@ export default function PlanoPage() {
 
     const handleComprarInstancia = async () => {
         setComprando(true)
+        const saida = prepararSaida(url => window.open(url, '_blank'))
         try {
             const res = await fetch('/api/instancias/comprar', {
                 method: 'POST',
@@ -124,11 +137,13 @@ export default function PlanoPage() {
             })
             const data = await res.json()
             if (data?.checkoutUrl) {
-                window.open(data.checkoutUrl, '_blank')
+                saida.ir(data.checkoutUrl)
             } else {
+                saida.cancelar()
                 alert('Link de pagamento em breve. Entre em contato com o suporte.')
             }
         } catch {
+            saida.cancelar()
             alert('Erro ao processar. Tente novamente.')
         } finally {
             setComprando(false)
@@ -146,11 +161,15 @@ export default function PlanoPage() {
                 </p>
             </div>
 
+            {voltouDoPagamento && (
+                <p role="status" className="text-sm text-center" style={{ color: 'var(--text-secondary)' }}>{t('Se você acabou de pagar, a liberação aparece aqui sozinha em alguns minutos.')}</p>
+            )}
+
             {/* Uso atual */}
             <div className="backdrop-blur-xl rounded-2xl p-6 animate-fade-in" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                 {loading ? (
                     <div className="flex items-center justify-center py-4">
-                        <Loader2 size={20} className="animate-spin text-[#D99773]" />
+                        <Loader2 size={20} className="animate-spin text-destaque-texto" />
                         <span className="ml-2 text-sm" style={{ color: 'var(--text-muted)' }}>Carregando dados...</span>
                     </div>
                 ) : (
@@ -175,7 +194,7 @@ export default function PlanoPage() {
                                         width: `${percentUsado}%`,
                                         background: percentUsado > 80
                                             ? 'linear-gradient(90deg, #EF4444, #DC2626)'
-                                            : `linear-gradient(90deg, ${plano.cor}, ${plano.cor}CC)`,
+                                            : `linear-gradient(90deg, ${plano.cor}, color-mix(in srgb, ${plano.cor} 80%, transparent))`,
                                     }}
                                 />
                             </div>
@@ -225,12 +244,12 @@ export default function PlanoPage() {
                             />
 
                             {isAtual && (
-                                <div className="absolute top-3 right-3 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md" style={{ backgroundColor: `${plano.cor}20`, color: plano.cor }}>
+                                <div className="absolute top-3 right-3 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md" style={{ backgroundColor: `color-mix(in srgb, ${plano.cor} 12.5%, transparent)`, color: plano.cor }}>
                                     Seu plano ✓
                                 </div>
                             )}
 
-                            <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ background: `${plano.cor}15` }}>
+                            <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ background: `color-mix(in srgb, ${plano.cor} 8.2%, transparent)` }}>
                                 <plano.icon size={22} style={{ color: plano.cor }} />
                             </div>
 
@@ -240,8 +259,8 @@ export default function PlanoPage() {
                                 <span className="text-xs" style={{ color: 'var(--text-muted)' }}>/mês</span>
                             </div>
 
-                            <p className="text-[11px] mb-5 px-2 py-1 rounded-md inline-block" style={{ backgroundColor: `${plano.cor}10`, color: plano.cor }}>
-                                {plano.creditos.toLocaleString()} msgs/mês
+                            <p className="text-[11px] mb-5 px-2 py-1 rounded-md inline-block" style={{ backgroundColor: `color-mix(in srgb, ${plano.cor} 6.3%, transparent)`, color: plano.cor }}>
+                                {plano.creditos.toLocaleString('pt-BR')} msgs/mês
                             </p>
 
                             <ul className="space-y-2.5 mb-8 flex-1">
@@ -264,8 +283,8 @@ export default function PlanoPage() {
                                     onClick={() => setComprandoPlano(true)}
                                     className="w-full py-3 rounded-xl text-sm font-semibold text-white transition-all hover:-translate-y-0.5 flex items-center justify-center gap-1.5"
                                     style={{
-                                        background: `linear-gradient(135deg, ${plano.cor}, ${plano.cor}CC)`,
-                                        boxShadow: `0 4px 20px ${plano.cor}30`,
+                                        background: `linear-gradient(135deg, ${plano.cor}, color-mix(in srgb, ${plano.cor} 80%, transparent))`,
+                                        boxShadow: `0 4px 20px color-mix(in srgb, ${plano.cor} 18.8%, transparent)`,
                                     }}
                                 >
                                     {isAtual ? 'Pagar agora' : `Assinar a ${plano.nome}`}
@@ -281,8 +300,8 @@ export default function PlanoPage() {
                 Voz e lib/engine/audio.ts consultam). */}
             <div className="backdrop-blur-xl rounded-2xl p-6 animate-fade-in" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                 <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-[#D99773]/10 flex items-center justify-center flex-shrink-0">
-                        <Mic size={22} className="text-[#D99773]" />
+                    <div className="w-12 h-12 rounded-xl bg-destaque/10 flex items-center justify-center flex-shrink-0">
+                        <Mic size={22} className="text-destaque-texto" />
                     </div>
                     <div className="flex-1">
                         <h3 className="text-[15px] font-bold" style={{ color: 'var(--text-primary)' }}>
@@ -294,14 +313,14 @@ export default function PlanoPage() {
                         <ul className="mt-2 space-y-1">
                             {vozRealista.beneficios.map((b, j) => (
                                 <li key={j} className="flex items-start gap-1.5 text-[12px]" style={{ color: 'var(--text-secondary)' }}>
-                                    <Check size={12} className="flex-shrink-0 mt-0.5 text-[#D99773]" />
+                                    <Check size={12} className="flex-shrink-0 mt-0.5 text-destaque-texto" />
                                     {b}
                                 </li>
                             ))}
                         </ul>
                     </div>
                     <div className="sm:text-right flex-shrink-0">
-                        <p className="text-xl font-bold text-[#D99773]">R${vozRealista.preco}<span className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>/mês</span></p>
+                        <p className="text-xl font-bold text-destaque-texto">R${vozRealista.preco}<span className="text-xs font-normal" style={{ color: 'var(--text-muted)' }}>/mês</span></p>
                         <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Somado ao plano</p>
                     </div>
                     {temVozRealista === null ? (
@@ -310,14 +329,14 @@ export default function PlanoPage() {
                             Verificando...
                         </button>
                     ) : temVozRealista ? (
-                        <button className="px-5 py-2.5 rounded-xl text-sm font-medium border flex-shrink-0" style={{ borderColor: '#D99773', color: '#D99773' }} disabled>
+                        <button className="px-5 py-2.5 rounded-xl text-sm font-medium border flex-shrink-0" style={{ borderColor: 'var(--destaque)', color: 'var(--destaque-texto)' }} disabled>
                             Ativo ✓
                         </button>
                     ) : (
                         <button
                             onClick={() => setComprandoVoz(true)}
                             className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:-translate-y-0.5 flex items-center justify-center gap-1.5 flex-shrink-0"
-                            style={{ background: 'linear-gradient(135deg, #D99773, #C07A55)', boxShadow: '0 4px 20px rgba(217,151,115,0.3)' }}
+                            style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))', boxShadow: '0 4px 20px color-mix(in srgb, var(--destaque) 30%, transparent)' }}
                         >
                             <Plus size={14} />
                             Adicionar
@@ -360,7 +379,7 @@ export default function PlanoPage() {
             <div className="rounded-xl p-4 text-center animate-fade-in" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)' }}>
                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                     🔒 Cartão de crédito pela <strong style={{ color: 'var(--text-secondary)' }}>Assiny</strong>, com cobrança automática • 7 dias de garantia •{' '}
-                    <a href="#" className="text-[#D99773] hover:text-[#E8B89A] transition-colors">Fale conosco</a>
+                    <a href="#" className="text-destaque-texto hover:text-principal transition-colors">Fale conosco</a>
                 </p>
             </div>
 

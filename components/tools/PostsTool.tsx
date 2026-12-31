@@ -6,8 +6,8 @@ import { useFeatureLimit } from '@/hooks/useFeatureLimit'
 import FeatureLimitBanner from '@/components/FeatureLimitBanner'
 
 const templates = [
-    { nome: 'Antes e Depois', tipo: 'Carrossel 5 slides', cor: '#D99773' },
-    { nome: 'Dica Rápida', tipo: 'Post único', cor: '#0F4C61' },
+    { nome: 'Antes e Depois', tipo: 'Carrossel 5 slides', cor: 'var(--destaque-texto)' },
+    { nome: 'Dica Rápida', tipo: 'Post único', cor: 'var(--text-primary)' },
     { nome: 'Depoimento', tipo: 'Carrossel 3 slides', cor: '#06D6A0' },
     { nome: 'Promoção', tipo: 'Post + Stories', cor: '#F59E0B' },
 ]
@@ -51,8 +51,8 @@ export default function PostsTool() {
             <FeatureLimitBanner {...feature} />
             {/* Templates */}
             <div className="glass-card p-6">
-                <h3 className="font-semibold text-petroleo mb-4 flex items-center gap-2">
-                    <Paintbrush size={16} className="text-terracota" />
+                <h3 className="font-semibold text-principal mb-4 flex items-center gap-2">
+                    <Paintbrush size={16} className="text-destaque-texto" />
                     Escolha um Template
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -61,18 +61,18 @@ export default function PostsTool() {
                             key={i}
                             onClick={() => setTemplateSel(i)}
                             className={`p-4 rounded-2xl border-2 transition-all text-left ${templateSel === i
-                                ? 'border-terracota bg-terracota/5'
-                                : 'border-transparent bg-glacial hover:border-terracota/30'
+                                ? 'border-destaque bg-destaque/5'
+                                : 'border-transparent bg-suave hover:border-destaque/30'
                                 }`}
                         >
                             <div
                                 className="w-full aspect-square rounded-xl mb-3 flex items-center justify-center"
-                                style={{ backgroundColor: t.cor + '15' }}
+                                style={{ backgroundColor: `color-mix(in srgb, ${t.cor} 8.2%, transparent)` }}
                             >
                                 <Image size={28} style={{ color: t.cor }} />
                             </div>
-                            <p className="font-semibold text-petroleo text-sm">{t.nome}</p>
-                            <p className="text-xs text-acinzentado">{t.tipo}</p>
+                            <p className="font-semibold text-principal text-sm">{t.nome}</p>
+                            <p className="text-xs text-secundario">{t.tipo}</p>
                         </button>
                     ))}
                 </div>
@@ -80,7 +80,7 @@ export default function PostsTool() {
 
             {/* Criar post */}
             <div className="glass-card p-6">
-                <h3 className="font-semibold text-petroleo mb-4">✍️ Descreva seu Post</h3>
+                <h3 className="font-semibold text-principal mb-4">✍️ Descreva seu Post</h3>
                 <textarea
                     value={tema}
                     onChange={(e) => setTema(e.target.value)}
@@ -89,7 +89,7 @@ export default function PostsTool() {
                     rows={4}
                 />
                 <div className="flex items-center justify-between mt-4">
-                    <p className="text-xs text-acinzentado">
+                    <p className="text-xs text-secundario">
                         {templateSel !== null ? `Template: ${templates[templateSel].nome}` : 'Nenhum template selecionado'}
                     </p>
                     <button
@@ -114,10 +114,10 @@ export default function PostsTool() {
             {/* Post gerado */}
             {postGerado && conteudoPost && (
                 <div className="glass-card p-6 animate-fade-in">
-                    <h3 className="font-semibold text-petroleo mb-4">🎨 Post Pronto!</h3>
+                    <h3 className="font-semibold text-principal mb-4">🎨 Post Pronto!</h3>
 
                     {/* Conteúdo gerado pela IA */}
-                    <div className="p-5 bg-glacial rounded-2xl whitespace-pre-wrap text-sm text-petroleo leading-relaxed max-h-[500px] overflow-y-auto">
+                    <div className="p-5 bg-suave rounded-2xl whitespace-pre-wrap text-sm text-principal leading-relaxed max-h-[500px] overflow-y-auto">
                         {conteudoPost}
                     </div>
 
@@ -142,20 +142,20 @@ export default function PostsTool() {
             {/* Posts anteriores */}
             <div className="glass-card p-6">
                 <div className="flex items-center justify-between mb-4">
-                    <h3 className="font-semibold text-petroleo">📁 Meus Posts</h3>
-                    <span className="text-xs text-acinzentado">3 posts criados</span>
+                    <h3 className="font-semibold text-principal">📁 Meus Posts</h3>
+                    <span className="text-xs text-secundario">3 posts criados</span>
                 </div>
                 <div className="grid grid-cols-3 md:grid-cols-4 gap-3">
                     {['Promo Fev', 'Dica Hidratação', 'Antes/Depois'].map((titulo, i) => (
-                        <div key={i} className="group rounded-2xl overflow-hidden bg-glacial aspect-square flex items-center justify-center cursor-pointer relative">
-                            <Image size={24} className="text-terracota/30 group-hover:text-terracota transition-colors" />
-                            <div className="absolute bottom-0 left-0 right-0 p-2 bg-white/80 backdrop-blur-sm">
-                                <p className="text-xs font-medium text-petroleo truncate">{titulo}</p>
+                        <div key={i} className="group rounded-2xl overflow-hidden bg-suave aspect-square flex items-center justify-center cursor-pointer relative">
+                            <Image size={24} className="text-destaque-texto/30 group-hover:text-destaque-texto transition-colors" />
+                            <div className="absolute bottom-0 left-0 right-0 p-2 bg-cartao/80 backdrop-blur-sm">
+                                <p className="text-xs font-medium text-principal truncate">{titulo}</p>
                             </div>
                         </div>
                     ))}
-                    <button className="rounded-2xl border-2 border-dashed border-terracota/30 aspect-square flex items-center justify-center hover:border-terracota transition-colors">
-                        <Plus size={24} className="text-terracota/50" />
+                    <button className="rounded-2xl border-2 border-dashed border-destaque/30 aspect-square flex items-center justify-center hover:border-destaque transition-colors">
+                        <Plus size={24} className="text-destaque-texto/50" />
                     </button>
                 </div>
             </div>

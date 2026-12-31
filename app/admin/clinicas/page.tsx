@@ -333,6 +333,8 @@ export default function AdminClinicas() {
                                         <td className="px-5 py-3.5">
                                             <p className="font-medium text-sm" style={{ color: 'var(--text-primary, #fff)' }}>{c.nome_clinica || '—'}</p>
                                             <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{c.email}</p>
+                                            {/* É este número que liga a clínica a um painel (Conta da IARA) */}
+                                            <p className="text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>Número {c.id}</p>
                                         </td>
                                         <td className="px-5 py-3.5">
                                             <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full" style={{ backgroundColor: `${planoCores[c.nivel] || '#999'}15`, color: planoCores[c.nivel] || '#999' }}>

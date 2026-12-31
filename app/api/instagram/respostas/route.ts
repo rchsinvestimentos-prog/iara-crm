@@ -3,6 +3,9 @@ import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
+// user_id é o número da clínica (users.id), o mesmo que o callback da Meta grava e o webhook usa para responder.
+// Antes esta rota procurava uma clínica cujo NOME contivesse o número: caía na clínica errada ou em nenhuma.
+
 // GET /api/instagram/respostas — Listar respostas automáticas da clínica
 export async function GET() {
     try {
@@ -27,17 +30,17 @@ export async function GET() {
         const respostas = await prisma.$queryRawUnsafe(`
             SELECT id, tipo, gatilho, palavras_chave, respostas, acao_follow_up, dm_automatica, ativo, prioridade
             FROM respostas_automaticas_ig
-            WHERE user_id = (SELECT id FROM users WHERE nome_clinica ILIKE $1 LIMIT 1)
+            WHERE user_id = $1
             ORDER BY prioridade DESC, id DESC
-        `, `%${clinicaId}%`) as unknown[]
+        `, clinicaId) as unknown[]
 
         // Buscar config Instagram
         const config = await prisma.$queryRawUnsafe(`
             SELECT ig_username, ativo, responder_comentarios, responder_dms,
                    resposta_padrao_comentario, dm_padrao, horario_inicio, horario_fim
             FROM config_instagram
-            WHERE user_id = (SELECT id FROM users WHERE nome_clinica ILIKE $1 LIMIT 1)
-        `, `%${clinicaId}%`) as unknown[]
+            WHERE user_id = $1
+        `, clinicaId) as unknown[]
 
         return NextResponse.json({
             respostas: respostas || [],
@@ -76,11 +79,10 @@ export async function POST(request: NextRequest) {
         await prisma.$executeRawUnsafe(`
             INSERT INTO respostas_automaticas_ig (user_id, tipo, gatilho, palavras_chave, respostas, acao_follow_up, dm_automatica)
             VALUES (
-                (SELECT id FROM users WHERE nome_clinica ILIKE $1 LIMIT 1),
-                $2, $3, $4::text[], $5::text[], $6, $7
+                $1, $2, $3, $4::text[], $5::text[], $6, $7
             )
         `,
-            `%${clinicaId}%`,
+            clinicaId,
             tipo || 'comentario',
             gatilho || 'qualquer',
             `{${(palavrasChave || []).join(',')}}`,
@@ -109,8 +111,8 @@ export async function DELETE(request: NextRequest) {
 
         await prisma.$executeRawUnsafe(`
             DELETE FROM respostas_automaticas_ig
-            WHERE id = $1 AND user_id = (SELECT id FROM users WHERE nome_clinica ILIKE $2 LIMIT 1)
-        `, parseInt(id), `%${clinicaId}%`)
+            WHERE id = $1 AND user_id = $2
+        `, parseInt(id), clinicaId)
 
         return NextResponse.json({ ok: true })
     } catch (err) {

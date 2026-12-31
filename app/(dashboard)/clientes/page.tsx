@@ -885,11 +885,11 @@ export default function ClientesPage() {
             
             {/* Main CRM Header */}
             <div>
-                <h1 className="text-2xl font-bold tracking-tight text-petroleo dark:text-white flex items-center gap-2">
-                    <Users className="text-terracota" />
+                <h1 className="text-2xl font-bold tracking-tight text-principal dark:text-white flex items-center gap-2">
+                    <Users className="text-destaque-texto" />
                     Central de Clientes & CRM 👥
                 </h1>
-                <p className="text-xs text-acinzentado mt-1">
+                <p className="text-xs text-secundario mt-1">
                     Visualize fichas médicas, acompanhe linhas do tempo de procedimentos, assuma chats e gerencie a inteligência da IARA.
                 </p>
             </div>
@@ -899,24 +899,25 @@ export default function ClientesPage() {
                 <div className="flex flex-col md:flex-row gap-3">
                     {/* Search box */}
                     <div className="flex-1 relative">
-                        <Search size={14} className="absolute left-3.5 top-3 text-gray-400" />
+                        <Search size={14} className="absolute left-3.5 top-3 text-apagado" />
                         <input
                             type="text"
                             value={busca}
                             onChange={(e) => setBusca(e.target.value)}
                             placeholder="Buscar paciente por nome, e-mail ou WhatsApp..."
-                            className="input-field pl-9 py-2 text-[11px]"
+                            className="input-field py-2 text-[11px]" style={{ paddingLeft: 36 }}
                         />
                     </div>
 
                     {/* Filter by stage */}
                     <div className="flex gap-2">
                         <div className="relative flex items-center">
-                            <Filter size={13} className="absolute left-3.5 text-gray-400" />
+                            <Filter size={13} className="absolute left-3.5 text-apagado" />
                             <select
                                 value={etapaFiltro}
                                 onChange={(e) => setEtapaFiltro(e.target.value)}
-                                className="input-field pl-9 pr-6 py-2 text-[11px] bg-white dark:bg-white/5 cursor-pointer w-40"
+                                style={{ paddingLeft: 34 }}
+                                className="input-field pr-6 py-2 text-[11px] bg-white dark:bg-white/5 cursor-pointer w-40"
                             >
                                 <option value="">Todos as Etapas</option>
                                 {ETAPAS.map(et => (
@@ -930,13 +931,13 @@ export default function ClientesPage() {
                 {/* Contacts grid list */}
                 {loading ? (
                     <div className="flex flex-col items-center justify-center py-16">
-                        <div className="w-10 h-10 border-4 border-[#D99773] border-t-transparent rounded-full animate-spin mb-4" />
-                        <p className="text-xs text-acinzentado">Carregando carteira de clientes...</p>
+                        <div className="w-10 h-10 border-4 border-destaque border-t-transparent rounded-full animate-spin mb-4" />
+                        <p className="text-xs text-secundario">Carregando carteira de clientes...</p>
                     </div>
                 ) : contatos.length === 0 ? (
                     <div className="text-center py-12">
-                        <AlertCircle size={24} className="text-gray-400 mx-auto mb-2" />
-                        <p className="text-xs text-acinzentado">Nenhum paciente encontrado com os filtros atuais.</p>
+                        <AlertCircle size={24} className="text-apagado mx-auto mb-2" />
+                        <p className="text-xs text-secundario">Nenhum paciente encontrado com os filtros atuais.</p>
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -949,17 +950,17 @@ export default function ClientesPage() {
                                 <div className="space-y-2">
                                     <div className="flex justify-between items-start">
                                         <div className="flex items-center gap-2 max-w-[70%]">
-                                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#D99773] to-[#0F4C61] flex items-center justify-center flex-shrink-0">
+                                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-destaque-fundo to-forte flex items-center justify-center flex-shrink-0">
                                                 <span className="text-[10px] font-bold text-white">{(c.nome || 'P').slice(0, 1).toUpperCase()}</span>
                                             </div>
                                             <div className="truncate">
-                                                <h3 className="font-bold text-petroleo dark:text-white truncate">{c.nome || 'Paciente'}</h3>
-                                                <p className="text-[9px] text-gray-500 font-mono">{c.telefone}</p>
+                                                <h3 className="font-bold text-principal dark:text-white truncate">{c.nome || 'Paciente'}</h3>
+                                                <p className="text-[9px] text-apagado font-mono">{c.telefone}</p>
                                             </div>
                                         </div>
                                         
                                         {/* Status badge */}
-                                        <span className="badge bg-petroleo/10 text-petroleo dark:text-terracota dark:bg-[#D99773]/10 text-[9px] py-0.5 uppercase font-bold">
+                                        <span className="badge bg-forte/10 text-principal dark:text-destaque-texto dark:bg-destaque/10 text-[9px] py-0.5 uppercase font-bold">
                                             {c.etapa || 'novo'}
                                         </span>
                                     </div>
@@ -973,8 +974,8 @@ export default function ClientesPage() {
                                 </div>
 
                                 <div className="flex justify-between items-center pt-3 border-t text-[10px]" style={{ borderColor: 'var(--border-subtle)' }}>
-                                    <span className="text-gray-400">Último contato:</span>
-                                    <span className="font-semibold text-petroleo dark:text-gray-300">
+                                    <span className="text-apagado">Último contato:</span>
+                                    <span className="font-semibold text-principal dark:text-gray-300">
                                         {c.ultimoContato ? new Date(c.ultimoContato).toLocaleDateString('pt-BR') : 'Sem dados'}
                                     </span>
                                 </div>
@@ -1002,17 +1003,17 @@ export default function ClientesPage() {
                         {/* Modal Header */}
                         <div className="p-5 border-b flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white/5" style={{ borderColor: 'var(--border-default)' }}>
                             <div className="flex items-center gap-3">
-                                <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#D99773] to-[#0F4C61] flex items-center justify-center flex-shrink-0 shadow-md">
+                                <div className="w-11 h-11 rounded-full bg-gradient-to-br from-destaque-fundo to-forte flex items-center justify-center flex-shrink-0 shadow-md">
                                     <span className="text-sm font-bold text-white">{(activeContato.nome || 'P').slice(0, 1).toUpperCase()}</span>
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-2">
-                                        <h2 className="font-bold text-sm text-petroleo dark:text-white">{activeContato.nome || 'Paciente'}</h2>
-                                        <span className="badge bg-petroleo/10 text-petroleo dark:text-terracota dark:bg-[#D99773]/10 text-[9px] py-0.5 uppercase font-bold">
+                                        <h2 className="font-bold text-sm text-principal dark:text-white">{activeContato.nome || 'Paciente'}</h2>
+                                        <span className="badge bg-forte/10 text-principal dark:text-destaque-texto dark:bg-destaque/10 text-[9px] py-0.5 uppercase font-bold">
                                             {activeContato.etapa || 'novo'}
                                         </span>
                                     </div>
-                                    <p className="text-[10px] text-gray-500 font-mono mt-0.5">{activeContato.telefone}</p>
+                                    <p className="text-[10px] text-apagado font-mono mt-0.5">{activeContato.telefone}</p>
                                 </div>
                             </div>
                             
@@ -1068,8 +1069,8 @@ export default function ClientesPage() {
                                         onClick={() => setActiveTab(tab.id as any)}
                                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-[10px] cursor-pointer transition-all whitespace-nowrap ${
                                             isActive
-                                                ? 'bg-petroleo text-white dark:bg-[#D99773] dark:text-[#0b0f19] shadow-md scale-[1.02]'
-                                                : 'text-gray-400 hover:text-gray-200 bg-white/5 hover:bg-white/10'
+                                                ? 'bg-forte text-white dark:bg-destaque-fundo dark:text-sobre-destaque shadow-md scale-[1.02]'
+                                                : 'text-apagado hover:text-gray-200 bg-white/5 hover:bg-white/10'
                                         }`}
                                     >
                                         <Icon size={12} />
@@ -1083,8 +1084,8 @@ export default function ClientesPage() {
                         <div className="flex-1 overflow-hidden p-5 flex flex-col justify-between">
                             {detailLoading ? (
                                 <div className="flex flex-col items-center justify-center h-full my-auto">
-                                    <div className="w-8 h-8 border-3 border-[#D99773] border-t-transparent rounded-full animate-spin mb-3" />
-                                    <p className="text-[10px] text-acinzentado font-mono">Carregando prontuário...</p>
+                                    <div className="w-8 h-8 border-3 border-destaque border-t-transparent rounded-full animate-spin mb-3" />
+                                    <p className="text-[10px] text-secundario font-mono">Carregando prontuário...</p>
                                 </div>
                             ) : (
                                 <div className="flex-1 overflow-y-auto h-full">
@@ -1094,7 +1095,7 @@ export default function ClientesPage() {
                                             {/* Left Column - SVGs & Mapeamentos List */}
                                             <div className="lg:col-span-7 flex flex-col space-y-4">
                                                 <div className="flex justify-between items-center bg-white/5 p-3 rounded-2xl border dark:border-white/10">
-                                                    <span className="font-bold text-petroleo dark:text-gray-200">Mapeamento Clínico Interativo</span>
+                                                    <span className="font-bold text-principal dark:text-gray-200">Mapeamento Clínico Interativo</span>
                                                     {!isNewMarcacao ? (
                                                         <button
                                                             onClick={() => {
@@ -1105,7 +1106,7 @@ export default function ClientesPage() {
                                                                 setNewMarcacaoTitulo(`Mapeamento Estético - ${new Date().toLocaleDateString('pt-BR')}`)
                                                                 setActivePin(null)
                                                             }}
-                                                            className="px-2.5 py-1 rounded-xl bg-terracota hover:bg-terracota-dark text-white font-bold text-[10px] flex items-center gap-1 transition-all cursor-pointer"
+                                                            className="px-2.5 py-1 rounded-xl bg-destaque-fundo hover:bg-destaque-escuro text-white font-bold text-[10px] flex items-center gap-1 transition-all cursor-pointer"
                                                         >
                                                             <Plus size={11} /> Novo Mapeamento
                                                         </button>
@@ -1116,7 +1117,7 @@ export default function ClientesPage() {
 
                                                 {/* SVG Interactive Canvas */}
                                                 {(isNewMarcacao || selectedMarcacao) ? (
-                                                    <div className="flex-1 flex flex-col items-center justify-center p-4 bg-gray-50 dark:bg-[#0B0F19]/60 rounded-3xl border dark:border-white/10 relative min-h-[360px]">
+                                                    <div className="flex-1 flex flex-col items-center justify-center p-4 bg-gray-50 dark:bg-escuro/60 rounded-3xl border dark:border-white/10 relative min-h-[360px]">
                                                         
                                                         {/* SVG Template Container */}
                                                         <div 
@@ -1132,9 +1133,9 @@ export default function ClientesPage() {
 
                                                             {/* Render Pins */}
                                                             {(isNewMarcacao ? newMarcacaoPontos : (selectedMarcacao?.pontos || [])).map((p: any, idx: number) => {
-                                                                let pinColor = 'bg-[#D99773]'
-                                                                if (p.tipo === 'preenchedor') pinColor = 'bg-[#0F4C61]'
-                                                                if (p.tipo === 'fio') pinColor = 'bg-[#8B5CF6]'
+                                                                let pinColor = 'bg-destaque-fundo'
+                                                                if (p.tipo === 'preenchedor') pinColor = 'bg-forte'
+                                                                if (p.tipo === 'fio') pinColor = 'bg-segunda-fundo'
                                                                 if (p.tipo === 'outro') pinColor = 'bg-gray-500'
                                                                 
                                                                 const isActive = activePin === idx
@@ -1162,19 +1163,19 @@ export default function ClientesPage() {
                                                             })}
                                                         </div>
 
-                                                        <p className="text-[9px] text-gray-400 mt-2 text-center">
+                                                        <p className="text-[9px] text-apagado mt-2 text-center">
                                                             {isNewMarcacao ? 'Clique no template para adicionar um ponto de aplicação.' : 'Clique nos pontos numerados para ver detalhes.'}
                                                         </p>
                                                     </div>
                                                 ) : (
                                                     /* Saved Markings History List */
                                                     <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-3xl border dark:border-white/10 space-y-3">
-                                                        <h4 className="font-bold text-xs text-petroleo dark:text-gray-300 flex items-center gap-1.5 uppercase">
-                                                            <History size={12} className="text-terracota" /> Histórico de Marcações
+                                                        <h4 className="font-bold text-xs text-principal dark:text-gray-300 flex items-center gap-1.5 uppercase">
+                                                            <History size={12} className="text-destaque-texto" /> Histórico de Marcações
                                                         </h4>
                                                         <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
                                                             {marcacoes.length === 0 ? (
-                                                                <p className="text-gray-400 italic py-4 text-center">Nenhum mapeamento estético registrado ainda para este paciente.</p>
+                                                                <p className="text-apagado italic py-4 text-center">Nenhum mapeamento estético registrado ainda para este paciente.</p>
                                                             ) : (
                                                                 marcacoes.map(m => (
                                                                     <div 
@@ -1184,20 +1185,20 @@ export default function ClientesPage() {
                                                                             setIsNewMarcacao(false)
                                                                             setActivePin(null)
                                                                         }}
-                                                                        className="p-3 bg-white dark:bg-white/5 rounded-2xl border dark:border-white/10 hover:border-[#D99773] transition-all cursor-pointer flex justify-between items-center"
+                                                                        className="p-3 bg-white dark:bg-white/5 rounded-2xl border dark:border-white/10 hover:border-destaque transition-all cursor-pointer flex justify-between items-center"
                                                                     >
                                                                         <div className="flex items-center gap-3">
-                                                                            <div className="p-2 bg-gradient-to-br from-[#D99773] to-[#0F4C61] rounded-xl text-white">
+                                                                            <div className="p-2 bg-gradient-to-br from-destaque-fundo to-forte rounded-xl text-white">
                                                                                 <Heart size={14} />
                                                                             </div>
                                                                             <div>
-                                                                                <p className="font-bold text-petroleo dark:text-gray-200">{m.titulo || 'Mapeamento Estético'}</p>
-                                                                                <p className="text-[9px] text-gray-500 mt-0.5 text-left">
+                                                                                <p className="font-bold text-principal dark:text-gray-200">{m.titulo || 'Mapeamento Estético'}</p>
+                                                                                <p className="text-[9px] text-apagado mt-0.5 text-left">
                                                                                     Modelo: <span className="uppercase">{m.modelo}</span> | Salvo em {new Date(m.createdAt).toLocaleDateString('pt-BR')}
                                                                                 </p>
                                                                             </div>
                                                                         </div>
-                                                                        <ChevronRight size={14} className="text-gray-400" />
+                                                                        <ChevronRight size={14} className="text-apagado" />
                                                                     </div>
                                                                 ))
                                                             )}
@@ -1212,11 +1213,11 @@ export default function ClientesPage() {
                                                 {/* If plotting a new marking */}
                                                 {isNewMarcacao && (
                                                     <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-3xl border dark:border-white/10 space-y-4 animate-fade-in">
-                                                        <h3 className="font-bold text-xs text-petroleo dark:text-white uppercase text-left">Novo Mapeamento</h3>
+                                                        <h3 className="font-bold text-xs text-principal dark:text-white uppercase text-left">Novo Mapeamento</h3>
                                                         
                                                         <div className="space-y-3 text-left">
                                                             <div>
-                                                                <label className="block text-gray-500 mb-1">Título da Sessão:</label>
+                                                                <label className="block text-apagado mb-1">Título da Sessão:</label>
                                                                 <input 
                                                                     type="text"
                                                                     value={newMarcacaoTitulo}
@@ -1226,7 +1227,7 @@ export default function ClientesPage() {
                                                                 />
                                                             </div>
                                                             <div>
-                                                                <label className="block text-gray-500 mb-1">Anatomia do Template:</label>
+                                                                <label className="block text-apagado mb-1">Anatomia do Template:</label>
                                                                 <select 
                                                                     value={newMarcacaoModelo}
                                                                     onChange={e => {
@@ -1247,7 +1248,7 @@ export default function ClientesPage() {
                                                         {activePin !== null && newMarcacaoPontos[activePin] ? (
                                                             <div className="p-3 bg-white dark:bg-white/5 rounded-2xl border dark:border-white/10 space-y-3 animate-fade-in text-left">
                                                                 <div className="flex justify-between items-center border-b dark:border-white/10 pb-1.5">
-                                                                    <span className="font-bold text-petroleo dark:text-gray-200">Configurar Ponto #{activePin + 1}</span>
+                                                                    <span className="font-bold text-principal dark:text-gray-200">Configurar Ponto #{activePin + 1}</span>
                                                                     <button 
                                                                         onClick={() => {
                                                                             const updated = [...newMarcacaoPontos]
@@ -1263,7 +1264,7 @@ export default function ClientesPage() {
 
                                                                 <div className="space-y-2">
                                                                     <div>
-                                                                        <label className="block text-gray-500 mb-1">Tipo de Aplicação:</label>
+                                                                        <label className="block text-apagado mb-1">Tipo de Aplicação:</label>
                                                                         <div className="grid grid-cols-2 gap-1.5">
                                                                             {(['toxina', 'preenchedor', 'fio', 'outro'] as const).map(t => (
                                                                                 <button
@@ -1277,8 +1278,8 @@ export default function ClientesPage() {
                                                                                     }}
                                                                                     className={`py-1 rounded-lg font-bold text-[9px] border transition-all ${
                                                                                         pinTipo === t 
-                                                                                            ? 'bg-petroleo text-white border-petroleo' 
-                                                                                            : 'bg-transparent text-gray-500 border-gray-200 dark:border-white/10'
+                                                                                            ? 'bg-forte text-white border-forte' 
+                                                                                            : 'bg-transparent text-apagado border-gray-200 dark:border-white/10'
                                                                                     }`}
                                                                                 >
                                                                                     {t === 'toxina' ? 'Toxina' : t === 'preenchedor' ? 'Preenchimento' : t === 'fio' ? 'Fios' : 'Outro'}
@@ -1287,7 +1288,7 @@ export default function ClientesPage() {
                                                                         </div>
                                                                     </div>
                                                                     <div>
-                                                                        <label className="block text-gray-500 mb-1">Quantidade / Dose:</label>
+                                                                        <label className="block text-apagado mb-1">Quantidade / Dose:</label>
                                                                         <input 
                                                                             type="text"
                                                                             value={pinQuantidade}
@@ -1302,7 +1303,7 @@ export default function ClientesPage() {
                                                                         />
                                                                     </div>
                                                                     <div>
-                                                                        <label className="block text-gray-500 mb-1">Observação do Ponto:</label>
+                                                                        <label className="block text-apagado mb-1">Observação do Ponto:</label>
                                                                         <textarea 
                                                                             value={pinNotas}
                                                                             onChange={e => {
@@ -1319,7 +1320,7 @@ export default function ClientesPage() {
                                                                 </div>
                                                             </div>
                                                         ) : (
-                                                            <div className="p-4 text-center bg-white/5 rounded-2xl border border-dashed dark:border-white/10 text-gray-400">
+                                                            <div className="p-4 text-center bg-white/5 rounded-2xl border border-dashed dark:border-white/10 text-apagado">
                                                                 Clique em qualquer lugar no template do mapa ao lado para colocar o seu primeiro ponto e configurar o procedimento.
                                                             </div>
                                                         )}
@@ -1350,34 +1351,34 @@ export default function ClientesPage() {
                                                 {selectedMarcacao && (
                                                     <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-3xl border dark:border-white/10 space-y-4 animate-fade-in text-left">
                                                         <div className="flex justify-between items-center">
-                                                            <h3 className="font-bold text-xs text-petroleo dark:text-white uppercase truncate max-w-[70%]">{selectedMarcacao.titulo}</h3>
+                                                            <h3 className="font-bold text-xs text-principal dark:text-white uppercase truncate max-w-[70%]">{selectedMarcacao.titulo}</h3>
                                                             <button 
                                                                 onClick={() => {
                                                                     setSelectedMarcacao(null)
                                                                     setActivePin(null)
                                                                 }}
-                                                                className="text-[9px] font-bold text-terracota hover:underline"
+                                                                className="text-[9px] font-bold text-destaque-texto hover:underline"
                                                             >
                                                                 Voltar
                                                             </button>
                                                         </div>
 
-                                                        <div className="text-[10px] text-gray-500 font-mono">
+                                                        <div className="text-[10px] text-apagado font-mono">
                                                             Data: {new Date(selectedMarcacao.createdAt).toLocaleDateString('pt-BR')} {new Date(selectedMarcacao.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                                                         </div>
 
                                                         {activePin !== null && selectedMarcacao.pontos[activePin] ? (
                                                             <div className="p-3 bg-white dark:bg-white/5 rounded-2xl border dark:border-white/10 space-y-2 animate-fade-in">
-                                                                <p className="font-bold text-petroleo dark:text-gray-200">Detalhe do Ponto #{activePin + 1}</p>
+                                                                <p className="font-bold text-principal dark:text-gray-200">Detalhe do Ponto #{activePin + 1}</p>
                                                                 <div className="space-y-1.5 text-[10px]">
                                                                     <p>
-                                                                        <span className="font-semibold text-gray-400">Tipo de Aplicação:</span>{' '}
-                                                                        <span className="badge bg-petroleo/10 text-petroleo dark:text-terracota dark:bg-[#D99773]/10 uppercase font-bold text-[9px] ml-1">
+                                                                        <span className="font-semibold text-apagado">Tipo de Aplicação:</span>{' '}
+                                                                        <span className="badge bg-forte/10 text-principal dark:text-destaque-texto dark:bg-destaque/10 uppercase font-bold text-[9px] ml-1">
                                                                             {selectedMarcacao.pontos[activePin].tipo === 'toxina' ? 'Toxina' : selectedMarcacao.pontos[activePin].tipo === 'preenchedor' ? 'Preenchimento' : selectedMarcacao.pontos[activePin].tipo === 'fio' ? 'Fios' : 'Outro'}
                                                                         </span>
                                                                     </p>
-                                                                    <p><span className="font-semibold text-gray-400">Dosagem:</span> <span className="font-bold">{selectedMarcacao.pontos[activePin].quantidade}</span></p>
-                                                                    <p><span className="font-semibold text-gray-400">Anotações Clínicas:</span></p>
+                                                                    <p><span className="font-semibold text-apagado">Dosagem:</span> <span className="font-bold">{selectedMarcacao.pontos[activePin].quantidade}</span></p>
+                                                                    <p><span className="font-semibold text-apagado">Anotações Clínicas:</span></p>
                                                                     <p className="text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-black/20 p-2 rounded-lg leading-relaxed italic border dark:border-white/5">
                                                                         {selectedMarcacao.pontos[activePin].notes || selectedMarcacao.pontos[activePin].notas || 'Sem observações adicionais.'}
                                                                     </p>
@@ -1385,16 +1386,16 @@ export default function ClientesPage() {
                                                             </div>
                                                         ) : (
                                                             <div className="space-y-2">
-                                                                <p className="font-bold text-[10px] uppercase text-gray-500">Resumo dos Pontos da Sessão</p>
+                                                                <p className="font-bold text-[10px] uppercase text-apagado">Resumo dos Pontos da Sessão</p>
                                                                 <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-1">
                                                                     {selectedMarcacao.pontos.map((p: any, idx: number) => (
                                                                         <div 
                                                                             key={idx}
                                                                             onClick={() => setActivePin(idx)}
-                                                                            className="p-1.5 rounded-lg border border-white/5 hover:border-gray-300 dark:hover:border-white/15 bg-white/5 flex justify-between items-center cursor-pointer text-[9px]"
+                                                                            className="p-1.5 rounded-lg border border-white/5 hover:border-linha dark:hover:border-white/15 bg-white/5 flex justify-between items-center cursor-pointer text-[9px]"
                                                                         >
                                                                             <span className="font-bold text-left">Ponto #{idx + 1} - {p.tipo.toUpperCase()}</span>
-                                                                            <span className="font-semibold text-terracota">{p.quantidade}</span>
+                                                                            <span className="font-semibold text-destaque-texto">{p.quantidade}</span>
                                                                         </div>
                                                                     ))}
                                                                 </div>
@@ -1407,11 +1408,11 @@ export default function ClientesPage() {
                                                 {!isNewMarcacao && !selectedMarcacao && (
                                                     <div className="space-y-4">
                                                         {/* Clinical summary */}
-                                                        <div className="p-4 rounded-3xl bg-petroleo/5 dark:bg-[#D99773]/5 border border-dashed" style={{ borderColor: 'var(--border-hover)' }}>
-                                                            <h4 className="font-bold text-petroleo dark:text-terracota flex items-center gap-1.5 mb-2 text-[10px] uppercase tracking-wider">
-                                                                <Activity size={12} className="text-terracota" /> Resumo Clínico Inteligente IARA
+                                                        <div className="p-4 rounded-3xl bg-forte/5 dark:bg-destaque/5 border border-dashed" style={{ borderColor: 'var(--border-hover)' }}>
+                                                            <h4 className="font-bold text-principal dark:text-destaque-texto flex items-center gap-1.5 mb-2 text-[10px] uppercase tracking-wider">
+                                                                <Activity size={12} className="text-destaque-texto" /> Resumo Clínico Inteligente IARA
                                                             </h4>
-                                                            <p className="text-[10px] text-acinzentado leading-relaxed italic text-left">
+                                                            <p className="text-[10px] text-secundario leading-relaxed italic text-left">
                                                                 {activeContato.resumoClinico || activeContato.memoriaIA || '"Paciente em triagem inicial. Ainda sem histórico de procedimentos mapeado pela IA."'}
                                                             </p>
                                                         </div>
@@ -1427,7 +1428,7 @@ export default function ClientesPage() {
                                                         {/* Evolução clínica text */}
                                                         <div className="space-y-2 text-left">
                                                             <div className="flex justify-between items-center">
-                                                                <h3 className="font-bold text-petroleo dark:text-white text-xs">Evolução Clínica & Anotações</h3>
+                                                                <h3 className="font-bold text-principal dark:text-white text-xs">Evolução Clínica & Anotações</h3>
                                                                 <button 
                                                                     onClick={() => {
                                                                         if (editingNotes) handleSaveProfileNotes()
@@ -1437,7 +1438,7 @@ export default function ClientesPage() {
                                                                         }
                                                                     }}
                                                                     disabled={savingNotes}
-                                                                    className="text-[9px] font-bold text-terracota hover:underline cursor-pointer flex items-center gap-0.5"
+                                                                    className="text-[9px] font-bold text-destaque-texto hover:underline cursor-pointer flex items-center gap-0.5"
                                                                 >
                                                                     {savingNotes ? <Loader2 size={8} className="animate-spin" /> : editingNotes ? <Save size={8} /> : <Edit size={8} />}
                                                                     {editingNotes ? 'Salvar' : 'Editar'}
@@ -1454,7 +1455,7 @@ export default function ClientesPage() {
                                                                 />
                                                             ) : (
                                                                 <div className="p-3.5 bg-gray-50 dark:bg-white/5 rounded-2xl border" style={{ borderColor: 'var(--border-default)' }}>
-                                                                    <p className="text-acinzentado whitespace-pre-wrap leading-relaxed text-left">
+                                                                    <p className="text-secundario whitespace-pre-wrap leading-relaxed text-left">
                                                                         {activeContato.notas || 'Nenhuma anotação médica registrada ainda. Clique em Editar para inserir.'}
                                                                     </p>
                                                                 </div>
@@ -1463,18 +1464,18 @@ export default function ClientesPage() {
 
                                                         {/* Generate Link */}
                                                         <div className="space-y-2 text-left">
-                                                            <h3 className="font-bold text-petroleo dark:text-white text-xs">Compartilhar Ficha de Anamnese</h3>
+                                                            <h3 className="font-bold text-principal dark:text-white text-xs">Compartilhar Ficha de Anamnese</h3>
                                                             <div className="p-3 bg-gray-50 dark:bg-white/5 rounded-2xl border space-y-2" style={{ borderColor: 'var(--border-default)' }}>
                                                                 {modelos.length > 0 && <EscolhaDeIdioma valor={idiomaEnvio} onChange={setIdiomaEnvio} rotulo="Idioma do link" />}
                                                                 {modelos.length === 0 ? (
-                                                                    <p className="text-acinzentado italic">Sem modelos de fichas cadastrados.</p>
+                                                                    <p className="text-secundario italic">Sem modelos de fichas cadastrados.</p>
                                                                 ) : (
                                                                     modelos.map(m => (
                                                                         <div key={m.id} className="flex items-center justify-between gap-3 pb-2 border-b last:border-b-0 last:pb-0" style={{ borderColor: 'var(--border-subtle)' }}>
-                                                                            <span className="font-semibold text-petroleo dark:text-gray-300 truncate max-w-[60%]">{m.titulo}</span>
+                                                                            <span className="font-semibold text-principal dark:text-gray-300 truncate max-w-[60%]">{m.titulo}</span>
                                                                             <button
                                                                                 onClick={() => handleGenerateAnamneseLink(m.id)}
-                                                                                className="px-2 py-0.5 rounded bg-[#D99773]/10 hover:bg-[#D99773]/20 text-[#D99773] font-bold text-[8px] flex items-center gap-0.5 transition-all"
+                                                                                className="px-2 py-0.5 rounded bg-destaque/10 hover:bg-destaque/20 text-destaque-texto font-bold text-[8px] flex items-center gap-0.5 transition-all"
                                                                             >
                                                                                 Copiar Link <ChevronRight size={8} />
                                                                             </button>
@@ -1496,8 +1497,8 @@ export default function ClientesPage() {
                                             {midias.filter(m => m.tipo === 'imagem').length >= 2 && (
                                                 <div className="bg-white/5 p-4 rounded-3xl border dark:border-white/10 flex flex-col md:flex-row gap-4 justify-between items-center">
                                                     <div className="text-left">
-                                                        <h4 className="font-bold text-xs text-petroleo dark:text-white">Comparador de Evolução Antes & Depois 📸</h4>
-                                                        <p className="text-[10px] text-gray-500 mt-1">Selecione duas fotos da paciente para visualizar a transição e comparar o resultado clínico.</p>
+                                                        <h4 className="font-bold text-xs text-principal dark:text-white">Comparador de Evolução Antes & Depois 📸</h4>
+                                                        <p className="text-[10px] text-apagado mt-1">Selecione duas fotos da paciente para visualizar a transição e comparar o resultado clínico.</p>
                                                     </div>
                                                     <div className="flex gap-2 w-full md:w-auto">
                                                         <select 
@@ -1525,7 +1526,7 @@ export default function ClientesPage() {
                                                                 if (!antesFoto || !depoisFoto) return alert('Por favor, selecione as fotos do Antes e Depois.')
                                                                 setShowComparador(true)
                                                             }}
-                                                            className="px-3 py-1.5 rounded-xl bg-[#D99773] hover:bg-[#C07A55] text-white font-bold text-[10px] flex items-center gap-1 transition-all disabled:opacity-50 cursor-pointer"
+                                                            className="px-3 py-1.5 rounded-xl bg-destaque-fundo hover:bg-destaque-escuro text-white font-bold text-[10px] flex items-center gap-1 transition-all disabled:opacity-50 cursor-pointer"
                                                             disabled={!antesFoto || !depoisFoto}
                                                         >
                                                             <Sliders size={12} /> Comparar
@@ -1536,7 +1537,7 @@ export default function ClientesPage() {
 
                                             {/* Upload Buttons */}
                                             <div className="flex justify-between items-center">
-                                                <h3 className="font-bold text-petroleo dark:text-white text-xs">Galeria de Mídias e Fotos</h3>
+                                                <h3 className="font-bold text-principal dark:text-white text-xs">Galeria de Mídias e Fotos</h3>
                                                 <div className="flex gap-2">
                                                     <input 
                                                         type="file" 
@@ -1547,13 +1548,13 @@ export default function ClientesPage() {
                                                     />
                                                     <button
                                                         onClick={() => fileInputDirectRef.current?.click()}
-                                                        className="px-2.5 py-1.5 rounded-xl bg-white/5 border hover:bg-white/10 text-gray-300 font-bold text-[10px] flex items-center gap-1 transition-all cursor-pointer"
+                                                        className="px-2.5 py-1.5 rounded-xl bg-white/5 border hover:bg-white/10 text-apagado font-bold text-[10px] flex items-center gap-1 transition-all cursor-pointer"
                                                     >
                                                         <Upload size={11} /> Upload Foto Direto
                                                     </button>
                                                     <button
                                                         onClick={() => setShowImageAnnotator(true)}
-                                                        className="px-2.5 py-1.5 rounded-xl bg-petroleo hover:bg-petroleo-light text-white font-bold text-[10px] flex items-center gap-1 transition-all cursor-pointer"
+                                                        className="px-2.5 py-1.5 rounded-xl bg-forte hover:bg-forte-claro text-white font-bold text-[10px] flex items-center gap-1 transition-all cursor-pointer"
                                                     >
                                                         <ImageIcon size={11} /> Nova Foto c/ Anotação
                                                     </button>
@@ -1563,8 +1564,8 @@ export default function ClientesPage() {
                                             {/* Media List grouped by Session Date */}
                                             {midias.filter(m => m.tipo === 'imagem').length === 0 ? (
                                                 <div className="p-12 text-center bg-gray-50 dark:bg-white/5 rounded-3xl border">
-                                                    <ImageIcon size={32} className="mx-auto text-gray-400 mb-2 opacity-40" />
-                                                    <p className="text-gray-400">Nenhuma foto ou anotação registrada ainda para este paciente.</p>
+                                                    <ImageIcon size={32} className="mx-auto text-apagado mb-2 opacity-40" />
+                                                    <p className="text-apagado">Nenhuma foto ou anotação registrada ainda para este paciente.</p>
                                                 </div>
                                             ) : (
                                                 <div className="space-y-6">
@@ -1577,10 +1578,10 @@ export default function ClientesPage() {
                                                         }, {})
                                                     ).map(([dateStr, sessionMidias]: any) => (
                                                         <div key={dateStr} className="space-y-2 text-left">
-                                                            <h4 className="font-bold text-[10px] uppercase text-gray-400 border-b dark:border-white/5 pb-1">Sessão: {dateStr}</h4>
+                                                            <h4 className="font-bold text-[10px] uppercase text-apagado border-b dark:border-white/5 pb-1">Sessão: {dateStr}</h4>
                                                             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                                                 {sessionMidias.map((midia: any) => (
-                                                                    <div key={midia.id} className="relative group rounded-2xl overflow-hidden border dark:border-white/10 aspect-square bg-gray-100 dark:bg-[#0B0F19]">
+                                                                    <div key={midia.id} className="relative group rounded-2xl overflow-hidden border dark:border-white/10 aspect-square bg-gray-100 dark:bg-escuro">
                                                                         <img 
                                                                             src={midia.url} 
                                                                             alt={midia.titulo || 'Mídia do paciente'} 
@@ -1594,13 +1595,13 @@ export default function ClientesPage() {
                                                                             <div className="flex gap-2 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                                                                 <button 
                                                                                     onClick={() => setAntesFoto(midia.url)}
-                                                                                    className="text-[8px] bg-white text-black font-bold px-1.5 py-0.5 rounded hover:bg-gray-200"
+                                                                                    className="text-[8px] bg-white text-black font-bold px-1.5 py-0.5 rounded hover:bg-suave-2"
                                                                                 >
                                                                                     Antes
                                                                                 </button>
                                                                                 <button 
                                                                                     onClick={() => setDepoisFoto(midia.url)}
-                                                                                    className="text-[8px] bg-[#D99773] text-white font-bold px-1.5 py-0.5 rounded hover:bg-[#C07A55]"
+                                                                                    className="text-[8px] bg-destaque-fundo text-white font-bold px-1.5 py-0.5 rounded hover:bg-destaque-escuro"
                                                                                 >
                                                                                     Depois
                                                                                 </button>
@@ -1621,10 +1622,10 @@ export default function ClientesPage() {
                                         <div className="space-y-6 animate-fade-in h-full overflow-y-auto pr-1 text-[11px]">
                                             {/* Upload manual receipts form */}
                                             <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-3xl border dark:border-white/10 space-y-4">
-                                                <h4 className="font-bold text-xs text-petroleo dark:text-white uppercase text-left">Anexar Comprovante ou Documento Manual</h4>
+                                                <h4 className="font-bold text-xs text-principal dark:text-white uppercase text-left">Anexar Comprovante ou Documento Manual</h4>
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end text-left">
                                                     <div>
-                                                        <label className="block text-gray-500 mb-1">Título do Documento:</label>
+                                                        <label className="block text-apagado mb-1">Título do Documento:</label>
                                                         <input 
                                                             type="text"
                                                             value={comprovanteTitulo}
@@ -1651,21 +1652,21 @@ export default function ClientesPage() {
 
                                             {/* Fichas de Anamnese Assinadas (Digital Terms) */}
                                             <div className="space-y-3">
-                                                <h3 className="font-bold text-petroleo dark:text-white text-xs flex items-center gap-1 text-left">
+                                                <h3 className="font-bold text-principal dark:text-white text-xs flex items-center gap-1 text-left">
                                                     <FileCheck size={14} className="text-green-500" /> Fichas e Termos Jurídicos Assinados Digitalmente
                                                 </h3>
                                                 
                                                 {fichas.length === 0 ? (
                                                     <div className="p-8 text-center bg-gray-50 dark:bg-white/5 rounded-3xl border">
-                                                        <FileText size={24} className="mx-auto text-gray-400 mb-2 opacity-40" />
-                                                        <p className="text-gray-400">Nenhum termo de consentimento assinado digitalmente.</p>
+                                                        <FileText size={24} className="mx-auto text-apagado mb-2 opacity-40" />
+                                                        <p className="text-apagado">Nenhum termo de consentimento assinado digitalmente.</p>
                                                     </div>
                                                 ) : (
                                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                         {fichas.map(ficha => (
                                                             <div 
                                                                 key={ficha.id} 
-                                                                className="p-3 bg-white dark:bg-white/5 rounded-2xl border dark:border-white/10 flex items-center justify-between hover:border-[#D99773] transition-all cursor-pointer"
+                                                                className="p-3 bg-white dark:bg-white/5 rounded-2xl border dark:border-white/10 flex items-center justify-between hover:border-destaque transition-all cursor-pointer"
                                                                 onClick={() => setSelectedFicha(ficha)}
                                                             >
                                                                 <div className="flex items-center gap-3">
@@ -1673,11 +1674,11 @@ export default function ClientesPage() {
                                                                         <ShieldCheck size={16} />
                                                                     </div>
                                                                     <div className="text-left">
-                                                                        <h4 className="font-bold text-petroleo dark:text-gray-200 text-xs">{ficha.titulo}</h4>
-                                                                        <p className="text-[9px] text-gray-500 mt-0.5 font-mono">Assinado em {new Date(ficha.dataAssinatura).toLocaleDateString('pt-BR')}</p>
+                                                                        <h4 className="font-bold text-principal dark:text-gray-200 text-xs">{ficha.titulo}</h4>
+                                                                        <p className="text-[9px] text-apagado mt-0.5 font-mono">Assinado em {new Date(ficha.dataAssinatura).toLocaleDateString('pt-BR')}</p>
                                                                     </div>
                                                                 </div>
-                                                                <ChevronRight size={14} className="text-gray-400" />
+                                                                <ChevronRight size={14} className="text-apagado" />
                                                             </div>
                                                         ))}
                                                     </div>
@@ -1686,33 +1687,33 @@ export default function ClientesPage() {
 
                                             {/* Comprovantes e Documentos Manuais */}
                                             <div className="space-y-3 pt-4 border-t dark:border-white/5">
-                                                <h3 className="font-bold text-petroleo dark:text-white text-xs flex items-center gap-1 text-left">
-                                                    <FileText size={14} className="text-terracota" /> Comprovantes de Pagamento e Documentos Manuais
+                                                <h3 className="font-bold text-principal dark:text-white text-xs flex items-center gap-1 text-left">
+                                                    <FileText size={14} className="text-destaque-texto" /> Comprovantes de Pagamento e Documentos Manuais
                                                 </h3>
                                                 
                                                 {midias.filter(m => m.tipo === 'comprovante' || m.tipo === 'documento').length === 0 ? (
                                                     <div className="p-8 text-center bg-gray-50 dark:bg-white/5 rounded-3xl border">
-                                                        <FileText size={24} className="mx-auto text-gray-400 mb-2 opacity-40" />
-                                                        <p className="text-gray-400">Nenhum comprovante ou documento anexado manualmente.</p>
+                                                        <FileText size={24} className="mx-auto text-apagado mb-2 opacity-40" />
+                                                        <p className="text-apagado">Nenhum comprovante ou documento anexado manualmente.</p>
                                                     </div>
                                                 ) : (
                                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                         {midias.filter(m => m.tipo === 'comprovante' || m.tipo === 'documento').map(midia => (
                                                             <div 
                                                                 key={midia.id} 
-                                                                className="p-3 bg-white dark:bg-white/5 rounded-2xl border dark:border-white/10 flex items-center justify-between hover:border-[#D99773] transition-all cursor-pointer"
+                                                                className="p-3 bg-white dark:bg-white/5 rounded-2xl border dark:border-white/10 flex items-center justify-between hover:border-destaque transition-all cursor-pointer"
                                                                 onClick={() => window.open(midia.url, '_blank')}
                                                             >
                                                                 <div className="flex items-center gap-3">
-                                                                    <div className="p-2 bg-[#D99773]/10 rounded-xl text-terracota">
+                                                                    <div className="p-2 bg-destaque/10 rounded-xl text-destaque-texto">
                                                                         <FileText size={16} />
                                                                     </div>
                                                                     <div className="text-left">
-                                                                        <h4 className="font-bold text-petroleo dark:text-gray-200 text-xs truncate max-w-[180px]">{midia.titulo || 'Comprovante/Anexo'}</h4>
-                                                                        <p className="text-[9px] text-gray-500 mt-0.5">Enviado em {new Date(midia.createdAt).toLocaleDateString('pt-BR')}</p>
+                                                                        <h4 className="font-bold text-principal dark:text-gray-200 text-xs truncate max-w-[180px]">{midia.titulo || 'Comprovante/Anexo'}</h4>
+                                                                        <p className="text-[9px] text-apagado mt-0.5">Enviado em {new Date(midia.createdAt).toLocaleDateString('pt-BR')}</p>
                                                                     </div>
                                                                 </div>
-                                                                <Download size={14} className="text-gray-400 hover:text-[#D99773]" />
+                                                                <Download size={14} className="text-apagado hover:text-destaque-texto" />
                                                             </div>
                                                         ))}
                                                     </div>
@@ -1762,7 +1763,7 @@ export default function ClientesPage() {
                                                             <p className="text-[9px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                                                                 <Calendar size={10} /> Confirme o horário combinado
                                                             </p>
-                                                            <p className="text-[9px] text-gray-400 leading-relaxed">
+                                                            <p className="text-[9px] text-apagado leading-relaxed">
                                                                 A IARA leu a conversa e preencheu o que a cliente pediu. Confira e ajuste se precisar —
                                                                 ao confirmar, o horário entra na agenda e a cliente recebe a confirmação.
                                                             </p>
@@ -1783,7 +1784,7 @@ export default function ClientesPage() {
                                                                     {/* O dia da semana por extenso: se a IARA errar a data,
                                                                         é aqui que a doutora percebe antes de confirmar. */}
                                                                     {aprovacao.data && (
-                                                                        <p className="text-[9px] mt-0.5 text-gray-400 capitalize">
+                                                                        <p className="text-[9px] mt-0.5 text-apagado capitalize">
                                                                             {new Date(aprovacao.data + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' })}
                                                                         </p>
                                                                     )}
@@ -1806,7 +1807,7 @@ export default function ClientesPage() {
                                                                 <button
                                                                     onClick={() => setAprovacao(null)}
                                                                     disabled={triageLoading}
-                                                                    className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 font-bold text-[9px] transition-all cursor-pointer"
+                                                                    className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-apagado font-bold text-[9px] transition-all cursor-pointer"
                                                                 >
                                                                     Cancelar
                                                                 </button>
@@ -1846,7 +1847,7 @@ export default function ClientesPage() {
 
                                                     {/* Outras saídas — cada uma explica o que acontece (pedido do Rafael, 03/10) */}
                                                     <div className="pt-2 border-t border-amber-500/20 space-y-1">
-                                                        <p className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Ou escolha uma destas opções</p>
+                                                        <p className="text-[9px] font-bold uppercase tracking-wider text-apagado">Ou escolha uma destas opções</p>
                                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                                             <OpcaoTriagem
                                                                 onClick={() => handleTriageAction('lembrar', 30)}
@@ -1883,16 +1884,16 @@ export default function ClientesPage() {
                                             )}
 
                                             {/* Chat messaging window */}
-                                            <div ref={chatBoxRef} className={`overflow-y-auto p-4 bg-gray-50 dark:bg-[#0B0F19]/50 rounded-2xl border space-y-3 flex flex-col min-h-[200px] ${activeContato?.emTriagem ? 'h-[45vh] flex-shrink-0' : 'flex-1'}`}>
+                                            <div ref={chatBoxRef} className={`overflow-y-auto p-4 bg-gray-50 dark:bg-escuro/50 rounded-2xl border space-y-3 flex flex-col min-h-[200px] ${activeContato?.emTriagem ? 'h-[45vh] flex-shrink-0' : 'flex-1'}`}>
                                                 {chatLoading ? (
                                                     <div className="flex flex-col items-center justify-center h-full">
-                                                        <Loader2 size={16} className="animate-spin text-[#D99773] mb-2" />
-                                                        <p className="text-[9px] text-gray-500 font-mono">Buscando histórico...</p>
+                                                        <Loader2 size={16} className="animate-spin text-destaque-texto mb-2" />
+                                                        <p className="text-[9px] text-apagado font-mono">Buscando histórico...</p>
                                                     </div>
                                                 ) : chatMessages.length === 0 ? (
                                                     <div className="text-center py-12 flex-1 flex flex-col justify-center">
-                                                        <MessageCircle size={20} className="text-gray-400 mx-auto mb-2 opacity-50" />
-                                                        <p className="text-[10px] text-gray-400">Nenhuma conversa registrada com esta cliente ainda.</p>
+                                                        <MessageCircle size={20} className="text-apagado mx-auto mb-2 opacity-50" />
+                                                        <p className="text-[10px] text-apagado">Nenhuma conversa registrada com esta cliente ainda.</p>
                                                     </div>
                                                 ) : (
                                                     chatMessages.map(m => {
@@ -1911,8 +1912,8 @@ export default function ClientesPage() {
                                                                 key={m.id}
                                                                 className={`max-w-[80%] p-3 rounded-2xl text-[11px] leading-relaxed ${
                                                                     isUser
-                                                                        ? 'bg-white dark:bg-white/5 text-petroleo dark:text-white border self-start'
-                                                                        : 'bg-[#D99773] text-white self-end font-medium shadow-sm'
+                                                                        ? 'bg-white dark:bg-white/5 text-principal dark:text-white border self-start'
+                                                                        : 'bg-destaque-fundo text-white self-end font-medium shadow-sm'
                                                                 }`}
                                                             >
                                                                 {m.midia && <MidiaNaConversa {...m.midia} />}
@@ -1944,7 +1945,7 @@ export default function ClientesPage() {
                                                     <button 
                                                         onClick={handleSendImmediateMessage}
                                                         disabled={sendingMsg}
-                                                        className="p-2.5 rounded-xl bg-petroleo hover:bg-petroleo-light text-white transition-all disabled:opacity-50 cursor-pointer"
+                                                        className="p-2.5 rounded-xl bg-forte hover:bg-forte-claro text-white transition-all disabled:opacity-50 cursor-pointer"
                                                     >
                                                         {sendingMsg ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                                                     </button>
@@ -1960,20 +1961,20 @@ export default function ClientesPage() {
 
                                                 <button 
                                                     onClick={() => setShowScheduler(!showScheduler)}
-                                                    className="text-[10px] text-terracota hover:underline font-bold flex items-center gap-1"
+                                                    className="text-[10px] text-destaque-texto hover:underline font-bold flex items-center gap-1"
                                                 >
                                                     <Clock size={11} /> Programar Mensagem Futura
                                                 </button>
 
                                                 {showScheduler && (
                                                     <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-2xl border space-y-3 animate-fade-in" style={{ borderColor: 'var(--border-default)' }}>
-                                                        <h4 className="font-bold text-[10px] text-petroleo dark:text-white uppercase">Programar Lembrete / Mensagem</h4>
+                                                        <h4 className="font-bold text-[10px] text-principal dark:text-white uppercase">Programar Lembrete / Mensagem</h4>
                                                         <p className="text-[9px] text-gray-500 dark:text-gray-400 leading-snug">
                                                             (Quando a mensagem programada sair, a IARA pausa o atendimento desta cliente por 3 horas, porque houve intervenção humana.)
                                                         </p>
                                                         <div className="grid grid-cols-1 gap-2">
                                                             <div>
-                                                                <label className="block text-gray-500 mb-1">Data e Hora de Disparo:</label>
+                                                                <label className="block text-apagado mb-1">Data e Hora de Disparo:</label>
                                                                 <input 
                                                                     type="datetime-local" 
                                                                     value={schedDate}
@@ -1982,7 +1983,7 @@ export default function ClientesPage() {
                                                                 />
                                                             </div>
                                                             <div>
-                                                                <label className="block text-gray-500 mb-1">Mensagem WhatsApp:</label>
+                                                                <label className="block text-apagado mb-1">Mensagem WhatsApp:</label>
                                                                 <textarea 
                                                                     value={schedMsg}
                                                                     onChange={(e) => setSchedMsg(e.target.value)}
@@ -2019,14 +2020,14 @@ export default function ClientesPage() {
                                     {activeTab === 'financeiro' && (
                                         <div className="space-y-6 animate-fade-in h-full overflow-y-auto pr-1 text-[11px]">
                                             {/* Pacotes Tracker Section */}
-                                            <div className="p-4 bg-[#D99773]/5 rounded-3xl border border-[#D99773]/20 space-y-4 text-left">
+                                            <div className="p-4 bg-destaque/5 rounded-3xl border border-destaque/20 space-y-4 text-left">
                                                 <div className="flex justify-between items-center">
-                                                    <h3 className="font-bold text-petroleo dark:text-[#D99773] text-xs flex items-center gap-1.5 uppercase tracking-wider">
-                                                        <Layers size={14} className="text-terracota" /> Controle de Pacotes (Sessões)
+                                                    <h3 className="font-bold text-principal dark:text-destaque-texto text-xs flex items-center gap-1.5 uppercase tracking-wider">
+                                                        <Layers size={14} className="text-destaque-texto" /> Controle de Pacotes (Sessões)
                                                     </h3>
                                                     <button
                                                         onClick={() => setShowAddPacote(!showAddPacote)}
-                                                        className="px-2.5 py-1 rounded-xl bg-[#D99773]/10 hover:bg-[#D99773]/20 text-[#D99773] font-bold text-[9px] flex items-center gap-1 transition-all cursor-pointer"
+                                                        className="px-2.5 py-1 rounded-xl bg-destaque/10 hover:bg-destaque/20 text-destaque-texto font-bold text-[9px] flex items-center gap-1 transition-all cursor-pointer"
                                                     >
                                                         <Plus size={10} /> {showAddPacote ? 'Fechar Form' : 'Contratar Pacote'}
                                                     </button>
@@ -2034,10 +2035,10 @@ export default function ClientesPage() {
 
                                                 {showAddPacote && (
                                                     <div className="p-3 bg-white dark:bg-white/5 rounded-2xl border dark:border-white/10 space-y-3 animate-fade-in text-left">
-                                                        <h4 className="font-bold text-[9px] uppercase text-gray-500">Adicionar Pacote Contratado</h4>
+                                                        <h4 className="font-bold text-[9px] uppercase text-apagado">Adicionar Pacote Contratado</h4>
                                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                                             <div>
-                                                                <label className="block text-gray-500 mb-1">Nome do Pacote:</label>
+                                                                <label className="block text-apagado mb-1">Nome do Pacote:</label>
                                                                 <input 
                                                                     type="text"
                                                                     value={novoPacoteNome}
@@ -2047,7 +2048,7 @@ export default function ClientesPage() {
                                                                 />
                                                             </div>
                                                             <div>
-                                                                <label className="block text-gray-500 mb-1">Total de Sessões:</label>
+                                                                <label className="block text-apagado mb-1">Total de Sessões:</label>
                                                                 <input 
                                                                     type="number"
                                                                     value={novoPacoteSessoes}
@@ -2056,7 +2057,7 @@ export default function ClientesPage() {
                                                                 />
                                                             </div>
                                                             <div>
-                                                                <label className="block text-gray-500 mb-1">Valor do Pacote (R$):</label>
+                                                                <label className="block text-apagado mb-1">Valor do Pacote (R$):</label>
                                                                 <input 
                                                                     type="number"
                                                                     value={novoPacoteValor}
@@ -2083,7 +2084,7 @@ export default function ClientesPage() {
 
                                                 {/* List active packages */}
                                                 {pacotes.length === 0 ? (
-                                                    <p className="text-gray-400 italic text-center py-2">Nenhum pacote contratado no momento.</p>
+                                                    <p className="text-apagado italic text-center py-2">Nenhum pacote contratado no momento.</p>
                                                 ) : (
                                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                         {pacotes.map((p: any) => {
@@ -2097,26 +2098,26 @@ export default function ClientesPage() {
                                                                 >
                                                                     <div className="flex justify-between items-start">
                                                                         <div className="text-left">
-                                                                            <h4 className="font-bold text-petroleo dark:text-gray-200 text-xs">{p.nome}</h4>
-                                                                            <p className="text-[9px] text-gray-500 mt-0.5">Adquirido em {new Date(p.dataCompra).toLocaleDateString('pt-BR')} por R$ {Number(p.valor || 0).toFixed(2)}</p>
+                                                                            <h4 className="font-bold text-principal dark:text-gray-200 text-xs">{p.nome}</h4>
+                                                                            <p className="text-[9px] text-apagado mt-0.5">Adquirido em {new Date(p.dataCompra).toLocaleDateString('pt-BR')} por R$ {Number(p.valor || 0).toFixed(2)}</p>
                                                                         </div>
                                                                         <span className={`badge text-[8px] px-1.5 py-0.5 uppercase font-bold ${
                                                                             isConcluido 
                                                                                 ? 'bg-green-500/10 text-green-500' 
-                                                                                : 'bg-[#D99773]/10 text-[#D99773]'
+                                                                                : 'bg-destaque/10 text-destaque-texto'
                                                                         }`}>
                                                                             {isConcluido ? 'Concluído' : 'Ativo'}
                                                                         </span>
                                                                     </div>
 
                                                                     <div className="space-y-1 text-left">
-                                                                        <div className="flex justify-between text-[9px] font-semibold text-gray-500">
+                                                                        <div className="flex justify-between text-[9px] font-semibold text-apagado">
                                                                             <span>Progresso: {p.sessoesConcluidas} de {p.totalSessoes} sessões</span>
                                                                             <span>{Math.round(progressPercent)}%</span>
                                                                         </div>
                                                                         <div className="w-full h-1.5 bg-gray-100 dark:bg-white/5 rounded-full overflow-hidden">
                                                                             <div 
-                                                                                className="h-full bg-gradient-to-r from-[#D99773] to-[#C07A55] rounded-full transition-all duration-300"
+                                                                                className="h-full bg-gradient-to-r from-destaque-fundo to-destaque-escuro rounded-full transition-all duration-300"
                                                                                 style={{ width: `${progressPercent}%` }}
                                                                             />
                                                                         </div>
@@ -2125,7 +2126,7 @@ export default function ClientesPage() {
                                                                     {!isConcluido && (
                                                                         <button
                                                                             onClick={() => handleDarBaixaSessao(p.id)}
-                                                                            className="w-full py-1.5 rounded-xl bg-[#D99773] hover:bg-[#C07A55] text-white font-bold text-[9px] flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-95"
+                                                                            className="w-full py-1.5 rounded-xl bg-destaque-fundo hover:bg-destaque-escuro text-white font-bold text-[9px] flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-95"
                                                                         >
                                                                             <CheckCircle2 size={11} /> Realizar Baixa em 1 Sessão
                                                                         </button>
@@ -2140,10 +2141,10 @@ export default function ClientesPage() {
                                             {/* Procedures Histórico and Manual Logging */}
                                             <div className="space-y-4 pt-2 text-left">
                                                 <div className="flex justify-between items-center">
-                                                    <h3 className="font-bold text-petroleo dark:text-white text-xs">Procedimentos e Pagamentos Mapeados</h3>
+                                                    <h3 className="font-bold text-principal dark:text-white text-xs">Procedimentos e Pagamentos Mapeados</h3>
                                                     <button
                                                         onClick={() => setShowAddProc(!showAddProc)}
-                                                        className="px-2.5 py-1 rounded-xl bg-petroleo hover:bg-petroleo-light text-white font-bold text-[9px] flex items-center gap-1 transition-all cursor-pointer"
+                                                        className="px-2.5 py-1 rounded-xl bg-forte hover:bg-forte-claro text-white font-bold text-[9px] flex items-center gap-1 transition-all cursor-pointer"
                                                     >
                                                         <Plus size={10} /> Registrar Procedimento Concluído
                                                     </button>
@@ -2151,10 +2152,10 @@ export default function ClientesPage() {
 
                                                 {showAddProc && (
                                                     <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-2xl border space-y-3 animate-fade-in" style={{ borderColor: 'var(--border-default)' }}>
-                                                        <h4 className="font-bold text-petroleo dark:text-white text-[10px] uppercase">Lançar Tratamento no Prontuário</h4>
+                                                        <h4 className="font-bold text-principal dark:text-white text-[10px] uppercase">Lançar Tratamento no Prontuário</h4>
                                                         <div className="grid grid-cols-2 gap-3">
                                                             <div>
-                                                                <label className="block text-gray-500 mb-1">Procedimento:</label>
+                                                                <label className="block text-apagado mb-1">Procedimento:</label>
                                                                 <input 
                                                                     type="text"
                                                                     value={procNome}
@@ -2164,7 +2165,7 @@ export default function ClientesPage() {
                                                                 />
                                                             </div>
                                                             <div>
-                                                                <label className="block text-gray-500 mb-1">Valor (R$):</label>
+                                                                <label className="block text-apagado mb-1">Valor (R$):</label>
                                                                 <input 
                                                                     type="number"
                                                                     value={procValor}
@@ -2176,7 +2177,7 @@ export default function ClientesPage() {
                                                         </div>
                                                         <div className="grid grid-cols-2 gap-3">
                                                             <div>
-                                                                <label className="block text-gray-500 mb-1">Data:</label>
+                                                                <label className="block text-apagado mb-1">Data:</label>
                                                                 <input 
                                                                     type="date"
                                                                     value={procData}
@@ -2186,7 +2187,7 @@ export default function ClientesPage() {
                                                             </div>
                                                         </div>
                                                         <div>
-                                                            <label className="block text-gray-500 mb-1">Observações Médicas:</label>
+                                                            <label className="block text-apagado mb-1">Observações Médicas:</label>
                                                             <textarea 
                                                                 value={procObs}
                                                                 onChange={(e) => setProcObs(e.target.value)}
@@ -2213,7 +2214,7 @@ export default function ClientesPage() {
                                                 {/* Render Timeline Procedures */}
                                                 {timeline.filter(e => e.tipo === 'procedimento').length === 0 ? (
                                                     <div className="p-8 text-center bg-gray-50 dark:bg-white/5 rounded-2xl border">
-                                                        <p className="text-gray-400">Esta cliente não tem nenhum evento ou prontuário registrado.</p>
+                                                        <p className="text-apagado">Esta cliente não tem nenhum evento ou prontuário registrado.</p>
                                                     </div>
                                                 ) : (
                                                     <div className="relative pl-6 space-y-6 max-h-[300px] overflow-y-auto pr-1">
@@ -2224,17 +2225,17 @@ export default function ClientesPage() {
                                                             
                                                             return (
                                                                 <div key={event.id} className="relative space-y-1 text-left">
-                                                                    <div className="absolute -left-6 top-1.5 w-5 h-5 rounded-full flex items-center justify-center border shadow bg-petroleo border-petroleo text-white text-[9px]">
+                                                                    <div className="absolute -left-6 top-1.5 w-5 h-5 rounded-full flex items-center justify-center border shadow bg-forte border-forte text-white text-[9px]">
                                                                         <Calendar size={10} />
                                                                     </div>
 
                                                                     <div className="flex justify-between items-start">
-                                                                        <h4 className="font-bold text-petroleo dark:text-white text-xs">{event.titulo}</h4>
-                                                                        <span className="text-[9px] text-gray-400 font-mono">{dateFormatted}</span>
+                                                                        <h4 className="font-bold text-principal dark:text-white text-xs">{event.titulo}</h4>
+                                                                        <span className="text-[9px] text-apagado font-mono">{dateFormatted}</span>
                                                                     </div>
-                                                                    <p className="text-[10px] text-acinzentado leading-relaxed">{event.detalhes}</p>
+                                                                    <p className="text-[10px] text-secundario leading-relaxed">{event.detalhes}</p>
                                                                     {event.valor && (
-                                                                        <p className="text-[10px] font-bold text-terracota">Valor investido: R$ {event.valor.toFixed(2)}</p>
+                                                                        <p className="text-[10px] font-bold text-destaque-texto">Valor investido: R$ {event.valor.toFixed(2)}</p>
                                                                     )}
                                                                 </div>
                                                             )
@@ -2288,7 +2289,7 @@ function PhotoComparer({ antes, depois, onClose }: { antes: string; depois: stri
             <div className="relative w-full max-w-4xl bg-gray-950 rounded-3xl overflow-hidden border border-white/10 flex flex-col shadow-2xl animate-scale-in">
                 <div className="p-4 border-b border-white/10 flex justify-between items-center text-white">
                     <h3 className="font-bold text-sm">Comparador Antes & Depois 📸</h3>
-                    <button onClick={onClose} className="p-1 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition-all cursor-pointer">
+                    <button onClick={onClose} className="p-1 rounded-lg hover:bg-white/10 text-apagado hover:text-white transition-all cursor-pointer">
                         <X size={18} />
                     </button>
                 </div>
@@ -2317,7 +2318,7 @@ function PhotoComparer({ antes, depois, onClose }: { antes: string; depois: stri
                             style={{ width: '100%', height: '100%' }}
                         />
                     </div>
-                    <div className="absolute top-4 right-4 bg-[#D99773]/90 text-white font-bold px-2 py-1 rounded-lg z-20 text-[9px] uppercase tracking-wider">
+                    <div className="absolute top-4 right-4 bg-destaque/90 text-white font-bold px-2 py-1 rounded-lg z-20 text-[9px] uppercase tracking-wider">
                         Depois
                     </div>
 
@@ -2326,7 +2327,7 @@ function PhotoComparer({ antes, depois, onClose }: { antes: string; depois: stri
                         className="absolute inset-y-0 w-0.5 bg-white cursor-ew-resize z-30 shadow-[0_0_10px_rgba(255,255,255,0.8)]"
                         style={{ left: `${sliderPos}%` }}
                     >
-                        <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white text-black flex items-center justify-center shadow-lg border border-gray-300 font-bold text-xs select-none">
+                        <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-cartao text-black flex items-center justify-center shadow-lg border border-linha font-bold text-xs select-none">
                             ↔
                         </div>
                     </div>
@@ -2342,7 +2343,7 @@ function PhotoComparer({ antes, depois, onClose }: { antes: string; depois: stri
                     />
                 </div>
                 
-                <div className="p-3 bg-white/5 text-center text-gray-400 text-[10px]">
+                <div className="p-3 bg-white/5 text-center text-apagado text-[10px]">
                     Arraste a barra central para comparar o resultado do procedimento.
                 </div>
             </div>
@@ -2421,7 +2422,7 @@ function OpcaoTriagem({ onClick, disabled, carregando, icone, titulo, explicacao
             disabled={disabled}
             className="text-left p-2 rounded-lg border border-gray-300 dark:border-white/10 bg-white/40 dark:bg-white/5 hover:bg-white/70 dark:hover:bg-white/10 transition-all cursor-pointer disabled:opacity-50"
         >
-            <span className="flex items-center gap-1 font-bold text-[10px] text-petroleo dark:text-white">
+            <span className="flex items-center gap-1 font-bold text-[10px] text-principal dark:text-white">
                 {carregando ? <Loader2 size={10} className="animate-spin" /> : icone} {titulo}
             </span>
             <span className="block text-[9px] text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">{explicacao}</span>

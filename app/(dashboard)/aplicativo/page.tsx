@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import { Check, Copy, ExternalLink, FileText, Loader2, Play, Plus, Smartphone, Trash2 } from 'lucide-react'
 import { useT } from '@/components/IdiomaProvider'
 import { doCampo, EscolhaDeIdioma, TextoEmIdiomas, comCampo, soOCampo, velhasDoCampo } from '@/components/IdiomaDaPaciente'
+import { conferir } from '@/lib/dentro'
 import { linkNaLingua, LINGUAS, type Lingua, type Traducoes } from '@/lib/lingua'
 import PendenciasDaAgenda from '@/components/PendenciasDaAgenda'
 import type { ConfigAplicativo } from '@/lib/aplicativo'
@@ -51,6 +52,7 @@ export default function ControleDoAplicativo() {
         setOcupado(chave); setAviso(null)
         const r = await chamar('/api/aplicativo', mandar('PUT', corpo))
         setAviso(r.ok ? { texto: bom } : { texto: r.dados.error || 'Não consegui guardar agora. Tente de novo.', ruim: true })
+        if (r.ok) void conferir() // o painel que abriu a IARA fica sabendo do link na hora
         await buscar(); setOcupado('')
         return r.ok
     }
@@ -75,7 +77,7 @@ export default function ControleDoAplicativo() {
 
     if (!d) return (
         <div className="p-8 flex flex-col items-center gap-4" style={forte}>
-            {erro ? <><p role="alert">{t(erro)}</p><button className="btn-primary" onClick={buscar}>{t('Tentar de novo')}</button></> : <Loader2 className="w-7 h-7 animate-spin text-[#D99773]" aria-label={t('Carregando')} />}
+            {erro ? <><p role="alert">{t(erro)}</p><button className="btn-primary" onClick={buscar}>{t('Tentar de novo')}</button></> : <Loader2 className="w-7 h-7 animate-spin text-destaque-texto" aria-label={t('Carregando')} />}
         </div>
     )
 
@@ -93,12 +95,12 @@ export default function ControleDoAplicativo() {
     return (
         <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-6" style={forte}>
             <header className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#D99773] to-[#C07A55] flex items-center justify-center shrink-0"><Smartphone className="w-6 h-6 text-white" /></div>
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-destaque-fundo to-destaque-escuro flex items-center justify-center shrink-0"><Smartphone className="w-6 h-6 text-white" /></div>
                 <div><h1 className="text-2xl font-bold">{t('Aplicativo da paciente')}</h1><p className="text-sm" style={fraca}>{t('O que a paciente vê e como ela marca horário')}</p></div>
             </header>
 
             <div role="tablist" className="flex gap-2 overflow-x-auto pb-1">
-                {ABAS.map(a => <button key={a} role="tab" aria-selected={aba === a} onClick={() => { setAba(a); setAviso(null) }} className="px-4 py-2 rounded-xl text-sm whitespace-nowrap" style={aba === a ? { background: '#D99773', color: '#1B110C', fontWeight: 600 } : borda}>{t(a)}{a === 'Visão geral' && d.pedidos.length > 0 ? ` (${d.pedidos.length})` : ''}</button>)}
+                {ABAS.map(a => <button key={a} role="tab" aria-selected={aba === a} onClick={() => { setAba(a); setAviso(null) }} className="px-4 py-2 rounded-xl text-sm whitespace-nowrap" style={aba === a ? { background: 'var(--destaque-fundo)', color: 'var(--sobre-destaque)', fontWeight: 600 } : borda}>{t(a)}{a === 'Visão geral' && d.pedidos.length > 0 ? ` (${d.pedidos.length})` : ''}</button>)}
             </div>
 
             {aviso && <p role={aviso.ruim ? 'alert' : 'status'} className="px-4 py-3 rounded-xl text-sm" style={{ border: `1px solid ${aviso.ruim ? '#E0665A' : '#4FA77B'}` }}>{t(aviso.texto)}</p>}
@@ -184,7 +186,7 @@ function Chave({ rotulo, ajuda, valor, aoMudar }: { rotulo: string; ajuda?: stri
     return (
         <button type="button" role="switch" aria-checked={valor} onClick={() => aoMudar(!valor)} className="w-full flex items-center justify-between gap-4 py-2 text-left">
             <span className="text-sm">{rotulo}{ajuda && <span className="block" style={fraca}>{ajuda}</span>}</span>
-            <span className="w-11 h-6 rounded-full shrink-0 relative transition-colors" style={{ background: valor ? '#D99773' : 'var(--border-hover)' }}><span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" style={{ left: valor ? 22 : 2 }} /></span>
+            <span className="w-11 h-6 rounded-full shrink-0 relative transition-colors" style={{ background: valor ? 'var(--destaque-fundo)' : 'var(--border-hover)' }}><span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" style={{ left: valor ? 22 : 2 }} /></span>
         </button>
     )
 }
@@ -290,7 +292,7 @@ function CartaoProcedimento({ p, idiomaClinica, equipe, ocupado, aoGuardar, aoEn
             ))}</ul>}
             {!novo && p.trabalhos.length < MAX_TRABALHOS && <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm" style={borda} onClick={() => setNovo({ legenda: '', quem: '', autorizou: false, par: true })}><Plus size={15} />{t('Colocar foto ou vídeo')}</button>}
             {novo && <div className="rounded-xl p-4 space-y-3" style={borda}>
-                <div className="flex gap-2">{([[true, 'Antes e depois'], [false, 'Foto, vídeo ou PDF']] as const).map(([v, r]) => <button key={r} aria-pressed={novo.par === v} className="px-4 py-2 rounded-xl text-sm" style={novo.par === v ? { background: '#D99773', color: '#1B110C' } : borda} onClick={() => setNovo({ ...novo, par: v, arquivo: undefined, antes: undefined })}>{t(r)}</button>)}</div>
+                <div className="flex gap-2">{([[true, 'Antes e depois'], [false, 'Foto, vídeo ou PDF']] as const).map(([v, r]) => <button key={r} aria-pressed={novo.par === v} className="px-4 py-2 rounded-xl text-sm" style={novo.par === v ? { background: 'var(--destaque-fundo)', color: 'var(--sobre-destaque)' } : borda} onClick={() => setNovo({ ...novo, par: v, arquivo: undefined, antes: undefined })}>{t(r)}</button>)}</div>
                 <div className="flex flex-wrap gap-2">
                     {novo.par && <Arquivo rotulo={novo.antes ? `${t('Antes')}: ${novo.antes.name}` : t('Foto de antes')} aceita="image/jpeg,image/png,image/webp" aoEscolher={antes => setNovo({ ...novo, antes })} />}
                     <Arquivo rotulo={novo.arquivo ? novo.arquivo.name : t(novo.par ? 'Foto de depois' : 'Escolher arquivo')} aceita={novo.par ? 'image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp,video/mp4,application/pdf'} aoEscolher={arquivo => setNovo({ ...novo, arquivo })} />

@@ -43,11 +43,11 @@ export default function SimuladorFlutuante() {
                         right: 20,
                         bottom: 20,
                         padding: '13px 20px',
-                        background: 'linear-gradient(135deg, #D99773, #C07A55)',
+                        background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))',
                         color: '#fff',
                         border: 'none',
                         cursor: 'pointer',
-                        boxShadow: '0 6px 22px rgba(192,122,85,0.38)',
+                        boxShadow: '0 6px 22px color-mix(in srgb, var(--destaque) 38%, transparent)',
                     }}
                 >
                     <MessageCircle size={17} />

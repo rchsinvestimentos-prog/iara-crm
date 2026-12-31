@@ -24,8 +24,8 @@ export default function ConfiguracoesPage() {
     return (
         <div className="max-w-4xl">
             <div className="mb-6">
-                <h1 className="text-2xl font-bold text-[#0F4C61] tracking-tight">{t('Configurações')} ⚙️</h1>
-                <p className="text-sm text-gray-400 mt-1">{t('Tudo em um só lugar — clínica, IARA, serviços e mais')}</p>
+                <h1 className="text-2xl font-bold text-principal tracking-tight">{t('Configurações')} ⚙️</h1>
+                <p className="text-sm text-apagado mt-1">{t('Tudo em um só lugar — clínica, IARA, serviços e mais')}</p>
             </div>
 
             {/* ====== TABS ====== */}
@@ -38,9 +38,9 @@ export default function ConfiguracoesPage() {
                             onClick={() => setActiveTab(tab.id)}
                             className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-[12px] font-semibold whitespace-nowrap transition-all flex-1 justify-center"
                             style={{
-                                backgroundColor: isActive ? '#D99773' : 'transparent',
+                                backgroundColor: isActive ? 'var(--destaque-fundo)' : 'transparent',
                                 color: isActive ? '#fff' : 'var(--text-muted)',
-                                boxShadow: isActive ? '0 2px 8px rgba(217,151,115,0.25)' : 'none',
+                                boxShadow: isActive ? '0 2px 8px color-mix(in srgb, var(--destaque) 25%, transparent)' : 'none',
                             }}
                         >
                             <span className="text-sm">{tab.emoji}</span>

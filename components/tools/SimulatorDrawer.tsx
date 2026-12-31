@@ -252,7 +252,7 @@ export default function SimulatorDrawer({ isOpen, onClose, config, nomeIA }: Sim
                 {/* Header */}
                 <div className="flex items-center justify-between p-4" style={{ borderBottom: '1px solid var(--border-default)' }}>
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#D99773] to-[#0F4C61] flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-destaque-fundo to-forte flex items-center justify-center">
                             <Sparkles size={18} className="text-white" />
                         </div>
                         <div>
@@ -278,7 +278,7 @@ export default function SimulatorDrawer({ isOpen, onClose, config, nomeIA }: Sim
                         return (
                             <div key={i} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
                                 <div className={`max-w-[85%] rounded-2xl p-3 ${isUser
-                                    ? 'bg-[#0F4C61] text-white rounded-br-sm'
+                                    ? 'bg-forte text-white rounded-br-sm'
                                     : 'rounded-bl-sm'
                                     }`} style={!isUser ? { backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' } : undefined}>
                                     <div className="flex items-center gap-1.5 mb-1.5 opacity-70">
@@ -314,7 +314,7 @@ export default function SimulatorDrawer({ isOpen, onClose, config, nomeIA }: Sim
                                                         className="flex items-center justify-center rounded-full flex-shrink-0"
                                                         style={{
                                                             width: 34, height: 34,
-                                                            background: isUser ? 'rgba(255,255,255,0.22)' : '#D99773',
+                                                            background: isUser ? 'rgba(255,255,255,0.22)' : 'var(--destaque-fundo)',
                                                             color: '#fff',
                                                         }}
                                                     >
@@ -324,7 +324,7 @@ export default function SimulatorDrawer({ isOpen, onClose, config, nomeIA }: Sim
                                                         {[9, 15, 7, 18, 11, 20, 8, 14, 6, 16, 10, 13, 7, 17, 9].map((h, k) => (
                                                             <span key={k} style={{
                                                                 width: 2.5, height: h, borderRadius: 2,
-                                                                background: isUser ? 'rgba(255,255,255,0.55)' : 'rgba(217,151,115,0.55)',
+                                                                background: isUser ? 'rgba(255,255,255,0.55)' : 'color-mix(in srgb, var(--destaque) 55%, transparent)',
                                                             }} />
                                                         ))}
                                                     </span>
@@ -343,8 +343,8 @@ export default function SimulatorDrawer({ isOpen, onClose, config, nomeIA }: Sim
                                             {msg.anexos.map(a => (
                                                 <a key={a.id} href={a.url} target="_blank" rel="noreferrer"
                                                     className="flex items-center gap-2 px-2.5 py-2 rounded-xl text-left"
-                                                    style={{ backgroundColor: 'rgba(217,151,115,0.12)', border: '1px solid rgba(217,151,115,0.3)' }}>
-                                                    <Paperclip size={13} className="text-[#D99773] flex-shrink-0" />
+                                                    style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 30%, transparent)' }}>
+                                                    <Paperclip size={13} className="text-destaque-texto flex-shrink-0" />
                                                     <span className="min-w-0">
                                                         <span className="block text-[11px] font-medium truncate" style={{ color: 'var(--text-primary)' }}>{a.nomeArquivo}</span>
                                                         <span className="block text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>{a.descricao}</span>
@@ -361,9 +361,9 @@ export default function SimulatorDrawer({ isOpen, onClose, config, nomeIA }: Sim
                         <div className="flex justify-start">
                             <div className="rounded-2xl rounded-bl-sm p-3 w-16 flex justify-center" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                                 <span className="flex gap-1">
-                                    <span className="w-1.5 h-1.5 bg-[#D99773] rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                                    <span className="w-1.5 h-1.5 bg-[#D99773] rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                                    <span className="w-1.5 h-1.5 bg-[#D99773] rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                                    <span className="w-1.5 h-1.5 bg-destaque-fundo rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                                    <span className="w-1.5 h-1.5 bg-destaque-fundo rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                                    <span className="w-1.5 h-1.5 bg-destaque-fundo rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
                                 </span>
                             </div>
                         </div>
@@ -394,7 +394,7 @@ export default function SimulatorDrawer({ isOpen, onClose, config, nomeIA }: Sim
                             <button
                                 onClick={() => sendSimulation()}
                                 disabled={!simInput.trim() || simLoading}
-                                className="absolute right-2 bottom-2 p-2 rounded-xl bg-[#0F4C61] text-white disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#0d4052] transition-colors"
+                                className="absolute right-2 bottom-2 p-2 rounded-xl bg-forte text-white disabled:opacity-50 disabled:cursor-not-allowed hover:bg-forte-claro transition-colors"
                             >
                                 {simLoading ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
                             </button>
@@ -408,7 +408,7 @@ export default function SimulatorDrawer({ isOpen, onClose, config, nomeIA }: Sim
                             className="flex-shrink-0 flex items-center gap-2 rounded-full transition-all disabled:opacity-50"
                             style={{
                                 padding: gravando ? '12px 16px' : '13px',
-                                background: gravando ? '#EF4444' : '#D99773',
+                                background: gravando ? '#EF4444' : 'var(--destaque-fundo)',
                                 color: '#fff',
                                 border: 'none',
                                 cursor: 'pointer',

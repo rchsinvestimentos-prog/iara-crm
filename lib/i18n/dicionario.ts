@@ -41,8 +41,9 @@ import * as whatsapp from './telas/whatsapp'
 import * as simulador from './telas/simulador'
 import * as voz from './telas/voz'
 import * as aplicativo from './telas/aplicativo'
+import * as quadro from './telas/quadro'
 
-export const TELAS = { comum, menu, login, dashboard, conversas, agenda, crm, configuracoes, atendimento, whatsapp, simulador, voz, aplicativo }
+export const TELAS = { comum, menu, login, dashboard, conversas, agenda, crm, configuracoes, atendimento, whatsapp, simulador, voz, aplicativo, quadro }
 
 function juntar(lingua: 'es' | 'en'): Dicionario {
     const tudo: Dicionario = {}

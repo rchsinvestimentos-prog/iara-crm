@@ -104,17 +104,17 @@ export default function FollowUpTool() {
             <div className="glass-card p-6">
                 <div className="flex items-center justify-between">
                     <div>
-                        <h3 className="font-semibold text-petroleo flex items-center gap-2">
-                            <UserCheck size={16} className="text-terracota" />
+                        <h3 className="font-semibold text-principal flex items-center gap-2">
+                            <UserCheck size={16} className="text-destaque-texto" />
                             Follow-ups Automáticos
                         </h3>
-                        <p className="text-xs text-acinzentado mt-1">
+                        <p className="text-xs text-secundario mt-1">
                             A IARA executa esses follow-ups automaticamente. Ative ou desative conforme sua preferência.
                         </p>
                     </div>
                     <div className="text-center">
-                        <p className="text-2xl font-bold text-terracota">{ativos}</p>
-                        <p className="text-xs text-acinzentado">de {followUps.length} ativos</p>
+                        <p className="text-2xl font-bold text-destaque-texto">{ativos}</p>
+                        <p className="text-xs text-secundario">de {followUps.length} ativos</p>
                     </div>
                 </div>
             </div>
@@ -130,26 +130,26 @@ export default function FollowUpTool() {
                         <div className="flex items-start justify-between gap-4">
                             <div className="flex-1">
                                 <div className="flex items-center gap-2 mb-1">
-                                    <h4 className={`font-semibold text-sm ${fu.ativo ? 'text-petroleo' : 'text-gray-400'}`}>
+                                    <h4 className={`font-semibold text-sm ${fu.ativo ? 'text-principal' : 'text-apagado'}`}>
                                         {fu.nome}
                                     </h4>
-                                    <span className={`badge text-xs ${fu.ativo ? 'badge-success' : 'bg-gray-100 text-gray-400'}`}>
+                                    <span className={`badge text-xs ${fu.ativo ? 'badge-success' : 'bg-suave-2 text-apagado'}`}>
                                         {fu.ativo ? 'Ativo' : 'Desativado'}
                                     </span>
                                 </div>
-                                <p className="text-xs text-acinzentado mb-2">{fu.descricao}</p>
-                                <div className="flex items-center gap-1 text-xs text-acinzentado mb-3">
+                                <p className="text-xs text-secundario mb-2">{fu.descricao}</p>
+                                <div className="flex items-center gap-1 text-xs text-secundario mb-3">
                                     <Clock size={11} />
                                     <span>Quando: <strong>{fu.quando}</strong></span>
                                 </div>
 
                                 {/* Exemplo de mensagem */}
-                                <div className="p-3 bg-glacial rounded-xl">
+                                <div className="p-3 bg-suave rounded-xl">
                                     <div className="flex items-center gap-1.5 mb-1.5">
-                                        <MessageSquare size={11} className="text-terracota" />
-                                        <span className="text-xs font-medium text-petroleo">Exemplo de mensagem:</span>
+                                        <MessageSquare size={11} className="text-destaque-texto" />
+                                        <span className="text-xs font-medium text-principal">Exemplo de mensagem:</span>
                                     </div>
-                                    <p className="text-xs text-acinzentado italic">"{fu.mensagemExemplo}"</p>
+                                    <p className="text-xs text-secundario italic">"{fu.mensagemExemplo}"</p>
                                 </div>
                             </div>
 
@@ -160,7 +160,7 @@ export default function FollowUpTool() {
                                 {fu.ativo ? (
                                     <ToggleRight size={36} className="text-green-500" />
                                 ) : (
-                                    <ToggleLeft size={36} className="text-gray-300" />
+                                    <ToggleLeft size={36} className="text-apagado" />
                                 )}
                             </button>
                         </div>

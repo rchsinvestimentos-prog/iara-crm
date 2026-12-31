@@ -19,7 +19,9 @@ const nextConfig: NextConfig = {
       {
         source: '/(.*)',
         headers: [
-          { key: 'X-Frame-Options', value: 'DENY' },
+          // Ninguém põe a IARA num quadro. As telas da clínica trocam esta linha pela lista de IARA_PODE_ABRIR_EM no
+          // middleware.ts: aqui o valor ficaria preso na montagem.
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-XSS-Protection', value: '1; mode=block' },

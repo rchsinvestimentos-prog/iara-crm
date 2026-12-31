@@ -30,18 +30,18 @@ export default function CertificadoAssinatura({ ficha, onClose }: CertificadoAss
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in p-4 print:p-0 print:bg-white print:block">
-            <div className="bg-white dark:bg-[#0B0F19] print:dark:bg-white text-petroleo dark:text-gray-200 print:text-black w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl relative border dark:border-white/10 print:border-none print:shadow-none print:max-w-none print:max-h-none flex flex-col">
+            <div className="bg-white dark:bg-escuro print:dark:bg-white text-principal dark:text-gray-200 print:text-black w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl relative border dark:border-white/10 print:border-none print:shadow-none print:max-w-none print:max-h-none flex flex-col">
                 
                 {/* Header Actions (hidden on print) */}
-                <div className="sticky top-0 bg-white/90 dark:bg-[#0B0F19]/90 backdrop-blur-md p-4 border-b dark:border-white/10 flex justify-between items-center print:hidden z-10 rounded-t-2xl">
+                <div className="sticky top-0 bg-white/90 dark:bg-escuro/90 backdrop-blur-md p-4 border-b dark:border-white/10 flex justify-between items-center print:hidden z-10 rounded-t-2xl">
                     <h2 className="font-bold flex items-center gap-2">
-                        <FileText className="text-terracota" /> Ficha de Anamnese
+                        <FileText className="text-destaque-texto" /> Ficha de Anamnese
                     </h2>
                     <div className="flex items-center gap-2">
                         <button onClick={handlePrint} className="btn-secondary py-1 px-3 text-xs flex items-center gap-2">
                             <Printer size={14} /> Imprimir / PDF
                         </button>
-                        <button onClick={onClose} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-white/5 text-gray-500 transition-colors">
+                        <button onClick={onClose} className="p-1 rounded hover:bg-suave-2 dark:hover:bg-white/5 text-apagado transition-colors">
                             <X size={20} />
                         </button>
                     </div>
@@ -51,7 +51,7 @@ export default function CertificadoAssinatura({ ficha, onClose }: CertificadoAss
                 <div className="p-8 space-y-8 print:p-0">
                     <div className="text-center space-y-2 border-b pb-6 dark:border-white/10">
                         <h1 className="text-2xl font-bold uppercase tracking-wider">{ficha.titulo}</h1>
-                        <p className="text-sm text-gray-500 print:text-gray-700">Preenchido em: {horaNoFuso(ficha.dataAssinatura, fuso)}</p>
+                        <p className="text-sm text-apagado print:text-principal">Preenchido em: {horaNoFuso(ficha.dataAssinatura, fuso)}</p>
                     </div>
 
                     {/* Respostas da Ficha */}
@@ -65,27 +65,27 @@ export default function CertificadoAssinatura({ ficha, onClose }: CertificadoAss
                     </div>
 
                     {/* Certificado de Assinatura Eletrônica */}
-                    <div className="mt-12 border-2 border-[#D99773] rounded-2xl p-6 relative bg-orange-50/30 dark:bg-[#D99773]/5 print:bg-white break-inside-avoid">
-                        <div className="absolute -top-3 left-6 bg-white dark:bg-[#0B0F19] print:bg-white px-2 flex items-center gap-1 text-[#D99773] font-bold text-sm">
+                    <div className="mt-12 border-2 border-destaque rounded-2xl p-6 relative bg-orange-50/30 dark:bg-destaque/5 print:bg-white break-inside-avoid">
+                        <div className="absolute -top-3 left-6 bg-white dark:bg-escuro print:bg-white px-2 flex items-center gap-1 text-destaque-texto font-bold text-sm">
                             <ShieldCheck size={16} /> Certificado de Validade Jurídica
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-2">
                             <div className="space-y-3 text-xs text-gray-600 dark:text-gray-400 print:text-gray-800">
                                 <div>
-                                    <span className="font-bold block text-petroleo dark:text-gray-200 print:text-black">Data e Hora da Assinatura:</span>
+                                    <span className="font-bold block text-principal dark:text-gray-200 print:text-black">Data e Hora da Assinatura:</span>
                                     {horaNoFuso(ficha.dataAssinatura, fuso)}
                                 </div>
                                 <div>
-                                    <span className="font-bold block text-petroleo dark:text-gray-200 print:text-black">Endereço IP de Origem:</span>
+                                    <span className="font-bold block text-principal dark:text-gray-200 print:text-black">Endereço IP de Origem:</span>
                                     {ficha.ipOrigem}
                                 </div>
                                 <div>
-                                    <span className="font-bold block text-petroleo dark:text-gray-200 print:text-black">Dispositivo (User Agent):</span>
+                                    <span className="font-bold block text-principal dark:text-gray-200 print:text-black">Dispositivo (User Agent):</span>
                                     <span className="break-words">{ficha.userAgent}</span>
                                 </div>
                                 <div>
-                                    <span className="font-bold block text-petroleo dark:text-gray-200 print:text-black">Hash de Integridade (SHA-256):</span>
+                                    <span className="font-bold block text-principal dark:text-gray-200 print:text-black">Hash de Integridade (SHA-256):</span>
                                     <span className="font-mono text-[10px] break-all bg-gray-100 dark:bg-black/50 print:bg-gray-100 p-1 rounded inline-block mt-1">
                                         {ficha.hashIntegridade}
                                     </span>
@@ -95,18 +95,18 @@ export default function CertificadoAssinatura({ ficha, onClose }: CertificadoAss
                             <div className="flex flex-col sm:flex-row items-center justify-around gap-6 border-l dark:border-white/10 print:border-gray-200 pl-6 w-full">
                                 {ficha.selfiePng && (
                                     <div className="flex flex-col items-center">
-                                        <span className="font-bold text-xs mb-2 text-petroleo dark:text-gray-200 print:text-black">Foto do Paciente (Selfie)</span>
-                                        <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#D99773] shadow-md flex items-center justify-center bg-gray-100">
+                                        <span className="font-bold text-xs mb-2 text-principal dark:text-gray-200 print:text-black">Foto do Paciente (Selfie)</span>
+                                        <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-destaque shadow-md flex items-center justify-center bg-suave-2">
                                             <img src={ficha.selfiePng} alt="Selfie de confirmação" className="w-full h-full object-cover" />
                                         </div>
                                     </div>
                                 )}
                                 <div className="flex flex-col items-center">
-                                    <span className="font-bold text-xs mb-2 text-petroleo dark:text-gray-200 print:text-black">Assinatura Digital</span>
+                                    <span className="font-bold text-xs mb-2 text-principal dark:text-gray-200 print:text-black">Assinatura Digital</span>
                                     {ficha.assinaturaPng ? (
                                         <img src={ficha.assinaturaPng} alt="Assinatura" className="max-h-20 object-contain filter dark:invert print:invert-0" />
                                     ) : (
-                                        <div className="h-20 flex items-center justify-center text-gray-400 italic text-xs">Sem rubrica</div>
+                                        <div className="h-20 flex items-center justify-center text-apagado italic text-xs">Sem rubrica</div>
                                     )}
                                     <div className="mt-2 max-w-[170px]"><ConferenciaDaFicha fichaId={ficha.id} /></div>
                                 </div>

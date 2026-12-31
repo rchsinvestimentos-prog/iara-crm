@@ -15,20 +15,20 @@ export default function StatsCard({ title, value, icon, change, changeType = 'ne
     const changeColor = {
         up: 'text-green-600 bg-green-50',
         down: 'text-red-600 bg-red-50',
-        neutral: 'text-acinzentado bg-gray-50',
+        neutral: 'text-secundario bg-suave',
     }
 
     return (
         <div className="glass-card p-6 flex flex-col gap-3">
             <div className="flex items-center justify-between">
-                <span className="text-sm text-acinzentado font-medium">{title}</span>
-                <div className="w-10 h-10 rounded-xl bg-glacial flex items-center justify-center text-terracota">
+                <span className="text-sm text-secundario font-medium">{title}</span>
+                <div className="w-10 h-10 rounded-xl bg-suave flex items-center justify-center text-destaque-texto">
                     {icon}
                 </div>
             </div>
 
             <div className="flex items-end gap-2">
-                <span className="text-3xl font-bold text-petroleo">{value}</span>
+                <span className="text-3xl font-bold text-principal">{value}</span>
                 {change && (
                     <span className={`text-xs font-semibold px-2 py-1 rounded-full ${changeColor[changeType]}`}>
                         {change}
@@ -37,7 +37,7 @@ export default function StatsCard({ title, value, icon, change, changeType = 'ne
             </div>
 
             {subtitle && (
-                <span className="text-xs text-acinzentado">{subtitle}</span>
+                <span className="text-xs text-secundario">{subtitle}</span>
             )}
         </div>
     )

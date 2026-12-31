@@ -94,15 +94,18 @@ function base64url(buf: Buffer | string): string {
     return Buffer.from(buf).toString('base64url')
 }
 
+/** `origem`: o endereço da IARA de onde a pessoa saiu, quando não é o principal (ver lib/enderecos.ts). */
+export type DadosDoStateDaMeta = { clinicaId: number; origem?: string }
+
 /** state = dados (base64url) + "." + assinatura. Vale 30 minutos. */
-export function assinarState(dados: { clinicaId: number }): string {
+export function assinarState(dados: DadosDoStateDaMeta): string {
     const corpo = base64url(JSON.stringify({ ...dados, exp: Date.now() + VALIDADE_DO_STATE_MS, n: randomBytes(8).toString('hex') }))
     const assinatura = base64url(createHmac('sha256', segredoDoState()).update(corpo).digest())
     return `${corpo}.${assinatura}`
 }
 
 /** Devolve os dados do state, ou null se a assinatura não bate ou venceu. */
-export function lerState(state: string | null): { clinicaId: number } | null {
+export function lerState(state: string | null): DadosDoStateDaMeta | null {
     if (!state) return null
     const [corpo, assinatura] = state.split('.')
     if (!corpo || !assinatura) return null
@@ -112,7 +115,8 @@ export function lerState(state: string | null): { clinicaId: number } | null {
         const dados = JSON.parse(Buffer.from(corpo, 'base64url').toString())
         if (typeof dados.exp !== 'number' || dados.exp < Date.now()) return null
         const clinicaId = Number(dados.clinicaId)
-        return Number.isInteger(clinicaId) && clinicaId > 0 ? { clinicaId } : null
+        if (!Number.isInteger(clinicaId) || clinicaId <= 0) return null
+        return { clinicaId, origem: typeof dados.origem === 'string' ? dados.origem : undefined }
     } catch {
         return null
     }

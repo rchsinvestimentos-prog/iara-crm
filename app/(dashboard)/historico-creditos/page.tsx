@@ -29,10 +29,10 @@ export default function HistoricoPage() {
     }, [])
 
     const getIcon = (type: string) => {
-        if (type === 'audio') return <Mic size={13} className="text-purple-400" />
+        if (type === 'audio') return <Mic size={13} className="text-segunda-texto" />
         if (type === 'image') return <Image size={13} className="text-blue-400" />
         if (type === 'purchase') return <CreditCard size={13} className="text-green-400" />
-        return <MessageSquare size={13} className="text-[#D99773]" />
+        return <MessageSquare size={13} className="text-destaque-texto" />
     }
 
     const cardStyle = { backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }
@@ -65,7 +65,7 @@ export default function HistoricoPage() {
                 <Link
                     href="/plano"
                     className="px-4 py-2 rounded-xl text-[12px] font-semibold transition-all hover:scale-105"
-                    style={{ background: 'linear-gradient(135deg, #D99773, #C17A50)', color: 'white' }}
+                    style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))', color: 'white' }}
                 >
                     Recarregar
                 </Link>
@@ -91,7 +91,7 @@ export default function HistoricoPage() {
             <div className="rounded-2xl overflow-hidden" style={cardStyle}>
                 {loading ? (
                     <div className="flex items-center justify-center py-16">
-                        <div className="w-5 h-5 rounded-full border-2 border-[#D99773] border-t-transparent animate-spin" />
+                        <div className="w-5 h-5 rounded-full border-2 border-destaque border-t-transparent animate-spin" />
                     </div>
                 ) : events.length === 0 ? (
                     <div className="text-center py-16">

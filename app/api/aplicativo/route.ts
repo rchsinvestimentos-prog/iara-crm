@@ -2,16 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { configDoAplicativo, corDoAplicativo, fazEsteProcedimento, guardarConfigAplicativo, lerConfigAplicativo } from '@/lib/aplicativo'
 import { MAX_LEGENDA, normalizarTrabalhos } from '@/lib/aplicativo-trabalhos'
-import { comoLink, donaDaClinica } from '@/lib/aplicativo-painel'
+import { comoLink, donaDaClinica, linkDe } from '@/lib/aplicativo-painel'
 import { traducoesDe } from '@/lib/lingua'
 import { juntarTraducoes } from '@/lib/traducoes'
 import { diaNoFuso, fusoValido } from '@/lib/agenda/calculo'
 
 // Controle do aplicativo da paciente. Única rota que grava os campos
 // noAplicativo, experiencia, atendimento, cuidadosAntes e trabalhos.
-
-const linkDe = (p: { linkConfig: unknown; linkAgendamento: string | null }) =>
-    ((p.linkConfig as { slug?: string } | null)?.slug || p.linkAgendamento || '').trim()
 
 /** null = o texto guardado não abre: melhor recusar do que gravar por cima. */
 function lerFuncionalidades(bruto: string | null): Record<string, unknown> | null {

@@ -6,6 +6,7 @@ import {
     BookOpen, DollarSign, Users as UsersIcon, ExternalLink,
     ChevronDown, ChevronUp, Monitor, MapPin
 } from 'lucide-react'
+import { confirmar } from '@/lib/dentro'
 
 interface Curso {
     id: string
@@ -92,20 +93,20 @@ export default function MeusCursosPage() {
     }
 
     const handleDelete = async (id: string) => {
-        if (!confirm('Excluir este curso?')) return
+        if (!(await confirmar('Excluir este curso?'))) return
         await fetch(`/api/profissional/cursos?id=${id}`, { method: 'DELETE' })
         load()
     }
 
     const filtered = cursos.filter(c => c.modalidade === tab)
 
-    if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="animate-spin text-[#D99773]" size={24} /></div>
+    if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="animate-spin text-destaque-texto" size={24} /></div>
 
     return (
         <div className="max-w-3xl mx-auto p-6">
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
-                    <BookOpen size={28} className="text-[#D99773]" />
+                    <BookOpen size={28} className="text-destaque-texto" />
                     <div>
                         <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Meus Cursos</h1>
                         <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{cursos.length} curso{cursos.length !== 1 ? 's' : ''}</p>
@@ -123,7 +124,7 @@ export default function MeusCursosPage() {
                 <button onClick={() => setTab('presencial')}
                     className="px-4 py-2 text-sm font-medium rounded-lg transition-all"
                     style={tab === 'presencial'
-                        ? { backgroundColor: 'rgba(217,151,115,0.15)', color: '#D99773' }
+                        ? { backgroundColor: 'color-mix(in srgb, var(--destaque) 15%, transparent)', color: 'var(--destaque-texto)' }
                         : { color: 'var(--text-muted)' }
                     }>
                     <MapPin size={14} className="inline mr-1" /> Presenciais ({cursos.filter(c => c.modalidade === 'presencial').length})
@@ -131,7 +132,7 @@ export default function MeusCursosPage() {
                 <button onClick={() => setTab('online')}
                     className="px-4 py-2 text-sm font-medium rounded-lg transition-all"
                     style={tab === 'online'
-                        ? { backgroundColor: 'rgba(217,151,115,0.15)', color: '#D99773' }
+                        ? { backgroundColor: 'color-mix(in srgb, var(--destaque) 15%, transparent)', color: 'var(--destaque-texto)' }
                         : { color: 'var(--text-muted)' }
                     }>
                     <Monitor size={14} className="inline mr-1" /> Online ({cursos.filter(c => c.modalidade === 'online').length})
@@ -211,8 +212,8 @@ export default function MeusCursosPage() {
                         <div key={c.id} className="glass-card overflow-hidden">
                             <div className="flex items-center justify-between p-4 cursor-pointer" onClick={() => setExpandedId(expandedId === c.id ? null : c.id)}>
                                 <div className="flex items-center gap-3 flex-1 min-w-0">
-                                    <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: c.modalidade === 'online' ? 'rgba(96,165,250,0.1)' : 'rgba(217,151,115,0.1)' }}>
-                                        {c.modalidade === 'online' ? <Monitor size={18} className="text-blue-400" /> : <MapPin size={18} className="text-[#D99773]" />}
+                                    <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: c.modalidade === 'online' ? 'rgba(96,165,250,0.1)' : 'color-mix(in srgb, var(--destaque) 10%, transparent)' }}>
+                                        {c.modalidade === 'online' ? <Monitor size={18} className="text-blue-400" /> : <MapPin size={18} className="text-destaque-texto" />}
                                     </div>
                                     <div className="min-w-0">
                                         <h3 className="font-medium text-sm truncate" style={{ color: 'var(--text-primary)' }}>{c.nome}</h3>
@@ -237,7 +238,7 @@ export default function MeusCursosPage() {
                                 <div className="px-4 pb-4 pt-0 text-sm space-y-2" style={{ borderTop: '1px solid var(--border-default)', color: 'var(--text-secondary)' }}>
                                     {c.descricao && <div className="pt-3"><span className="text-xs font-semibold uppercase" style={{ color: 'var(--text-muted)' }}>Descrição</span><p className="mt-1">{c.descricao}</p></div>}
                                     {c.link && (
-                                        <a href={c.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#D99773] text-xs hover:underline">
+                                        <a href={c.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-destaque-texto text-xs hover:underline">
                                             <ExternalLink size={12} /> Acessar link
                                         </a>
                                     )}

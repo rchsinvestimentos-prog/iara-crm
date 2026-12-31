@@ -131,10 +131,10 @@ export default function Dashboard() {
     }, [])
 
     const kpis = [
-        { label: 'Mensagens', valor: stats?.mensagensHoje ?? 0, sub: 'hoje', icon: MessageSquare, color: '#D99773' },
-        { label: 'Leads', valor: stats?.totalConversas ?? 0, sub: 'total', icon: Users, color: '#8B5CF6' },
-        { label: 'Agendamentos', valor: stats?.agendamentosHoje ?? 0, sub: 'próximos', icon: Calendar, color: '#06D6A0' },
-        { label: 'Créditos', valor: stats?.creditosRestantes ?? 0, sub: 'restantes', icon: TrendingUp, color: '#3B82F6' },
+        { label: 'Mensagens', valor: stats?.mensagensHoje ?? 0, sub: 'hoje', icon: MessageSquare, color: 'var(--destaque-texto)' },
+        { label: 'Leads', valor: stats?.totalConversas ?? 0, sub: 'total', icon: Users, color: 'var(--segunda-texto)' },
+        { label: 'Agendamentos', valor: stats?.agendamentosHoje ?? 0, sub: 'próximos', icon: Calendar, color: 'var(--aviso-verde)' },
+        { label: 'Créditos', valor: stats?.creditosRestantes ?? 0, sub: 'restantes', icon: TrendingUp, color: 'var(--terceira-texto)' },
     ]
 
     const saudacao = () => {
@@ -187,7 +187,7 @@ export default function Dashboard() {
 
             {whatsappConectado === true && !loading && (
                 <div className="flex items-center gap-2 px-3 py-2 rounded-lg animate-fade-in text-[11px]"
-                    style={{ backgroundColor: 'rgba(6, 214, 160, 0.06)', border: '1px solid rgba(6, 214, 160, 0.12)', color: '#06D6A0' }}>
+                    style={{ backgroundColor: 'rgba(6, 214, 160, 0.06)', border: '1px solid rgba(6, 214, 160, 0.12)', color: 'var(--aviso-verde)' }}>
                     <Wifi size={13} /> {t('WhatsApp conectado e ativo')}
                 </div>
             )}
@@ -274,14 +274,14 @@ export default function Dashboard() {
             {/* ROI Hero Section */}
             {stats?.roi && !loading && (stats.roi.contatosMes > 0 || stats.roi.mensagensMes > 0) && (
                 <div className="relative rounded-2xl overflow-hidden animate-fade-in" style={{ animationDelay: '0.05s' }}>
-                    <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgba(217,151,115,0.08) 0%, rgba(15,76,97,0.15) 50%, rgba(139,92,246,0.08) 100%)' }} />
+                    <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--destaque) 8%, transparent) 0%, color-mix(in srgb, var(--forte) 15%, transparent) 50%, color-mix(in srgb, var(--segunda) 8%, transparent) 100%)' }} />
                     <div className="absolute inset-0 backdrop-blur-xl" style={{ backgroundColor: 'var(--bg-card)', opacity: 0.85 }} />
-                    <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: 'linear-gradient(90deg, transparent, #D99773, #8B5CF6, transparent)' }} />
+                    <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: 'linear-gradient(90deg, transparent, var(--destaque-fundo), var(--segunda-fundo), transparent)' }} />
 
                     <div className="relative p-5 sm:p-6">
                         <div className="flex items-center gap-2 mb-4">
-                            <div className="w-8 h-8 rounded-lg bg-[#D99773]/20 flex items-center justify-center">
-                                <Sparkles size={16} className="text-[#D99773]" />
+                            <div className="w-8 h-8 rounded-lg bg-destaque/20 flex items-center justify-center">
+                                <Sparkles size={16} className="text-destaque-texto" />
                             </div>
                             <div>
                                 <h3 className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>
@@ -295,30 +295,30 @@ export default function Dashboard() {
 
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                             {/* Tempo economizado */}
-                            <div className="text-center p-4 rounded-xl" style={{ backgroundColor: 'rgba(217,151,115,0.08)', border: '1px solid rgba(217,151,115,0.15)' }}>
-                                <Clock size={22} className="mx-auto mb-2 text-[#D99773]" strokeWidth={1.5} />
-                                <p className="text-2xl font-bold" style={{ color: '#D99773' }}>{stats.roi.tempoEconomizadoHoras}h</p>
+                            <div className="text-center p-4 rounded-xl" style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 15%, transparent)' }}>
+                                <Clock size={22} className="mx-auto mb-2 text-destaque-texto" strokeWidth={1.5} />
+                                <p className="text-2xl font-bold" style={{ color: 'var(--destaque-texto)' }}>{stats.roi.tempoEconomizadoHoras}h</p>
                                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>{t('Tempo economizado')}</p>
                             </div>
 
                             {/* Faturamento estimado */}
                             <div className="text-center p-4 rounded-xl" style={{ backgroundColor: 'rgba(6,214,160,0.08)', border: '1px solid rgba(6,214,160,0.15)' }}>
                                 <DollarSign size={22} className="mx-auto mb-2 text-[#06D6A0]" strokeWidth={1.5} />
-                                <p className="text-2xl font-bold" style={{ color: '#06D6A0' }}>R$ {stats.roi.faturamentoEstimado.toLocaleString('pt-BR')}</p>
+                                <p className="text-2xl font-bold" style={{ color: 'var(--aviso-verde)' }}>R$ {stats.roi.faturamentoEstimado.toLocaleString('pt-BR')}</p>
                                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>{t('Faturamento estimado')}</p>
                             </div>
 
                             {/* Contatos novos */}
-                            <div className="text-center p-4 rounded-xl" style={{ backgroundColor: 'rgba(139,92,246,0.08)', border: '1px solid rgba(139,92,246,0.15)' }}>
-                                <UserPlus size={22} className="mx-auto mb-2 text-[#8B5CF6]" strokeWidth={1.5} />
-                                <p className="text-2xl font-bold" style={{ color: '#8B5CF6' }}>{stats.roi.contatosMes}</p>
+                            <div className="text-center p-4 rounded-xl" style={{ backgroundColor: 'color-mix(in srgb, var(--segunda) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--segunda) 15%, transparent)' }}>
+                                <UserPlus size={22} className="mx-auto mb-2 text-segunda-texto" strokeWidth={1.5} />
+                                <p className="text-2xl font-bold" style={{ color: 'var(--segunda-texto)' }}>{stats.roi.contatosMes}</p>
                                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>{t('Contatos captados')}</p>
                             </div>
 
                             {/* Agendamentos */}
-                            <div className="text-center p-4 rounded-xl" style={{ backgroundColor: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.15)' }}>
-                                <Target size={22} className="mx-auto mb-2 text-[#3B82F6]" strokeWidth={1.5} />
-                                <p className="text-2xl font-bold" style={{ color: '#3B82F6' }}>{stats.roi.agendamentosMes}</p>
+                            <div className="text-center p-4 rounded-xl" style={{ backgroundColor: 'color-mix(in srgb, var(--terceira) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--terceira) 15%, transparent)' }}>
+                                <Target size={22} className="mx-auto mb-2 text-terceira-texto" strokeWidth={1.5} />
+                                <p className="text-2xl font-bold" style={{ color: 'var(--terceira-texto)' }}>{stats.roi.agendamentosMes}</p>
                                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>{t('Agendamentos no mês')}</p>
                             </div>
                         </div>
@@ -338,7 +338,7 @@ export default function Dashboard() {
                                         width: `${Math.min(stats.roi.percentualCreditos, 100)}%`,
                                         background: stats.roi.percentualCreditos > 80
                                             ? 'linear-gradient(90deg, #EF4444, #F97316)'
-                                            : 'linear-gradient(90deg, #D99773, #8B5CF6)',
+                                            : 'linear-gradient(90deg, var(--destaque-fundo), var(--segunda-fundo))',
                                     }}
                                 />
                             </div>
@@ -363,7 +363,7 @@ export default function Dashboard() {
 
                         <div className="relative">
                             <div className="flex items-center justify-between mb-4">
-                                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: `${k.color}15` }}>
+                                <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: `color-mix(in srgb, ${k.color} 8.2%, transparent)` }}>
                                     <k.icon size={18} style={{ color: k.color }} strokeWidth={1.8} />
                                 </div>
                             </div>
@@ -389,17 +389,17 @@ export default function Dashboard() {
                 <div className="col-span-1 lg:col-span-3 backdrop-blur-xl rounded-2xl overflow-hidden" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                     <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                         <h3 className="text-[13px] font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                            <Calendar size={15} className="text-[#D99773]" strokeWidth={1.8} />
+                            <Calendar size={15} className="text-destaque-texto" strokeWidth={1.8} />
                             {t('Próximos Agendamentos')}
                         </h3>
-                        <Link href="/habilidades/agendamento" className="text-[11px] hover:text-[#D99773] transition-colors flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                        <Link href="/habilidades/agendamento" className="text-[11px] hover:text-destaque-texto transition-colors flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
                             {t('Ver agenda')} <ArrowUpRight size={11} />
                         </Link>
                     </div>
                     <div>
                         {loading ? (
                             <div className="flex items-center justify-center py-12">
-                                <Loader2 size={20} className="animate-spin text-[#D99773]" />
+                                <Loader2 size={20} className="animate-spin text-destaque-texto" />
                             </div>
                         ) : agendamentos.length === 0 ? (
                             <div className="text-center py-12">
@@ -415,7 +415,7 @@ export default function Dashboard() {
                                             <p className="text-lg font-bold leading-none" style={{ color: 'var(--text-primary)' }}>{formatHora(a.data_agendamento, a.horario, locale)}</p>
                                             <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>{isToday(a.data_agendamento) ? t('Hoje') : new Date(a.data_agendamento).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })}</p>
                                         </div>
-                                        <div className="w-px h-8 bg-gradient-to-b from-[#D99773]/30 to-transparent" />
+                                        <div className="w-px h-8 bg-gradient-to-b from-destaque/30 to-transparent" />
                                         <div>
                                             <p className="text-[13px] font-medium" style={{ color: 'var(--text-secondary)' }}>{a.nome_paciente}</p>
                                             <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{a.procedimento}</p>
@@ -434,17 +434,17 @@ export default function Dashboard() {
                 <div className="col-span-1 lg:col-span-2 backdrop-blur-xl rounded-2xl overflow-hidden" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                     <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                         <h3 className="text-[13px] font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                            <MessageSquare size={15} className="text-[#D99773]" strokeWidth={1.8} />
+                            <MessageSquare size={15} className="text-destaque-texto" strokeWidth={1.8} />
                             {t('Conversas')}
                         </h3>
-                        <Link href="/conversas" className="text-[11px] hover:text-[#D99773] transition-colors flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                        <Link href="/conversas" className="text-[11px] hover:text-destaque-texto transition-colors flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
                             {t('Ver todas')} <ArrowUpRight size={11} />
                         </Link>
                     </div>
                     <div>
                         {loading ? (
                             <div className="flex items-center justify-center py-12">
-                                <Loader2 size={20} className="animate-spin text-[#D99773]" />
+                                <Loader2 size={20} className="animate-spin text-destaque-texto" />
                             </div>
                         ) : !stats?.conversasRecentes?.length ? (
                             <div className="text-center py-12">
@@ -455,8 +455,8 @@ export default function Dashboard() {
                         ) : (
                             stats.conversasRecentes.map((c, i) => (
                                 <div key={i} className="flex items-center gap-3 px-5 py-4 transition-all duration-300 cursor-pointer" style={{ borderBottom: i < stats.conversasRecentes.length - 1 ? '1px solid var(--border-subtle)' : 'none' }}>
-                                    <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-[#D99773]/15 border border-[#D99773]/20">
-                                        <span className="text-[10px] font-bold text-[#D99773]">
+                                    <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-destaque/15 border border-destaque/20">
+                                        <span className="text-[10px] font-bold text-destaque-texto">
                                             {c.nome.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
                                         </span>
                                     </div>
@@ -467,7 +467,7 @@ export default function Dashboard() {
                                         </div>
                                         <p className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>{c.ultimaMensagem}</p>
                                     </div>
-                                    <div className="w-2 h-2 rounded-full bg-[#D99773] flex-shrink-0 shadow-[0_0_8px_rgba(217,151,115,0.5)]" />
+                                    <div className="w-2 h-2 rounded-full bg-destaque-fundo flex-shrink-0 shadow-[0_0_8px_color-mix(in_srgb,var(--destaque)_50%,transparent)]" />
                                 </div>
                             ))
                         )}
@@ -476,16 +476,16 @@ export default function Dashboard() {
             </div>
 
             {/* Status IARA */}
-            <div className="relative rounded-2xl overflow-hidden animate-fade-in" style={{ animationDelay: '0.3s' }}>
-                <div className="absolute inset-0 bg-gradient-to-r from-[#0F4C61] via-[#0F4C61]/90 to-[#0F4C61] animate-gradient" />
-                <div className="absolute right-0 top-0 w-48 h-48 bg-[#D99773]/10 rounded-full -translate-y-1/2 translate-x-1/4 blur-2xl" />
-                <div className="absolute left-1/4 bottom-0 w-32 h-32 bg-[#8B5CF6]/10 rounded-full translate-y-1/2 blur-2xl" />
+            <div className="bg-escuro relative rounded-2xl overflow-hidden animate-fade-in" style={{ animationDelay: '0.3s' }}>
+                <div className="absolute inset-0 bg-gradient-to-r from-escuro via-escuro/90 to-escuro animate-gradient" />
+                <div className="absolute right-0 top-0 w-48 h-48 bg-destaque/10 rounded-full -translate-y-1/2 translate-x-1/4 blur-2xl" />
+                <div className="absolute left-1/4 bottom-0 w-32 h-32 bg-segunda/10 rounded-full translate-y-1/2 blur-2xl" />
 
                 <div className="relative p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                         <div className="flex items-center gap-2.5 mb-2">
-                            <div className="w-8 h-8 rounded-lg bg-[#D99773]/20 flex items-center justify-center">
-                                <Sparkles size={16} className="text-[#D99773]" />
+                            <div className="w-8 h-8 rounded-lg bg-destaque/20 flex items-center justify-center">
+                                <Sparkles size={16} className="text-destaque-texto" />
                             </div>
                             <h3 className="text-[14px] font-semibold text-white">
                                 {t('{nome} está ativa', { nome: stats?.nomeIA || 'IARA' })}
@@ -495,22 +495,22 @@ export default function Dashboard() {
                                 <div className="absolute inset-0 w-2 h-2 rounded-full bg-green-400 animate-ping opacity-75" />
                             </div>
                         </div>
-                        <p className="text-[12px] text-white/50 ml-[42px]">{t('Respondendo automaticamente • Plano {n}', { n: stats?.plano ?? 1 })}</p>
+                        <p className="text-[12px] text-apagado ml-[42px]">{t('Respondendo automaticamente • Plano {n}', { n: stats?.plano ?? 1 })}</p>
                     </div>
                     <div className="flex items-center gap-4 sm:gap-8 ml-0 sm:ml-0">
                         <div className="text-center">
                             <p className="text-xl font-bold text-white">24/7</p>
-                            <p className="text-[10px] text-white/40 mt-0.5">{t('Online')}</p>
+                            <p className="text-[10px] text-apagado mt-0.5">{t('Online')}</p>
                         </div>
                         <div className="w-px h-8 bg-white/10" />
                         <div className="text-center">
                             <p className="text-xl font-bold text-white">{stats?.mensagensHoje ?? '—'}</p>
-                            <p className="text-[10px] text-white/40 mt-0.5">{t('Msgs hoje')}</p>
+                            <p className="text-[10px] text-apagado mt-0.5">{t('Msgs hoje')}</p>
                         </div>
                         <div className="w-px h-8 bg-white/10" />
                         <div className="text-center">
                             <p className="text-xl font-bold text-[#06D6A0]">{stats?.creditosRestantes ?? '—'}</p>
-                            <p className="text-[10px] text-white/40 mt-0.5">{t('Créditos')}</p>
+                            <p className="text-[10px] text-apagado mt-0.5">{t('Créditos')}</p>
                         </div>
                     </div>
                 </div>

@@ -64,7 +64,7 @@ export default function BotaoGravarAudio({ onTexto, disabled }: { onTexto: (text
 
     if (estado === 'transcrevendo') {
         return (
-            <button type="button" disabled className="px-2 py-1 rounded-lg border text-[9px] font-bold flex items-center gap-1 text-gray-500">
+            <button type="button" disabled className="px-2 py-1 rounded-lg border text-[9px] font-bold flex items-center gap-1 text-apagado">
                 <Loader2 size={10} className="animate-spin" /> Entendendo o áudio...
             </button>
         )

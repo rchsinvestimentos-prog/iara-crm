@@ -105,10 +105,10 @@ export default function IndicacoesPage() {
                     {/* Cards de resumo */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 animate-fade-in" style={{ animationDelay: '0.05s' }}>
                         {[
-                            { label: 'Indicadas', valor: dados.totalIndicadas, icon: Users, color: '#8B5CF6' },
-                            { label: 'Ativas', valor: dados.indicadasAtivas, icon: ArrowUpRight, color: '#06D6A0' },
-                            { label: 'Comissão/mês', valor: `R$ ${dados.comissaoMensal}`, icon: DollarSign, color: '#D99773' },
-                            { label: 'Saldo disponível', valor: `R$ ${dados.saldoDisponivel}`, icon: Banknote, color: '#3B82F6' },
+                            { label: 'Indicadas', valor: dados.totalIndicadas, icon: Users, color: 'var(--segunda-texto)' },
+                            { label: 'Ativas', valor: dados.indicadasAtivas, icon: ArrowUpRight, color: 'var(--aviso-verde)' },
+                            { label: 'Comissão/mês', valor: `R$ ${dados.comissaoMensal}`, icon: DollarSign, color: 'var(--destaque-texto)' },
+                            { label: 'Saldo disponível', valor: `R$ ${dados.saldoDisponivel}`, icon: Banknote, color: 'var(--terceira-texto)' },
                         ].map((c, i) => (
                             <div key={i} className="glass-card p-4 text-center">
                                 <c.icon size={20} className="mx-auto mb-2" style={{ color: c.color }} />
@@ -152,7 +152,7 @@ export default function IndicacoesPage() {
                                 <button
                                     onClick={() => setShowSaque(true)}
                                     className="w-full flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-[13px] font-semibold transition-all hover:scale-[1.01]"
-                                    style={{ background: 'linear-gradient(135deg, #3B82F6, #2563EB)', color: 'white' }}
+                                    style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))', color: 'white' }}
                                 >
                                     <Banknote size={16} /> Solicitar Saque (R$ {dados.saldoDisponivel} disponível)
                                 </button>
@@ -183,7 +183,7 @@ export default function IndicacoesPage() {
                                             onClick={solicitarSaque}
                                             disabled={sacando || !valorSaque || !pix.trim()}
                                             className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[12px] font-semibold disabled:opacity-40"
-                                            style={{ background: 'linear-gradient(135deg, #3B82F6, #2563EB)', color: 'white' }}
+                                            style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))', color: 'white' }}
                                         >
                                             {sacando ? <Loader2 size={13} className="animate-spin" /> : <Banknote size={13} />}
                                             {sacando ? 'Processando...' : 'Confirmar Saque'}

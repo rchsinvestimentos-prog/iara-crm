@@ -16,6 +16,7 @@ import {
     Stethoscope, Plus, ClipboardList, Eye, Trash2, Edit2, 
     ShieldCheck, X, Save, Send, Copy, Check, MessageSquare, Download
 } from 'lucide-react'
+import { confirmar } from '@/lib/dentro'
 
 interface Pergunta {
     id: string
@@ -204,7 +205,7 @@ export default function AnamnesePage() {
     }
 
     const handleDeleteModel = async (id: string) => {
-        if (!confirm('Deseja realmente excluir este modelo de ficha?')) return
+        if (!(await confirmar('Deseja realmente excluir este modelo de ficha?'))) return
         try {
             const res = await fetch(`/api/anamnese?id=${id}`, { method: 'DELETE' })
             if (res.ok) loadData()
@@ -433,7 +434,7 @@ export default function AnamnesePage() {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                        <Stethoscope style={{ color: '#D99773' }} />
+                        <Stethoscope style={{ color: 'var(--destaque-texto)' }} />
                         Fichas de Anamnese 🩺
                     </h1>
                     <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
@@ -447,7 +448,7 @@ export default function AnamnesePage() {
 
             {loading ? (
                 <div className="flex flex-col items-center justify-center py-16">
-                    <div className="w-10 h-10 border-4 border-t-transparent rounded-full animate-spin mb-4" style={{ borderColor: 'rgba(217,151,115,0.3)', borderTopColor: 'transparent' }} />
+                    <div className="w-10 h-10 border-4 border-t-transparent rounded-full animate-spin mb-4" style={{ borderColor: 'color-mix(in srgb, var(--destaque) 30%, transparent)', borderTopColor: 'transparent' }} />
                     <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Carregando fichas e histórico...</p>
                 </div>
             ) : (
@@ -456,7 +457,7 @@ export default function AnamnesePage() {
                     <div className="lg:col-span-2 space-y-6">
                         {/* Modelos */}
                         <div className="flex items-center gap-2">
-                            <ClipboardList size={16} style={{ color: '#D99773' }} />
+                            <ClipboardList size={16} style={{ color: 'var(--destaque-texto)' }} />
                             <h2 className="font-bold text-sm" style={{ color: 'var(--text-primary)' }}>
                                 Modelos Ativos de Fichas ({modelos.length})
                             </h2>
@@ -483,7 +484,7 @@ export default function AnamnesePage() {
                                     >
                                         {/* Glow line on hover */}
                                         <div className="absolute top-0 left-0 right-0 h-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-500"
-                                            style={{ background: 'linear-gradient(90deg, transparent, #D99773, transparent)' }} />
+                                            style={{ background: 'linear-gradient(90deg, transparent, var(--destaque-fundo), transparent)' }} />
 
                                         <div>
                                             <div className="flex justify-between items-start mb-2">
@@ -491,7 +492,7 @@ export default function AnamnesePage() {
                                                     {m.titulo}
                                                 </h3>
                                                 <span className="text-[10px] font-semibold px-2.5 py-1 rounded-lg"
-                                                    style={{ backgroundColor: 'rgba(6,214,160,0.1)', color: '#06D6A0' }}>
+                                                    style={{ backgroundColor: 'rgba(6,214,160,0.1)', color: 'var(--aviso-verde)' }}>
                                                     Ativo
                                                 </span>
                                             </div>
@@ -509,7 +510,7 @@ export default function AnamnesePage() {
                                                         return p ? (
                                                             <span key={pid}
                                                                 className="px-2 py-0.5 rounded-lg text-[9px] font-semibold"
-                                                                style={{ backgroundColor: 'rgba(217,151,115,0.12)', color: '#D99773' }}>
+                                                                style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 12%, transparent)', color: 'var(--destaque-texto)' }}>
                                                                 {p.nome}
                                                             </span>
                                                         ) : null
@@ -522,7 +523,7 @@ export default function AnamnesePage() {
                                             <button
                                                 onClick={() => handleOpenSend(m)}
                                                 className="p-2 rounded-lg transition-all cursor-pointer hover:opacity-85"
-                                                style={{ backgroundColor: 'rgba(217,151,115,0.12)', color: '#D99773' }}
+                                                style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 12%, transparent)', color: 'var(--destaque-texto)' }}
                                                 title="Enviar Ficha de Anamnese"
                                             >
                                                 <Send size={13} />
@@ -538,7 +539,7 @@ export default function AnamnesePage() {
                                             <button
                                                 onClick={() => handleDeleteModel(m.id)}
                                                 className="p-2 rounded-lg transition-all cursor-pointer hover:opacity-85"
-                                                style={{ backgroundColor: 'rgba(239,68,68,0.07)', color: '#EF4444' }}
+                                                style={{ backgroundColor: 'rgba(239,68,68,0.07)', color: 'var(--aviso-vermelho)' }}
                                                 title="Excluir"
                                             >
                                                 <Trash2 size={13} />
@@ -561,7 +562,7 @@ export default function AnamnesePage() {
                                 {fichas.length > 0 && (
                                     <button
                                         onClick={handleExportCSV}
-                                        className="py-1.5 px-3 rounded-lg text-[10px] font-semibold flex items-center gap-1.5 transition-all hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer border dark:border-white/10"
+                                        className="py-1.5 px-3 rounded-lg text-[10px] font-semibold flex items-center gap-1.5 transition-all hover:bg-suave-2 dark:hover:bg-white/5 cursor-pointer border dark:border-white/10"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
                                         <Download size={12} /> Exportar Backup (CSV)
@@ -605,7 +606,7 @@ export default function AnamnesePage() {
                                                         <td className="p-3" style={{ color: 'var(--text-muted)' }}>{new Date(f.dataAssinatura).toLocaleDateString('pt-BR')}</td>
                                                         <td className="p-3">
                                                             <span className="text-[9px] font-semibold px-2.5 py-1 rounded-lg"
-                                                                style={{ backgroundColor: 'rgba(6,214,160,0.1)', color: '#06D6A0' }}>
+                                                                style={{ backgroundColor: 'rgba(6,214,160,0.1)', color: 'var(--aviso-verde)' }}>
                                                                 Assinado ✓
                                                             </span>
                                                         </td>
@@ -613,7 +614,7 @@ export default function AnamnesePage() {
                                                             <button
                                                                 onClick={() => setViewFicha(f)}
                                                                 className="px-2.5 py-1.5 rounded-lg text-[10px] font-medium inline-flex items-center gap-1 transition-all"
-                                                                style={{ backgroundColor: 'rgba(217,151,115,0.1)', color: '#D99773' }}
+                                                                style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 10%, transparent)', color: 'var(--destaque-texto)' }}
                                                             >
                                                                 <Eye size={11} /> Ver
                                                             </button>
@@ -633,11 +634,11 @@ export default function AnamnesePage() {
                         <div className="relative rounded-2xl overflow-hidden" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                             {/* Glow top line */}
                             <div className="absolute top-0 left-0 right-0 h-[2px]"
-                                style={{ background: 'linear-gradient(90deg, transparent, #D99773, #8B5CF6, transparent)' }} />
+                                style={{ background: 'linear-gradient(90deg, transparent, var(--destaque-fundo), var(--segunda-fundo), transparent)' }} />
 
                             <div className="p-6">
                                 <h3 className="font-bold text-sm flex items-center gap-1.5 mb-3" style={{ color: 'var(--text-primary)' }}>
-                                    <ShieldCheck size={16} style={{ color: '#D99773' }} /> Validado Juridicamente
+                                    <ShieldCheck size={16} style={{ color: 'var(--destaque-texto)' }} /> Validado Juridicamente
                                 </h3>
                                 <p className="text-[11px] leading-relaxed mb-4" style={{ color: 'var(--text-muted)' }}>
                                     Cada formulário respondido e assinado digitalmente gera uma trilha criptográfica inalterável. Armazenamos IP de preenchimento, User-Agent, carimbo UTC e geramos hash <strong>SHA-256</strong> individual.
@@ -654,11 +655,11 @@ export default function AnamnesePage() {
                         {/* Mini stats */}
                         <div className="grid grid-cols-2 gap-3">
                             <div className="rounded-2xl p-4 text-center" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
-                                <p className="text-2xl font-bold" style={{ color: '#D99773' }}>{modelos.length}</p>
+                                <p className="text-2xl font-bold" style={{ color: 'var(--destaque-texto)' }}>{modelos.length}</p>
                                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>Modelos</p>
                             </div>
                             <div className="rounded-2xl p-4 text-center" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
-                                <p className="text-2xl font-bold" style={{ color: '#06D6A0' }}>{fichas.length}</p>
+                                <p className="text-2xl font-bold" style={{ color: 'var(--aviso-verde)' }}>{fichas.length}</p>
                                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>Assinadas</p>
                             </div>
                         </div>
@@ -674,7 +675,7 @@ export default function AnamnesePage() {
                         {/* Header modal */}
                         <div className="flex justify-between items-center p-6" style={{ borderBottom: '1px solid var(--border-default)' }}>
                             <h2 className="font-bold text-sm flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
-                                <ClipboardList size={16} style={{ color: '#D99773' }} />
+                                <ClipboardList size={16} style={{ color: 'var(--destaque-texto)' }} />
                                 {editingModel ? 'Editar Modelo de Anamnese' : 'Novo Modelo de Anamnese'}
                             </h2>
                             <button onClick={() => setModalOpen(false)} className="p-1.5 rounded-lg transition-all"
@@ -723,8 +724,8 @@ export default function AnamnesePage() {
                                                     onClick={() => handleProcToggle(p.id)}
                                                     className="px-3 py-1.5 rounded-lg text-[10px] font-semibold border cursor-pointer transition-all"
                                                     style={isSelected ? {
-                                                        backgroundColor: '#D99773',
-                                                        borderColor: '#D99773',
+                                                        backgroundColor: 'var(--destaque-fundo)',
+                                                        borderColor: 'var(--destaque)',
                                                         color: '#fff'
                                                     } : {
                                                         backgroundColor: 'var(--bg-input)',
@@ -782,7 +783,7 @@ export default function AnamnesePage() {
                                         type="button"
                                         onClick={handleAddQuestion}
                                         className="text-[10px] font-semibold flex items-center gap-1 transition-all"
-                                        style={{ color: '#D99773' }}
+                                        style={{ color: 'var(--destaque-texto)' }}
                                     >
                                         <Plus size={12} /> Adicionar Pergunta
                                     </button>
@@ -796,7 +797,7 @@ export default function AnamnesePage() {
                                                 type="button"
                                                 onClick={() => handleRemoveQuestion(q.id)}
                                                 className="absolute top-2 right-2 p-1 rounded transition-all"
-                                                style={{ color: '#EF4444' }}
+                                                style={{ color: 'var(--aviso-vermelho)' }}
                                             >
                                                 <X size={12} />
                                             </button>
@@ -929,9 +930,9 @@ export default function AnamnesePage() {
                                     <h3 className="font-bold mb-2 pb-1" style={{ color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)' }}>
                                         Foto do Paciente (Selfie)
                                     </h3>
-                                    <div className="flex items-center justify-center p-4 rounded-2xl bg-white h-32" style={{ border: '1px solid var(--border-default)' }}>
+                                    <div className="flex items-center justify-center p-4 rounded-2xl bg-cartao h-32" style={{ border: '1px solid var(--border-default)' }}>
                                         {viewFicha.selfiePng ? (
-                                            <div className="w-24 h-24 rounded-full overflow-hidden border border-slate-200">
+                                            <div className="w-24 h-24 rounded-full overflow-hidden border border-linha">
                                                 <img src={viewFicha.selfiePng} alt="Selfie de Validação" className="w-full h-full object-cover" />
                                             </div>
                                         ) : (
@@ -943,7 +944,7 @@ export default function AnamnesePage() {
                                     <h3 className="font-bold mb-2 pb-1" style={{ color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)' }}>
                                         Assinatura do Paciente
                                     </h3>
-                                    <div className="flex items-center justify-center p-4 rounded-2xl bg-white h-32" style={{ border: '1px solid var(--border-default)' }}>
+                                    <div className="flex items-center justify-center p-4 rounded-2xl bg-cartao h-32" style={{ border: '1px solid var(--border-default)' }}>
                                         {viewFicha.assinaturaPng ? (
                                             <img src={viewFicha.assinaturaPng} alt="Assinatura Digital" className="max-h-24 object-contain" />
                                         ) : (
@@ -982,7 +983,7 @@ export default function AnamnesePage() {
                                     </div>
                                     <div className="pt-2" style={{ borderTop: '1px solid var(--border-subtle)' }}>
                                         <p className="mb-1" style={{ color: 'var(--text-muted)' }}>Hash de Integridade Criptográfica (SHA-256):</p>
-                                        <p className="font-mono text-[9px] break-all p-2 rounded-xl" style={{ color: '#D99773', backgroundColor: 'rgba(0,0,0,0.15)', border: '1px solid rgba(217,151,115,0.2)' }}>
+                                        <p className="font-mono text-[9px] break-all p-2 rounded-xl" style={{ color: 'var(--destaque-texto)', backgroundColor: 'rgba(0,0,0,0.15)', border: '1px solid color-mix(in srgb, var(--destaque) 20%, transparent)' }}>
                                             {viewFicha.hashIntegridade}
                                         </p>
                                     </div>
@@ -1008,7 +1009,7 @@ export default function AnamnesePage() {
                         {/* Header */}
                         <div className="flex justify-between items-center p-5" style={{ borderBottom: '1px solid var(--border-default)' }}>
                             <h2 className="font-bold text-sm flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
-                                <MessageSquare size={16} style={{ color: '#D99773' }} />
+                                <MessageSquare size={16} style={{ color: 'var(--destaque-texto)' }} />
                                 Enviar Ficha de Anamnese
                             </h2>
                             <button onClick={() => setSendModalOpen(false)} className="p-1.5 rounded-lg transition-all"
@@ -1036,7 +1037,7 @@ export default function AnamnesePage() {
                                     />
                                     {searchingContatos && (
                                         <div className="absolute right-2 top-2">
-                                            <div className="w-3.5 h-3.5 border-2 border-t-transparent border-[#D99773] rounded-full animate-spin" />
+                                            <div className="w-3.5 h-3.5 border-2 border-t-transparent border-destaque rounded-full animate-spin" />
                                         </div>
                                     )}
                                     
@@ -1048,7 +1049,7 @@ export default function AnamnesePage() {
                                                     key={c.id}
                                                     type="button"
                                                     onClick={() => handleSelectContato(c)}
-                                                    className="w-full text-left p-2.5 hover:bg-slate-100 dark:hover:bg-white/5 border-b last:border-0 dark:border-white/5 text-[10px] block transition-colors cursor-pointer"
+                                                    className="w-full text-left p-2.5 hover:bg-suave-2 dark:hover:bg-white/5 border-b last:border-0 dark:border-white/5 text-[10px] block transition-colors cursor-pointer"
                                                 >
                                                     <span className="font-bold block" style={{ color: 'var(--text-primary)' }}>{c.nome}</span>
                                                     <span style={{ color: 'var(--text-muted)' }}>{c.telefone}</span>
@@ -1060,7 +1061,7 @@ export default function AnamnesePage() {
                             </div>
 
                             {/* Divider */}
-                            <div className="flex items-center gap-2 text-[9px] text-slate-400 my-2 uppercase font-bold tracking-wider">
+                            <div className="flex items-center gap-2 text-[9px] text-apagado my-2 uppercase font-bold tracking-wider">
                                 <div className="flex-1 h-[1px] bg-slate-200 dark:bg-white/10" />
                                 Dados de Envio
                                 <div className="flex-1 h-[1px] bg-slate-200 dark:bg-white/10" />
@@ -1090,7 +1091,7 @@ export default function AnamnesePage() {
                                     <select
                                         value={selectedDdi}
                                         onChange={(e) => setSelectedDdi(e.target.value)}
-                                        className="py-1.5 px-2.5 text-[10px] rounded-xl border focus:outline-none focus:border-[#D99773] cursor-pointer"
+                                        className="py-1.5 px-2.5 text-[10px] rounded-xl border focus:outline-none focus:border-destaque cursor-pointer"
                                         style={{ 
                                             width: '88px',
                                             backgroundColor: 'var(--bg-input)',
@@ -1120,12 +1121,12 @@ export default function AnamnesePage() {
                                         className="input-field flex-1 py-1.5 text-[10px]"
                                     />
                                 </div>
-                                <span className="text-[9px] text-slate-400 mt-1 block">{selectedDdi === '+' ? 'Digite o código do país e o número.' : selectedDdi === '+55' ? 'Digite apenas o DDD e o número (ex: 41991981913).' : 'Digite o número sem o código do país.'}</span>
+                                <span className="text-[9px] text-apagado mt-1 block">{selectedDdi === '+' ? 'Digite o código do país e o número.' : selectedDdi === '+55' ? 'Digite apenas o DDD e o número (ex: 41991981913).' : 'Digite o número sem o código do país.'}</span>
                             </div>
 
                             <div>
                                 <EscolhaDeIdioma valor={sendIdioma} onChange={trocarIdiomaDoEnvio} />
-                                <p className="text-[9px] mt-1 text-slate-400">
+                                <p className="text-[9px] mt-1 text-apagado">
                                     {sendIdioma
                                         ? 'A mensagem e a ficha abrem neste idioma.'
                                         : 'Automático: usa a língua em que ela escreve. Sem conversa ainda, usa a da clínica.'}
@@ -1146,11 +1147,11 @@ export default function AnamnesePage() {
                                 />
                                 {msgEditada && <BotaoTraduzir texto={sendCustomMsg} para={sendIdioma} onTexto={setSendCustomMsg} />}
                                 {!sendIdioma && !msgEditada && (
-                                    <p className="text-[11px] mt-1" style={{ color: '#D99773' }}>
+                                    <p className="text-[11px] mt-1" style={{ color: 'var(--destaque-texto)' }}>
                                         No Automático, este texto pode sair em outra língua, a que ela usa no WhatsApp. Para sair exatamente como está aqui, escolha o idioma acima.
                                     </p>
                                 )}
-                                <p className="text-[9px] mt-1 text-slate-400">
+                                <p className="text-[9px] mt-1 text-apagado">
                                     Mantenha as tags <strong>{'{nome_cliente}'}</strong> e <strong>{'{link_anamnese}'}</strong> para injeção automática de dados.
                                 </p>
                             </div>
@@ -1201,7 +1202,7 @@ export default function AnamnesePage() {
                                 <button
                                     onClick={() => handleSendAction('copy_link')}
                                     disabled={sendLoading}
-                                    className="btn-secondary py-2 px-3 text-[10px] flex items-center gap-1 hover:bg-[#D99773]/10 cursor-pointer"
+                                    className="btn-secondary py-2 px-3 text-[10px] flex items-center gap-1 hover:bg-destaque/10 cursor-pointer"
                                 >
                                     <Copy size={12} /> Copiar Link
                                 </button>

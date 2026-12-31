@@ -52,7 +52,7 @@ interface ProfissionalData {
 
 export default function MeuPerfilPage() {
     return (
-        <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="w-8 h-8 animate-spin text-[#D99773]" /></div>}>
+        <Suspense fallback={<div className="flex items-center justify-center h-screen"><Loader2 className="w-8 h-8 animate-spin text-destaque-texto" /></div>}>
             <MeuPerfilContent />
         </Suspense>
     )
@@ -197,7 +197,7 @@ function MeuPerfilContent() {
 
     if (loading) return (
         <div className="flex items-center justify-center h-screen">
-            <Loader2 className="w-8 h-8 animate-spin text-[#D99773]" />
+            <Loader2 className="w-8 h-8 animate-spin text-destaque-texto" />
         </div>
     )
 
@@ -211,7 +211,7 @@ function MeuPerfilContent() {
         <div className="p-4 md:p-8 max-w-4xl mx-auto space-y-6">
             {/* Header */}
             <div className="flex items-center gap-4 mb-2">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#D99773] to-[#C07A55] flex items-center justify-center shadow-lg shadow-[#D99773]/20">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-destaque-fundo to-destaque-escuro flex items-center justify-center shadow-lg shadow-destaque/20">
                     <User className="w-7 h-7 text-white" />
                 </div>
                 <div>
@@ -233,9 +233,9 @@ function MeuPerfilContent() {
 
             {/* ─── 1. Senha (força no primeiro login) ─── */}
             {(showTermos || !prof.temSenha) && (
-                <div className="rounded-2xl border border-[#D99773]/20 bg-[#D99773]/5 p-6 space-y-4">
+                <div className="rounded-2xl border border-destaque/20 bg-destaque/5 p-6 space-y-4">
                     <div className="flex items-center gap-3">
-                        <Key className="w-5 h-5 text-[#D99773]" />
+                        <Key className="w-5 h-5 text-destaque-texto" />
                         <h2 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
                             {prof.temSenha ? 'Alterar Senha' : '🔑 Crie sua Senha'}
                         </h2>
@@ -274,7 +274,7 @@ function MeuPerfilContent() {
                     {!prof.termosAceitos && (
                         <div className="pt-4 space-y-3" style={{ borderTop: '1px solid var(--border-default)' }}>
                             <div className="flex items-start gap-3">
-                                <FileText className="w-5 h-5 text-[#D99773] mt-0.5" />
+                                <FileText className="w-5 h-5 text-destaque-texto mt-0.5" />
                                 <div className="text-sm space-y-2" style={{ color: 'var(--text-secondary)' }}>
                                     <p className="font-medium" style={{ color: 'var(--text-primary)' }}>Termos de Uso</p>
                                     <p>Ao utilizar o painel, você concorda com os nossos termos de uso e política de privacidade.
@@ -298,7 +298,7 @@ function MeuPerfilContent() {
             <div className="glass-card p-6 space-y-4">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <Shield className="w-5 h-5 text-[#D99773]" />
+                        <Shield className="w-5 h-5 text-destaque-texto" />
                         <h2 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>Pós-Procedimento</h2>
                     </div>
                     {prof.disclaimerPosAceito ? (
@@ -379,7 +379,7 @@ function MeuPerfilContent() {
             {/* ─── 3. Dados do Perfil ─── */}
             <div className="glass-card p-6 space-y-5">
                 <div className="flex items-center gap-3 mb-2">
-                    <Stethoscope className="w-5 h-5 text-[#D99773]" />
+                    <Stethoscope className="w-5 h-5 text-destaque-texto" />
                     <h2 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>Informações Pessoais</h2>
                 </div>
 
@@ -445,7 +445,7 @@ function MeuPerfilContent() {
             {/* ─── 4. Horários ─── */}
             <div className="glass-card p-6 space-y-5">
                 <div className="flex items-center gap-3 mb-2">
-                    <Clock className="w-5 h-5 text-[#D99773]" />
+                    <Clock className="w-5 h-5 text-destaque-texto" />
                     <h2 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>Horários</h2>
                 </div>
 

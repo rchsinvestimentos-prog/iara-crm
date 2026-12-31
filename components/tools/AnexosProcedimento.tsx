@@ -17,6 +17,7 @@ import {
     type TipoAnexo,
 } from '@/lib/anexos-procedimento'
 import { useT } from '@/components/IdiomaProvider'
+import { confirmar } from '@/lib/dentro'
 
 interface AnexoTela {
     id: string
@@ -169,7 +170,7 @@ export default function AnexosProcedimento({ procedimentoId }: { procedimentoId:
     }
 
     const apagar = async (a: AnexoTela) => {
-        if (!confirm(t('Apagar "{arquivo}"? A IARA para de enviar este arquivo.', { arquivo: a.nomeArquivo }))) return
+        if (!(await confirmar(t('Apagar "{arquivo}"? A IARA para de enviar este arquivo.', { arquivo: a.nomeArquivo })))) return
         setApagando(a.id)
         const res = await fetch(`${base}?anexoId=${a.id}`, { method: 'DELETE' }).catch(() => null)
         if (res && res.ok) setAnexos(prev => prev.filter(x => x.id !== a.id))
@@ -194,7 +195,7 @@ export default function AnexosProcedimento({ procedimentoId }: { procedimentoId:
             </p>
 
             {carregando ? (
-                <div className="py-3 flex justify-center"><Loader2 size={14} className="animate-spin text-[#D99773]" /></div>
+                <div className="py-3 flex justify-center"><Loader2 size={14} className="animate-spin text-destaque-texto" /></div>
             ) : falhouCarregar ? (
                 <div className="py-2 flex items-center justify-between gap-2">
                     <p className="text-[10px] text-red-500">{t('Não consegui carregar os anexos deste procedimento.')}</p>
@@ -202,7 +203,7 @@ export default function AnexosProcedimento({ procedimentoId }: { procedimentoId:
                         type="button"
                         onClick={() => setTentativa(n => n + 1)}
                         className="text-[11px] font-medium px-3 py-1.5 rounded-md flex-shrink-0"
-                        style={{ border: '1px solid #D99773', color: '#C07A55' }}
+                        style={{ border: '1px solid var(--destaque)', color: 'var(--destaque-texto)' }}
                     >
                         {t('Tentar de novo')}
                     </button>
@@ -214,8 +215,8 @@ export default function AnexosProcedimento({ procedimentoId }: { procedimentoId:
                         return (
                             <div key={a.id} className="p-2.5 rounded-lg" style={{ border: '1px solid var(--border-default)' }}>
                                 <div className="flex items-center gap-2">
-                                    <span className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgba(217,151,115,0.15)' }}>
-                                        <Icone size={14} className="text-[#D99773]" />
+                                    <span className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 15%, transparent)' }}>
+                                        <Icone size={14} className="text-destaque-texto" />
                                     </span>
                                     <div className="flex-1 min-w-0">
                                         <p className="text-[11px] font-medium truncate" style={{ color: 'var(--text-primary)' }}>{a.nomeArquivo}</p>
@@ -259,8 +260,8 @@ export default function AnexosProcedimento({ procedimentoId }: { procedimentoId:
                                 onDrop={e => { e.preventDefault(); setArrastando(false); escolher(e.dataTransfer.files) }}
                                 className="flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors"
                                 style={{
-                                    border: '1.5px dashed #D99773',
-                                    backgroundColor: arrastando ? 'rgba(217,151,115,0.18)' : 'rgba(217,151,115,0.07)',
+                                    border: '1.5px dashed var(--destaque)',
+                                    backgroundColor: arrastando ? 'color-mix(in srgb, var(--destaque) 18%, transparent)' : 'color-mix(in srgb, var(--destaque) 7%, transparent)',
                                 }}
                             >
                                 <input
@@ -271,11 +272,11 @@ export default function AnexosProcedimento({ procedimentoId }: { procedimentoId:
                                     onChange={e => escolher(e.target.files)}
                                     className="sr-only"
                                 />
-                                <span className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'linear-gradient(135deg, #D99773, #C07A55)' }}>
+                                <span className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}>
                                     <Upload size={16} className="text-white" />
                                 </span>
                                 <span className="min-w-0">
-                                    <span className="block text-[12px] font-semibold truncate" style={{ color: '#C07A55' }}>
+                                    <span className="block text-[12px] font-semibold truncate" style={{ color: 'var(--destaque-texto)' }}>
                                         {arquivos.length === 0
                                             ? t('Clique para escolher os arquivos')
                                             : arquivos.length === 1 ? arquivos[0].name : t('{n} arquivos escolhidos', { n: arquivos.length })}
@@ -310,7 +311,7 @@ export default function AnexosProcedimento({ procedimentoId }: { procedimentoId:
                                 type="button"
                                 onClick={enviar}
                                 disabled={enviando || !arquivos.length}
-                                className="text-[11px] font-medium px-3 py-1.5 bg-[#D99773] text-white rounded-md flex items-center gap-1.5 disabled:opacity-50"
+                                className="text-[11px] font-medium px-3 py-1.5 bg-destaque-fundo text-white rounded-md flex items-center gap-1.5 disabled:opacity-50"
                             >
                                 {enviando ? <Loader2 size={12} className="animate-spin" /> : <Paperclip size={12} />}
                                 {enviando ? (progresso ? t('Enviando {progresso}...', { progresso }) : t('Enviando...')) : arquivos.length > 1 ? t('Anexar {n}', { n: arquivos.length }) : t('Anexar')}

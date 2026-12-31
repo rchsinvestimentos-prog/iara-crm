@@ -60,7 +60,7 @@ export default function SimuladorPage() {
                 </Link>
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#D99773] to-[#0F4C61] flex items-center justify-center shadow-lg shadow-[#D99773]/20">
+                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-destaque-fundo to-forte flex items-center justify-center shadow-lg shadow-destaque/20">
                             <Bot size={22} className="text-white" />
                         </div>
                         <div>
@@ -84,7 +84,7 @@ export default function SimuladorPage() {
 
             {/* Banner modo teste */}
             <div className="flex-none mb-3 flex items-center gap-2 px-4 py-2.5 rounded-xl text-[12px] font-medium animate-fade-in"
-                style={{ backgroundColor: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.2)', color: '#F59E0B' }}>
+                style={{ backgroundColor: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.2)', color: 'var(--aviso-amarelo)' }}>
                 <AlertTriangle size={14} />
                 🧪 Modo Teste — Nada é enviado para clientes reais. Use para testar como sua IARA responde.
             </div>
@@ -108,7 +108,7 @@ export default function SimuladorPage() {
                                 <button
                                     key={q}
                                     onClick={() => { setInput(q); }}
-                                    className="px-3 py-1.5 rounded-full text-[11px] transition-all hover:bg-[#D99773]/15"
+                                    className="px-3 py-1.5 rounded-full text-[11px] transition-all hover:bg-destaque/15"
                                     style={{ border: '1px solid var(--border-default)', color: 'var(--text-muted)' }}
                                 >
                                     {q}
@@ -121,7 +121,7 @@ export default function SimuladorPage() {
                 {msgs.map((m, i) => (
                     <div key={i} className={`flex gap-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                         {m.role === 'assistant' && (
-                            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#D99773] to-[#0F4C61] flex items-center justify-center flex-shrink-0 mt-1">
+                            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-destaque-fundo to-forte flex items-center justify-center flex-shrink-0 mt-1">
                                 <Bot size={14} className="text-white" />
                             </div>
                         )}
@@ -129,7 +129,7 @@ export default function SimuladorPage() {
                             className={`max-w-[75%] rounded-2xl px-4 py-3 text-[13px] leading-relaxed ${m.role === 'user' ? 'rounded-br-md' : 'rounded-bl-md'
                                 }`}
                             style={m.role === 'user' ? {
-                                background: 'linear-gradient(135deg, #D99773, #C07A55)',
+                                background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))',
                                 color: 'white',
                             } : {
                                 backgroundColor: 'var(--bg-surface)',
@@ -140,8 +140,8 @@ export default function SimuladorPage() {
                             {m.content}
                         </div>
                         {m.role === 'user' && (
-                            <div className="w-8 h-8 rounded-xl bg-[#8B5CF6]/15 flex items-center justify-center flex-shrink-0 mt-1">
-                                <User size={14} className="text-[#8B5CF6]" />
+                            <div className="w-8 h-8 rounded-xl bg-segunda/15 flex items-center justify-center flex-shrink-0 mt-1">
+                                <User size={14} className="text-segunda-texto" />
                             </div>
                         )}
                     </div>
@@ -149,11 +149,11 @@ export default function SimuladorPage() {
 
                 {loading && (
                     <div className="flex gap-3 justify-start">
-                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#D99773] to-[#0F4C61] flex items-center justify-center flex-shrink-0">
+                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-destaque-fundo to-forte flex items-center justify-center flex-shrink-0">
                             <Bot size={14} className="text-white" />
                         </div>
                         <div className="rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-2" style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
-                            <Loader2 size={14} className="animate-spin text-[#D99773]" />
+                            <Loader2 size={14} className="animate-spin text-destaque-texto" />
                             <span className="text-[12px]" style={{ color: 'var(--text-muted)' }}>Digitando...</span>
                         </div>
                     </div>
@@ -180,7 +180,7 @@ export default function SimuladorPage() {
                         onClick={enviar}
                         disabled={loading || !input.trim()}
                         className="w-10 h-10 rounded-xl flex items-center justify-center transition-all disabled:opacity-30"
-                        style={{ background: 'linear-gradient(135deg, #D99773, #C07A55)' }}
+                        style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}
                     >
                         {loading ? <Loader2 size={16} className="animate-spin text-white" /> : <Send size={16} className="text-white" />}
                     </button>

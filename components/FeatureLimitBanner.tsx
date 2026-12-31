@@ -25,7 +25,7 @@ export default function FeatureLimitBanner({ permitido, usado, limite, restante,
                         Você usou seus <strong>{limite} {featureName}</strong> grátis este mês!
                     </span>
                 </div>
-                <a href="/plano" className="text-[11px] font-semibold text-[#D99773] hover:underline whitespace-nowrap">
+                <a href="/plano" className="text-[11px] font-semibold text-destaque-texto hover:underline whitespace-nowrap">
                     Fazer Upgrade →
                 </a>
             </div>
@@ -34,15 +34,15 @@ export default function FeatureLimitBanner({ permitido, usado, limite, restante,
 
     return (
         <div className="mb-4 px-4 py-3 rounded-xl flex items-center justify-between"
-            style={{ backgroundColor: 'rgba(217,151,115,0.06)', border: '1px solid rgba(217,151,115,0.12)' }}>
+            style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 12%, transparent)' }}>
             <div className="flex items-center gap-2">
-                <Zap size={14} className="text-[#D99773]" />
+                <Zap size={14} className="text-destaque-texto" />
                 <span className="text-[12px]" style={{ color: 'var(--text-primary)' }}>
                     <strong>{restante}</strong> de {limite} {featureName} restantes este mês
                 </span>
             </div>
             {restante <= 1 && (
-                <a href="/plano" className="text-[11px] font-semibold text-[#D99773] hover:underline whitespace-nowrap">
+                <a href="/plano" className="text-[11px] font-semibold text-destaque-texto hover:underline whitespace-nowrap">
                     Upgrade →
                 </a>
             )}

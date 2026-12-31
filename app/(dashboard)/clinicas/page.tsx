@@ -84,19 +84,19 @@ export default function ClinicasPage() {
         <div style={{ textAlign: 'center', marginBottom: 40 }}>
           <div style={{
             width: 64, height: 64, borderRadius: 20, margin: '0 auto 16px',
-            background: 'linear-gradient(135deg, rgba(217,151,115,0.15), rgba(217,151,115,0.05))',
+            background: 'linear-gradient(135deg, color-mix(in srgb, var(--destaque) 15%, transparent), color-mix(in srgb, var(--destaque) 5%, transparent))',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            border: '1px solid rgba(217,151,115,0.15)',
+            border: '1px solid color-mix(in srgb, var(--destaque) 15%, transparent)',
           }}>
-            <Building2 size={28} style={{ color: '#D99773' }} />
+            <Building2 size={28} style={{ color: 'var(--destaque-texto)' }} />
           </div>
           <h1 style={{
             fontSize: 28, fontWeight: 800, margin: '0 0 8px',
-            color: isDark ? '#fff' : '#0F4C61',
+            color: isDark ? '#fff' : 'var(--text-primary)',
           }}>
             Multi-Clínica
           </h1>
-          <p style={{ fontSize: 15, color: '#94a3b8', margin: 0, maxWidth: 480, marginLeft: 'auto', marginRight: 'auto', lineHeight: 1.6 }}>
+          <p style={{ fontSize: 15, color: 'var(--text-muted)', margin: 0, maxWidth: 480, marginLeft: 'auto', marginRight: 'auto', lineHeight: 1.6 }}>
             Gerencie múltiplas unidades com um único login. 
             Cada clínica com seus próprios contatos, agenda e IARA.
           </p>
@@ -106,8 +106,8 @@ export default function ClinicasPage() {
         <div style={{
           position: 'relative', borderRadius: 20, overflow: 'hidden', marginBottom: 32,
           padding: 24,
-          background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(15,76,97,0.02)',
-          border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,76,97,0.08)'}`,
+          background: isDark ? 'rgba(255,255,255,0.02)' : 'color-mix(in srgb, var(--forte) 2%, transparent)',
+          border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'color-mix(in srgb, var(--forte) 8%, transparent)'}`,
         }}>
           {/* Cards fake com blur */}
           <div style={{ filter: 'blur(2px)', opacity: 0.5, pointerEvents: 'none' }}>
@@ -115,25 +115,25 @@ export default function ClinicasPage() {
               {['Clínica Centro', 'Clínica Barra', 'Clínica Leblon'].map((nome, i) => (
                 <div key={i} style={{
                   padding: 16, borderRadius: 14,
-                  background: isDark ? 'rgba(255,255,255,0.03)' : '#fff',
-                  border: `1px solid ${i === 0 ? 'rgba(217,151,115,0.2)' : (isDark ? 'rgba(255,255,255,0.06)' : '#e2e8f0')}`,
+                  background: isDark ? 'rgba(255,255,255,0.03)' : 'var(--bg-secondary)',
+                  border: `1px solid ${i === 0 ? 'color-mix(in srgb, var(--destaque) 20%, transparent)' : (isDark ? 'rgba(255,255,255,0.06)' : 'var(--border-default)')}`,
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                     <div style={{
                       width: 34, height: 34, borderRadius: 10,
-                      background: i === 0 ? 'linear-gradient(135deg, #D99773, #C4845F)' : (isDark ? 'rgba(255,255,255,0.05)' : '#f1f5f9'),
+                      background: i === 0 ? 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' : (isDark ? 'rgba(255,255,255,0.05)' : 'var(--bg-subtle)'),
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                     }}>
-                      <Building2 size={15} style={{ color: i === 0 ? '#fff' : '#94a3b8' }} />
+                      <Building2 size={15} style={{ color: i === 0 ? '#fff' : 'var(--text-muted)' }} />
                     </div>
                     <div>
-                      <p style={{ fontSize: 13, fontWeight: 600, color: isDark ? '#fff' : '#0F4C61', margin: 0 }}>{nome}</p>
-                      <p style={{ fontSize: 10, color: i === 0 ? '#22c55e' : '#94a3b8', margin: 0 }}>
+                      <p style={{ fontSize: 13, fontWeight: 600, color: isDark ? '#fff' : 'var(--text-primary)', margin: 0 }}>{nome}</p>
+                      <p style={{ fontSize: 10, color: i === 0 ? '#22c55e' : 'var(--text-muted)', margin: 0 }}>
                         {i === 0 ? '● Ativa' : 'Alternar'}
                       </p>
                     </div>
                   </div>
-                  <div style={{ fontSize: 11, color: '#94a3b8', display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
                     <MapPin size={11} /> Rua Exemplo, {100 + i * 200}
                   </div>
                 </div>
@@ -147,13 +147,13 @@ export default function ClinicasPage() {
           }}>
             <div style={{
               width: 48, height: 48, borderRadius: 16,
-              background: isDark ? 'rgba(30,35,50,0.9)' : 'rgba(255,255,255,0.9)',
+              background: isDark ? 'color-mix(in srgb, var(--escuro) 90%, transparent)' : 'rgba(255,255,255,0.9)',
               backdropFilter: 'blur(8px)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
               border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)'}`,
             }}>
-              <Lock size={20} style={{ color: '#D99773' }} />
+              <Lock size={20} style={{ color: 'var(--destaque-texto)' }} />
             </div>
           </div>
         </div>
@@ -161,13 +161,13 @@ export default function ClinicasPage() {
         {/* Benefícios */}
         <div style={{
           borderRadius: 20, padding: 28, marginBottom: 28,
-          background: isDark ? 'rgba(255,255,255,0.02)' : '#fff',
-          border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,76,97,0.08)'}`,
+          background: isDark ? 'rgba(255,255,255,0.02)' : 'var(--bg-secondary)',
+          border: `1px solid ${isDark ? 'rgba(255,255,255,0.06)' : 'color-mix(in srgb, var(--forte) 8%, transparent)'}`,
           boxShadow: isDark ? 'none' : '0 2px 12px rgba(0,0,0,0.04)',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
-            <Sparkles size={16} style={{ color: '#D99773' }} />
-            <h3 style={{ fontSize: 14, fontWeight: 700, color: '#D99773', margin: 0, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <Sparkles size={16} style={{ color: 'var(--destaque-texto)' }} />
+            <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--destaque-texto)', margin: 0, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
               O que você desbloqueia no Premium
             </h3>
           </div>
@@ -183,15 +183,15 @@ export default function ClinicasPage() {
             ].map((item, i) => (
               <div key={i} style={{
                 display: 'flex', alignItems: 'flex-start', gap: 12, padding: 14, borderRadius: 14,
-                background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(15,76,97,0.02)',
-                border: `1px solid ${isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,76,97,0.05)'}`,
+                background: isDark ? 'rgba(255,255,255,0.02)' : 'color-mix(in srgb, var(--forte) 2%, transparent)',
+                border: `1px solid ${isDark ? 'rgba(255,255,255,0.04)' : 'color-mix(in srgb, var(--forte) 5%, transparent)'}`,
               }}>
                 <span style={{ fontSize: 22, lineHeight: 1 }}>{item.icon}</span>
                 <div>
-                  <p style={{ fontSize: 13, fontWeight: 600, color: isDark ? '#fff' : '#0F4C61', margin: '0 0 2px' }}>
+                  <p style={{ fontSize: 13, fontWeight: 600, color: isDark ? '#fff' : 'var(--text-primary)', margin: '0 0 2px' }}>
                     {item.title}
                   </p>
-                  <p style={{ fontSize: 12, color: '#94a3b8', margin: 0, lineHeight: 1.4 }}>
+                  <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: 0, lineHeight: 1.4 }}>
                     {item.desc}
                   </p>
                 </div>
@@ -203,11 +203,11 @@ export default function ClinicasPage() {
         {/* CTA */}
         <div style={{ textAlign: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 14 }}>
-            <span style={{ fontSize: 12, color: '#94a3b8' }}>
-              Seu plano: <strong style={{ color: isDark ? '#fff' : '#0F4C61' }}>{PLANO_NOMES[planoAtual]}</strong>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              Seu plano: <strong style={{ color: isDark ? '#fff' : 'var(--text-primary)' }}>{PLANO_NOMES[planoAtual]}</strong>
             </span>
-            <span style={{ color: '#e2e8f0' }}>→</span>
-            <span style={{ fontSize: 12, fontWeight: 700, color: '#D99773' }}>
+            <span style={{ color: 'var(--separator-text)' }}>→</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--destaque-texto)' }}>
               Premium: R$ 297/mês
             </span>
           </div>
@@ -217,9 +217,9 @@ export default function ClinicasPage() {
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 10, padding: '14px 36px',
               borderRadius: 14,
-              background: 'linear-gradient(135deg, #D99773, #C4845F)',
+              background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))',
               color: '#fff', fontSize: 15, fontWeight: 700, textDecoration: 'none',
-              boxShadow: '0 8px 25px rgba(217,151,115,0.35)',
+              boxShadow: '0 8px 25px color-mix(in srgb, var(--destaque) 35%, transparent)',
               transition: 'all 0.2s',
             }}
           >
@@ -228,7 +228,7 @@ export default function ClinicasPage() {
             <ArrowRight size={18} />
           </Link>
 
-          <p style={{ marginTop: 12, fontSize: 11, color: '#94a3b8' }}>
+          <p style={{ marginTop: 12, fontSize: 11, color: 'var(--text-muted)' }}>
             Cancele quando quiser • Sem fidelidade
           </p>
         </div>
@@ -242,11 +242,11 @@ export default function ClinicasPage() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: isDark ? '#fff' : '#0F4C61', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <h1 style={{ fontSize: 22, fontWeight: 700, color: isDark ? '#fff' : 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
             <Building2 size={22} />
             Multi-Clínica
           </h1>
-          <p style={{ fontSize: 13, color: '#94a3b8', margin: '4px 0 0' }}>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
             Gerencie {clinicas.length} {clinicas.length === 1 ? 'unidade' : 'unidades'} com um único login
           </p>
         </div>
@@ -254,9 +254,9 @@ export default function ClinicasPage() {
           onClick={() => { setShowForm(true); setError('') }}
           style={{
             display: 'flex', alignItems: 'center', gap: 8, padding: '10px 20px',
-            borderRadius: 12, background: 'linear-gradient(135deg, #D99773, #C4845F)',
+            borderRadius: 12, background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))',
             color: '#fff', fontSize: 13, fontWeight: 600, border: 'none', cursor: 'pointer',
-            boxShadow: '0 4px 15px rgba(217,151,115,0.3)',
+            boxShadow: '0 4px 15px color-mix(in srgb, var(--destaque) 30%, transparent)',
           }}
         >
           <Plus size={16} /> Nova Clínica
@@ -268,7 +268,7 @@ export default function ClinicasPage() {
         <div style={{
           padding: '12px 16px', borderRadius: 12, marginBottom: 16,
           background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.2)',
-          display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#22c55e',
+          display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--aviso-verde)',
         }}>
           <Check size={16} /> {success}
         </div>
@@ -278,12 +278,12 @@ export default function ClinicasPage() {
       {showForm && (
         <div style={{
           padding: 24, borderRadius: 16, marginBottom: 24,
-          background: isDark ? 'rgba(255,255,255,0.03)' : '#fff',
-          border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,76,97,0.1)'}`,
+          background: isDark ? 'rgba(255,255,255,0.03)' : 'var(--bg-secondary)',
+          border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'color-mix(in srgb, var(--forte) 10%, transparent)'}`,
           boxShadow: '0 4px 20px rgba(0,0,0,0.06)',
         }}>
-          <h3 style={{ fontSize: 15, fontWeight: 600, color: isDark ? '#fff' : '#0F4C61', margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Plus size={16} style={{ color: '#D99773' }} /> Nova Unidade
+          <h3 style={{ fontSize: 15, fontWeight: 600, color: isDark ? '#fff' : 'var(--text-primary)', margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Plus size={16} style={{ color: 'var(--destaque-texto)' }} /> Nova Unidade
           </h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
             {[
@@ -292,7 +292,7 @@ export default function ClinicasPage() {
               { label: 'WhatsApp', key: 'whatsappClinica', placeholder: 'Ex: 5521999999999' },
             ].map(field => (
               <div key={field.key}>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                   {field.label}
                 </label>
                 <input
@@ -301,19 +301,19 @@ export default function ClinicasPage() {
                   placeholder={field.placeholder}
                   style={{
                     width: '100%', padding: '10px 14px', borderRadius: 10, fontSize: 13,
-                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : '#e2e8f0'}`,
-                    background: isDark ? 'rgba(255,255,255,0.05)' : '#f8fafc',
-                    color: isDark ? '#fff' : '#0F4C61', outline: 'none',
+                    border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'var(--border-default)'}`,
+                    background: isDark ? 'rgba(255,255,255,0.05)' : 'var(--bg-subtle)',
+                    color: isDark ? '#fff' : 'var(--text-primary)', outline: 'none',
                   }}
                 />
               </div>
             ))}
           </div>
-          {error && <p style={{ margin: '12px 0 0', fontSize: 12, color: '#ef4444' }}>⚠️ {error}</p>}
+          {error && <p style={{ margin: '12px 0 0', fontSize: 12, color: 'var(--aviso-vermelho)' }}>⚠️ {error}</p>}
           <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
             <button onClick={handleCreate} disabled={saving} style={{
               display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px',
-              borderRadius: 10, background: '#0F4C61', color: '#fff', fontSize: 13,
+              borderRadius: 10, background: 'var(--forte)', color: '#fff', fontSize: 13,
               fontWeight: 600, border: 'none', cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.7 : 1,
             }}>
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
@@ -321,8 +321,8 @@ export default function ClinicasPage() {
             </button>
             <button onClick={() => { setShowForm(false); setError('') }} style={{
               padding: '10px 20px', borderRadius: 10, fontSize: 13, fontWeight: 500,
-              border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : '#e2e8f0'}`,
-              background: 'transparent', color: '#94a3b8', cursor: 'pointer',
+              border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'var(--border-default)'}`,
+              background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer',
             }}>
               Cancelar
             </button>
@@ -333,7 +333,7 @@ export default function ClinicasPage() {
       {/* Loading */}
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: '#D99773' }} />
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--destaque-texto)' }} />
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
@@ -344,49 +344,49 @@ export default function ClinicasPage() {
               <div key={c.id} style={{
                 padding: 20, borderRadius: 16, transition: 'all 0.2s',
                 background: isDark
-                  ? (isActive ? 'rgba(217,151,115,0.05)' : 'rgba(255,255,255,0.02)')
-                  : (isActive ? 'rgba(217,151,115,0.04)' : '#fff'),
+                  ? (isActive ? 'color-mix(in srgb, var(--destaque) 5%, transparent)' : 'rgba(255,255,255,0.02)')
+                  : (isActive ? 'color-mix(in srgb, var(--destaque) 4%, transparent)' : 'var(--bg-secondary)'),
                 border: `1px solid ${isActive
-                  ? (isDark ? 'rgba(217,151,115,0.2)' : 'rgba(217,151,115,0.25)')
-                  : (isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,76,97,0.08)')}`,
-                boxShadow: isActive ? '0 4px 15px rgba(217,151,115,0.1)' : 'none',
+                  ? (isDark ? 'color-mix(in srgb, var(--destaque) 20%, transparent)' : 'color-mix(in srgb, var(--destaque) 25%, transparent)')
+                  : (isDark ? 'rgba(255,255,255,0.06)' : 'color-mix(in srgb, var(--forte) 8%, transparent)')}`,
+                boxShadow: isActive ? '0 4px 15px color-mix(in srgb, var(--destaque) 10%, transparent)' : 'none',
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
                   <div style={{
                     width: 44, height: 44, borderRadius: 12,
-                    background: isActive ? 'linear-gradient(135deg, #D99773, #C4845F)' : (isDark ? 'rgba(255,255,255,0.05)' : '#f1f5f9'),
+                    background: isActive ? 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' : (isDark ? 'rgba(255,255,255,0.05)' : 'var(--bg-subtle)'),
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    boxShadow: isActive ? '0 4px 12px rgba(217,151,115,0.25)' : 'none',
+                    boxShadow: isActive ? '0 4px 12px color-mix(in srgb, var(--destaque) 25%, transparent)' : 'none',
                   }}>
-                    <Building2 size={20} style={{ color: isActive ? '#fff' : '#94a3b8' }} />
+                    <Building2 size={20} style={{ color: isActive ? '#fff' : 'var(--text-muted)' }} />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <p style={{ fontSize: 15, fontWeight: 600, margin: 0, color: isDark ? '#fff' : '#0F4C61' }}>
+                    <p style={{ fontSize: 15, fontWeight: 600, margin: 0, color: isDark ? '#fff' : 'var(--text-primary)' }}>
                       {c.nomeClinica || c.nome || 'Clínica'}
                     </p>
                     {isActive && (
-                      <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#D99773', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--destaque-texto)', display: 'flex', alignItems: 'center', gap: 4 }}>
                         <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
                         Ativa agora
                       </span>
                     )}
-                    {!isActive && i === 0 && <span style={{ fontSize: 10, color: '#94a3b8' }}>Principal</span>}
+                    {!isActive && i === 0 && <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>Principal</span>}
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
                   {c.endereco && (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#94a3b8' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)' }}>
                       <MapPin size={13} /> {c.endereco}
                     </span>
                   )}
                   {(c as any).whatsappClinica && (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#94a3b8' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)' }}>
                       <Phone size={13} /> {(c as any).whatsappClinica}
                     </span>
                   )}
                   {!c.endereco && !(c as any).whatsappClinica && (
-                    <span style={{ fontSize: 12, color: '#cbd5e1', fontStyle: 'italic' }}>Sem endereço cadastrado</span>
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)', fontStyle: 'italic' }}>Sem endereço cadastrado</span>
                   )}
                 </div>
 
@@ -394,9 +394,9 @@ export default function ClinicasPage() {
                   <button onClick={() => handleSwitch(c.id)} disabled={!!isSwitching} style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                     width: '100%', padding: '10px 16px', borderRadius: 10,
-                    border: `1px solid ${isDark ? 'rgba(15,76,97,0.3)' : 'rgba(15,76,97,0.15)'}`,
-                    background: isDark ? 'rgba(15,76,97,0.1)' : 'rgba(15,76,97,0.04)',
-                    color: '#0F4C61', fontSize: 12, fontWeight: 600, cursor: isSwitching ? 'wait' : 'pointer',
+                    border: `1px solid ${isDark ? 'color-mix(in srgb, var(--forte) 30%, transparent)' : 'color-mix(in srgb, var(--forte) 15%, transparent)'}`,
+                    background: isDark ? 'color-mix(in srgb, var(--forte) 10%, transparent)' : 'color-mix(in srgb, var(--forte) 4%, transparent)',
+                    color: 'var(--text-primary)', fontSize: 12, fontWeight: 600, cursor: isSwitching ? 'wait' : 'pointer',
                     opacity: isSwitching ? 0.6 : 1,
                   }}>
                     {isSwitching ? <Loader2 size={13} className="animate-spin" /> : <ArrowRightLeft size={13} />}
@@ -406,7 +406,7 @@ export default function ClinicasPage() {
                   <div style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                     width: '100%', padding: '10px 16px', borderRadius: 10,
-                    background: 'rgba(34,197,94,0.08)', color: '#22c55e', fontSize: 12, fontWeight: 600,
+                    background: 'rgba(34,197,94,0.08)', color: 'var(--aviso-verde)', fontSize: 12, fontWeight: 600,
                   }}>
                     <Check size={14} /> Você está nesta clínica
                   </div>
@@ -420,12 +420,12 @@ export default function ClinicasPage() {
       {clinicas.length <= 1 && !loading && (
         <div style={{
           marginTop: 24, padding: '16px 20px', borderRadius: 14,
-          background: isDark ? 'rgba(217,151,115,0.05)' : 'rgba(217,151,115,0.04)',
-          border: '1px solid rgba(217,151,115,0.15)',
+          background: isDark ? 'color-mix(in srgb, var(--destaque) 5%, transparent)' : 'color-mix(in srgb, var(--destaque) 4%, transparent)',
+          border: '1px solid color-mix(in srgb, var(--destaque) 15%, transparent)',
           display: 'flex', alignItems: 'center', gap: 12,
         }}>
-          <Crown size={18} style={{ color: '#D99773', flexShrink: 0 }} />
-          <p style={{ margin: 0, fontSize: 13, color: isDark ? '#e2e8f0' : '#334155', lineHeight: 1.5 }}>
+          <Crown size={18} style={{ color: 'var(--destaque-texto)', flexShrink: 0 }} />
+          <p style={{ margin: 0, fontSize: 13, color: isDark ? 'var(--separator-text)' : 'var(--text-primary)', lineHeight: 1.5 }}>
             <strong>Dica:</strong> Clique em &ldquo;Nova Clínica&rdquo; para adicionar outra unidade. 
             Cada clínica terá seus próprios contatos, agenda e IARA personalizada.
           </p>

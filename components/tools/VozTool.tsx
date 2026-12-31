@@ -360,43 +360,43 @@ export default function VozTool() {
 
             {/* SELETOR DE TIPO DE VOZ */}
             <div className="rounded-2xl p-5" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
-                <h3 className="text-[13px] font-semibold text-[#0F4C61] mb-1 flex items-center gap-2">
-                    <Radio size={15} className="text-[#D99773]" />
+                <h3 className="text-[13px] font-semibold text-principal mb-1 flex items-center gap-2">
+                    <Radio size={15} className="text-destaque-texto" />
                     {t('Qual voz a IARA vai usar?')}
                 </h3>
-                <p className="text-[10px] text-gray-400 mb-4">{t('Selecione o tipo de voz que a sua assistente vai usar nos áudios')}</p>
+                <p className="text-[10px] text-apagado mb-4">{t('Selecione o tipo de voz que a sua assistente vai usar nos áudios')}</p>
 
                 <div className="grid grid-cols-2 gap-3">
                     {/* TTS */}
                     <button
                         onClick={() => setTipoVozAtiva('tts')}
-                        className={`p-4 rounded-xl border-2 transition-all text-left ${tipoVozAtiva === 'tts' ? 'border-[#0F4C61] bg-[#0F4C61]/5' : 'border-gray-100 hover:border-gray-200'}`}
+                        className={`p-4 rounded-xl border-2 transition-all text-left ${tipoVozAtiva === 'tts' ? 'border-forte bg-forte/5' : 'border-linha hover:border-linha'}`}
                     >
-                        <Volume2 size={14} className={tipoVozAtiva === 'tts' ? 'text-[#0F4C61]' : 'text-gray-400'} />
-                        <p className="text-[11px] font-semibold text-gray-700 mt-1">{t('Voz Digital')}</p>
-                        <p className="text-[9px] text-gray-400">{t('Naturais e rápidas')}</p>
+                        <Volume2 size={14} className={tipoVozAtiva === 'tts' ? 'text-principal' : 'text-apagado'} />
+                        <p className="text-[11px] font-semibold text-principal mt-1">{t('Voz Digital')}</p>
+                        <p className="text-[9px] text-apagado">{t('Naturais e rápidas')}</p>
                         <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-green-50 text-green-600 font-medium mt-2 inline-block">{t('Todos os planos')}</span>
-                        {tipoVozAtiva === 'tts' && <Check size={14} className="text-[#0F4C61] mt-1" />}
+                        {tipoVozAtiva === 'tts' && <Check size={14} className="text-principal mt-1" />}
                     </button>
 
                     {/* Ultra Realista */}
                     <button
                         onClick={() => podeAtivarUltra ? setTipoVozAtiva('ultra') : null}
                         className={`p-4 rounded-xl border-2 transition-all text-left relative ${!podeAtivarUltra ? 'cursor-default' :
-                            tipoVozAtiva === 'ultra' ? 'border-[#D99773] bg-[#D99773]/5' : 'border-gray-100 hover:border-gray-200'
+                            tipoVozAtiva === 'ultra' ? 'border-destaque bg-destaque/5' : 'border-linha hover:border-linha'
                             }`}
                     >
-                        {!podeAtivarUltra && <Lock size={12} className="absolute top-3 right-3 text-gray-300" />}
-                        <Sparkles size={14} className={tipoVozAtiva === 'ultra' ? 'text-[#D99773]' : 'text-gray-400'} />
-                        <p className="text-[11px] font-semibold text-gray-700 mt-1">{t('Ultra Realista')}</p>
-                        <p className="text-[9px] text-gray-400">{t('Parecem humanos de verdade')}</p>
+                        {!podeAtivarUltra && <Lock size={12} className="absolute top-3 right-3 text-apagado" />}
+                        <Sparkles size={14} className={tipoVozAtiva === 'ultra' ? 'text-destaque-texto' : 'text-apagado'} />
+                        <p className="text-[11px] font-semibold text-principal mt-1">{t('Ultra Realista')}</p>
+                        <p className="text-[9px] text-apagado">{t('Parecem humanos de verdade')}</p>
                         {/* Dizia "Plano 2+", de quando a voz vinha no plano. O
                             cliente do plano 3 olhava, achava que tinha direito e
                             abria chamado. Agora é pacote à parte. */}
                         <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-600 font-medium mt-2 inline-block">
                             {podeAtivarUltra ? t('Liberada') : t('Pacote R$ {preco}/mês', { preco: PACOTES.voz_realista.preco })}
                         </span>
-                        {tipoVozAtiva === 'ultra' && <Check size={14} className="text-[#D99773] mt-1" />}
+                        {tipoVozAtiva === 'ultra' && <Check size={14} className="text-destaque-texto mt-1" />}
                     </button>
                 </div>
 
@@ -404,7 +404,7 @@ export default function VozTool() {
                     onClick={salvarVoz}
                     disabled={salvando}
                     className="mt-4 w-full py-2.5 rounded-xl text-[12px] font-medium transition-all flex items-center justify-center gap-2"
-                    style={{ background: salvo ? '#22c55e' : '#0F4C61', color: 'white' }}
+                    style={{ background: salvo ? '#22c55e' : 'var(--forte)', color: 'white' }}
                 >
                     {salvo ? <><Check size={14} /> {t('Voz salva!')}</> : salvando ? t('Salvando...') : t('Salvar escolha de voz')}
                 </button>
@@ -414,11 +414,11 @@ export default function VozTool() {
             {/* VOZES DIGITAIS (P1+) */}
             {/* ============================================ */}
             <div className="rounded-2xl p-5" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
-                <h3 className="text-[13px] font-semibold text-[#0F4C61] mb-1 flex items-center gap-2">
-                    <Volume2 size={15} className="text-[#0F4C61]" />
+                <h3 className="text-[13px] font-semibold text-principal mb-1 flex items-center gap-2">
+                    <Volume2 size={15} className="text-principal" />
                     {t('Vozes Digitais')}
                 </h3>
-                <p className="text-[10px] text-gray-400 mb-4">{t('Ouça e escolha a voz que combina com a personalidade da sua clínica')}</p>
+                <p className="text-[10px] text-apagado mb-4">{t('Ouça e escolha a voz que combina com a personalidade da sua clínica')}</p>
 
                 <div className="space-y-2">
                     {vozesTTS.map(voz => (
@@ -426,19 +426,19 @@ export default function VozTool() {
                             key={voz.id}
                             onClick={() => { setVozTTSSelecionada(voz.id); setTipoVozAtiva('tts') }}
                             className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all cursor-pointer ${vozTTSSelecionada === voz.id && tipoVozAtiva === 'tts'
-                                ? 'bg-[#0F4C61]/5 border-2 border-[#0F4C61]'
-                                : 'bg-gray-50 border-2 border-transparent hover:border-gray-200'
+                                ? 'bg-forte/5 border-2 border-forte'
+                                : 'bg-suave border-2 border-transparent hover:border-linha'
                                 }`}
                         >
                             <div onClick={(e) => { e.stopPropagation(); playVoice(voz.id, `tts-${voz.id}`, 'tts', voz.preview) }}>
-                                <PlayBtn voiceKey={`tts-${voz.id}`} loading={carregando === `tts-${voz.id}`} playing={tocando === `tts-${voz.id}`} color="#0F4C61" />
+                                <PlayBtn voiceKey={`tts-${voz.id}`} loading={carregando === `tts-${voz.id}`} playing={tocando === `tts-${voz.id}`} color="var(--text-primary)" />
                             </div>
                             <div className="flex-1 text-left">
-                                <p className="text-[12px] font-medium text-gray-700">{voz.nome}</p>
-                                <p className="text-[9px] text-gray-400">{t(voz.desc)}</p>
+                                <p className="text-[12px] font-medium text-principal">{voz.nome}</p>
+                                <p className="text-[9px] text-apagado">{t(voz.desc)}</p>
                             </div>
-                            <span className="text-[9px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">{t(voz.tom)}</span>
-                            {vozTTSSelecionada === voz.id && tipoVozAtiva === 'tts' && <Check size={14} className="text-[#0F4C61]" />}
+                            <span className="text-[9px] px-2 py-0.5 rounded-full bg-suave-2 text-apagado">{t(voz.tom)}</span>
+                            {vozTTSSelecionada === voz.id && tipoVozAtiva === 'tts' && <Check size={14} className="text-principal" />}
                         </div>
                     ))}
                 </div>
@@ -447,10 +447,10 @@ export default function VozTool() {
             {/* ============================================ */}
             {/* VOZ ULTRA REALISTA — 12 vozes BR (P2+) */}
             {/* ============================================ */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-5">
+            <div className="bg-cartao rounded-2xl border border-linha p-5">
                 <div className="flex items-center justify-between mb-1">
-                    <h3 className="text-[13px] font-semibold text-[#0F4C61] flex items-center gap-2">
-                        <Sparkles size={15} className="text-[#D99773]" />
+                    <h3 className="text-[13px] font-semibold text-principal flex items-center gap-2">
+                        <Sparkles size={15} className="text-destaque-texto" />
                         {t('Voz Ultra Realista')}
                     </h3>
                     {!podeAtivarUltra && (
@@ -459,7 +459,7 @@ export default function VozTool() {
                         </span>
                     )}
                 </div>
-                <p className="text-[10px] text-gray-400 mb-4">{t('Vozes tão realistas que parecem humanos de verdade falando. Ouça e sinta a diferença!')}</p>
+                <p className="text-[10px] text-apagado mb-4">{t('Vozes tão realistas que parecem humanos de verdade falando. Ouça e sinta a diferença!')}</p>
 
                 <div className="grid grid-cols-1 gap-2 max-h-[400px] overflow-y-auto pr-1">
                     {vozesUltra.map(voz => (
@@ -470,20 +470,20 @@ export default function VozTool() {
                                 else { setVozUltraSelecionada(voz.id); setOfertaAberta('realista') }
                             }}
                             className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all cursor-pointer ${podeAtivarUltra && vozUltraSelecionada === voz.id && tipoVozAtiva === 'ultra'
-                                ? 'bg-[#D99773]/5 border-2 border-[#D99773]'
-                                : 'bg-gray-50 border-2 border-transparent hover:border-gray-200'
+                                ? 'bg-destaque/5 border-2 border-destaque'
+                                : 'bg-suave border-2 border-transparent hover:border-linha'
                                 }`}
                         >
                             {/* Play — TODO MUNDO pode ouvir, inclusive P1 */}
                             <div onClick={(e) => { e.stopPropagation(); playVoice(voz.id, `ultra-${voz.id}`, 'elevenlabs') }}>
-                                <PlayBtn voiceKey={`ultra-${voz.id}`} loading={carregando === `ultra-${voz.id}`} playing={tocando === `ultra-${voz.id}`} color="#D99773" />
+                                <PlayBtn voiceKey={`ultra-${voz.id}`} loading={carregando === `ultra-${voz.id}`} playing={tocando === `ultra-${voz.id}`} color="var(--destaque-texto)" />
                             </div>
                             <div className="flex-1 text-left">
-                                <p className="text-[12px] font-medium text-gray-700">{voz.nome}</p>
-                                <p className="text-[9px] text-gray-400">{t(voz.desc)}</p>
+                                <p className="text-[12px] font-medium text-principal">{voz.nome}</p>
+                                <p className="text-[9px] text-apagado">{t(voz.desc)}</p>
                             </div>
-                            <span className="text-[9px] px-2 py-0.5 rounded-full bg-[#D99773]/10 text-[#D99773]">{t(voz.tom)}</span>
-                            {podeAtivarUltra && vozUltraSelecionada === voz.id && tipoVozAtiva === 'ultra' && <Check size={14} className="text-[#D99773]" />}
+                            <span className="text-[9px] px-2 py-0.5 rounded-full bg-destaque/10 text-destaque-texto">{t(voz.tom)}</span>
+                            {podeAtivarUltra && vozUltraSelecionada === voz.id && tipoVozAtiva === 'ultra' && <Check size={14} className="text-destaque-texto" />}
                         </div>
                     ))}
                 </div>
@@ -492,8 +492,8 @@ export default function VozTool() {
                     <div className="mt-4 p-3 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 flex items-center gap-3">
                         <Headphones size={16} className="text-amber-500 flex-shrink-0" />
                         <div className="flex-1">
-                            <p className="text-[11px] font-medium text-gray-700">{t('Gostou? Faça upgrade para ativar')}</p>
-                            <p className="text-[9px] text-gray-400">{t('Suas clientes não vão perceber que é IA')}</p>
+                            <p className="text-[11px] font-medium text-principal">{t('Gostou? Faça upgrade para ativar')}</p>
+                            <p className="text-[9px] text-apagado">{t('Suas clientes não vão perceber que é IA')}</p>
                         </div>
                         <a href="/plano" className="text-[10px] font-medium px-3 py-1.5 rounded-lg bg-amber-500 text-white hover:bg-amber-600 transition-colors flex items-center gap-1">
                             <Crown size={10} /> {t('Ativar')}
@@ -509,11 +509,11 @@ export default function VozTool() {
                 clínica, um procedimento em inglês, o sobrenome da profissional.
                 Aqui a clínica escreve como quer ouvir, testa, e salva. */}
             <div className="rounded-2xl p-5" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
-                <h3 className="text-[13px] font-semibold text-[#0F4C61] mb-1 flex items-center gap-2">
-                    <Headphones size={15} className="text-[#0F4C61]" />
+                <h3 className="text-[13px] font-semibold text-principal mb-1 flex items-center gap-2">
+                    <Headphones size={15} className="text-principal" />
                     {t('Como a IARA fala certas palavras')}
                 </h3>
-                <p className="text-[10px] text-gray-400 mb-4">
+                <p className="text-[10px] text-apagado mb-4">
                     {t('Nome da clínica, procedimento em inglês, sobrenome — se a IARA lê errado, ensine aqui como deve soar.')}
                 </p>
 
@@ -521,24 +521,24 @@ export default function VozTool() {
                 {pronuncias.length > 0 && (
                     <div className="space-y-2 mb-4">
                         {pronuncias.map(p => (
-                            <div key={p.escrita} className="flex items-center gap-2 p-2.5 rounded-xl bg-gray-50">
+                            <div key={p.escrita} className="flex items-center gap-2 p-2.5 rounded-xl bg-suave">
                                 <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
-                                    <span className="text-[12px] font-medium text-gray-700">{p.escrita}</span>
-                                    <span className="text-[11px] text-gray-300">{t('fala')}</span>
-                                    <span className="text-[12px] font-medium text-[#D99773]">{p.falada}</span>
+                                    <span className="text-[12px] font-medium text-principal">{p.escrita}</span>
+                                    <span className="text-[11px] text-apagado">{t('fala')}</span>
+                                    <span className="text-[12px] font-medium text-destaque-texto">{p.falada}</span>
                                 </div>
                                 <button
                                     onClick={() => ouvirPronuncia(p.escrita, p.falada)}
                                     disabled={testandoPronuncia}
                                     title={t('Ouvir')}
-                                    className="p-1.5 rounded-lg hover:bg-gray-200 transition-colors"
+                                    className="p-1.5 rounded-lg hover:bg-suave-2 transition-colors"
                                 >
-                                    <Play size={13} className="text-[#0F4C61]" />
+                                    <Play size={13} className="text-principal" />
                                 </button>
                                 <button
                                     onClick={() => { setPronuncias(prev => prev.filter(x => x.escrita !== p.escrita)); setPronunciasSalvas(false) }}
                                     title={t('Remover')}
-                                    className="p-1.5 rounded-lg hover:bg-red-50 transition-colors text-gray-300 hover:text-red-400"
+                                    className="p-1.5 rounded-lg hover:bg-red-50 transition-colors text-apagado hover:text-red-400"
                                 >
                                     <X size={13} />
                                 </button>
@@ -550,26 +550,26 @@ export default function VozTool() {
                 {/* Ensinar uma palavra nova */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
                     <div>
-                        <label className="text-[10px] text-gray-400 mb-1 block">{t('Como se escreve')}</label>
+                        <label className="text-[10px] text-apagado mb-1 block">{t('Como se escreve')}</label>
                         <input
                             value={novaEscrita}
                             onChange={e => setNovaEscrita(e.target.value)}
                             placeholder="microblading"
-                            className="w-full px-3 py-2 rounded-xl text-[12px] bg-gray-50 border border-gray-200 focus:border-[#0F4C61] outline-none"
+                            className="w-full px-3 py-2 rounded-xl text-[12px] bg-suave border border-linha focus:border-forte outline-none"
                         />
                     </div>
                     <div>
-                        <label className="text-[10px] text-gray-400 mb-1 block">{t('Como deve soar')}</label>
+                        <label className="text-[10px] text-apagado mb-1 block">{t('Como deve soar')}</label>
                         <input
                             value={novaFalada}
                             onChange={e => setNovaFalada(e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter') adicionarPronuncia() }}
                             placeholder="microbleidin"
-                            className="w-full px-3 py-2 rounded-xl text-[12px] bg-gray-50 border border-gray-200 focus:border-[#D99773] outline-none"
+                            className="w-full px-3 py-2 rounded-xl text-[12px] bg-suave border border-linha focus:border-destaque outline-none"
                         />
                     </div>
                 </div>
-                <p className="text-[10px] text-gray-400 mb-3">
+                <p className="text-[10px] text-apagado mb-3">
                     {t('Escreva do jeito que se fala, não do jeito certo. Ex.:')} <strong>peeling</strong> → <strong>pílin</strong>
                 </p>
 
@@ -578,7 +578,7 @@ export default function VozTool() {
                         onClick={() => ouvirPronuncia(novaEscrita, novaFalada)}
                         disabled={!novaEscrita.trim() || !novaFalada.trim() || testandoPronuncia}
                         className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-semibold border transition-colors disabled:opacity-40"
-                        style={{ borderColor: 'var(--border-default)', color: '#0F4C61' }}
+                        style={{ borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}
                     >
                         {testandoPronuncia ? <Loader2 size={13} className="animate-spin" /> : <Volume2 size={13} />}
                         {t('Ouvir')}
@@ -587,7 +587,7 @@ export default function VozTool() {
                         onClick={adicionarPronuncia}
                         disabled={!novaEscrita.trim() || !novaFalada.trim()}
                         className="flex-1 px-4 py-2 rounded-xl text-[12px] font-semibold text-white disabled:opacity-40"
-                        style={{ background: 'linear-gradient(135deg, #0F4C61, #1a6e8b)' }}
+                        style={{ background: 'linear-gradient(135deg, var(--forte), var(--forte-claro))' }}
                     >
                         {t('Adicionar à lista')}
                     </button>
@@ -598,7 +598,7 @@ export default function VozTool() {
                         onClick={salvarPronuncias}
                         disabled={salvandoPronuncias}
                         className="w-full mt-3 py-2.5 rounded-xl text-[12.5px] font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-60"
-                        style={{ background: pronunciasSalvas ? '#06D6A0' : 'linear-gradient(135deg, #D99773, #C07A55)' }}
+                        style={{ background: pronunciasSalvas ? '#06D6A0' : 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}
                     >
                         {salvandoPronuncias ? <Loader2 size={14} className="animate-spin" />
                             : pronunciasSalvas ? <Check size={14} /> : <Sparkles size={14} />}
@@ -617,26 +617,26 @@ export default function VozTool() {
             {ofertaAberta && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center p-4"
-                    style={{ backgroundColor: 'rgba(8,20,26,0.55)' }}
+                    style={{ backgroundColor: 'color-mix(in srgb, var(--escuro) 55%, transparent)' }}
                     onClick={() => setOfertaAberta(null)}
                 >
                     <div
-                        className="w-full max-w-sm rounded-2xl p-6 flex flex-col gap-4 bg-white"
+                        className="w-full max-w-sm rounded-2xl p-6 flex flex-col gap-4 bg-cartao"
                         style={{ border: '1px solid var(--border-default)' }}
                         onClick={e => e.stopPropagation()}
                     >
                         <div className="flex items-start gap-3">
                             <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
-                                style={{ backgroundColor: 'rgba(217,151,115,0.15)' }}>
-                                <Sparkles size={19} style={{ color: '#D99773' }} />
+                                style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 15%, transparent)' }}>
+                                <Sparkles size={19} style={{ color: 'var(--destaque-texto)' }} />
                             </div>
                             <div>
-                                <h3 className="text-[16px] font-bold text-gray-800 leading-tight">
+                                <h3 className="text-[16px] font-bold text-principal leading-tight">
                                     {ofertaAberta === 'realista'
                                         ? t('Essa voz pode ser a da sua clínica')
                                         : t('Sua própria voz atendendo por você')}
                                 </h3>
-                                <p className="text-[12px] text-gray-500 mt-1 leading-relaxed">
+                                <p className="text-[12px] text-apagado mt-1 leading-relaxed">
                                     {ofertaAberta === 'realista'
                                         ? t('Você acabou de ouvir a diferença. Suas clientes não percebem que é IA.')
                                         : t('A IARA aprende a sua voz e atende com ela. A cliente sente que falou com você.')}
@@ -644,14 +644,14 @@ export default function VozTool() {
                             </div>
                         </div>
 
-                        <div className="rounded-xl p-4" style={{ backgroundColor: 'rgba(217,151,115,0.08)', border: '1px solid rgba(217,151,115,0.25)' }}>
+                        <div className="rounded-xl p-4" style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 25%, transparent)' }}>
                             <div className="flex items-baseline gap-2 mb-2">
-                                <span className="text-[26px] font-bold text-[#D99773]">
+                                <span className="text-[26px] font-bold text-destaque-texto">
                                     {ofertaAberta === 'realista' ? 'R$ 97' : 'R$ 147'}
                                 </span>
-                                <span className="text-[12px] text-gray-500">{t('por mês')}</span>
+                                <span className="text-[12px] text-apagado">{t('por mês')}</span>
                             </div>
-                            <p className="text-[11.5px] text-gray-600 leading-relaxed">
+                            <p className="text-[11.5px] text-secundario leading-relaxed">
                                 {ofertaAberta === 'realista'
                                     ? t('Some ao seu plano atual, seja ele qual for. Cancela quando quiser.')
                                     : t('Some ao seu plano atual. Inclui a clonagem e a troca de voz sempre que quiser.')}
@@ -665,13 +665,13 @@ export default function VozTool() {
                             <button
                                 onClick={() => setCheckoutAberto(true)}
                                 className="w-full py-3 rounded-xl text-[14px] font-semibold text-white text-center"
-                                style={{ background: 'linear-gradient(135deg, #D99773, #C07A55)' }}
+                                style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}
                             >
                                 {t('Quero ativar')}
                             </button>
                             <button
                                 onClick={() => setOfertaAberta(null)}
-                                className="w-full py-2 text-[12.5px] font-medium text-gray-400 hover:text-gray-600"
+                                className="w-full py-2 text-[12.5px] font-medium text-apagado hover:text-secundario"
                             >
                                 {t('Agora não')}
                             </button>

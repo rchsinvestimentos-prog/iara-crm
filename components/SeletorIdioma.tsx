@@ -45,8 +45,8 @@ export default function SeletorIdioma() {
                             onClick={() => { setIdioma(lang.id); setAberto(false) }}
                             className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm transition-all"
                             style={{
-                                backgroundColor: idioma === lang.id ? 'rgba(217,151,115,0.1)' : 'transparent',
-                                color: idioma === lang.id ? '#D99773' : 'var(--text-primary)',
+                                backgroundColor: idioma === lang.id ? 'color-mix(in srgb, var(--destaque) 10%, transparent)' : 'transparent',
+                                color: idioma === lang.id ? 'var(--destaque-texto)' : 'var(--text-primary)',
                             }}
                         >
                             <span>{lang.flag}</span>

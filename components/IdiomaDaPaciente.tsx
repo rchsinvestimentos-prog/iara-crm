@@ -59,7 +59,7 @@ export function BotaoTraduzir({ texto, para, onTexto }: { texto: string; para: L
             <button
                 type="button" onClick={traduzir} disabled={traduzindo}
                 className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-50 cursor-pointer"
-                style={{ color: '#D99773', border: '1px solid rgba(217,151,115,0.35)' }}
+                style={{ color: 'var(--destaque-texto)', border: '1px solid color-mix(in srgb, var(--destaque) 35%, transparent)' }}
             >
                 {traduzindo ? <Loader2 size={12} className="animate-spin" /> : <Languages size={12} />}
                 {t('Traduzir para {idioma}', { idioma: LINGUAS.find(l => l.valor === para)!.nome })}
@@ -110,7 +110,7 @@ export function TextoEmIdiomas({ idiomaClinica, original, traducoes, velhas = []
                             key={l.valor} type="button" aria-pressed={ligada} onClick={() => setAba(l.valor)} title={l.nome}
                             className="min-w-9 rounded-md px-2 py-1 text-[10px] font-semibold cursor-pointer"
                             style={ligada
-                                ? { backgroundColor: 'rgba(217,151,115,0.15)', color: '#D99773', border: '1px solid rgba(217,151,115,0.4)' }
+                                ? { backgroundColor: 'color-mix(in srgb, var(--destaque) 15%, transparent)', color: 'var(--destaque-texto)', border: '1px solid color-mix(in srgb, var(--destaque) 40%, transparent)' }
                                 : { color: 'var(--text-muted)', border: '1px solid var(--border-default)', opacity: pronta ? 1 : 0.6 }}
                         >
                             {l.sigla}{velhas.includes(l.valor) ? ' !' : pronta && !ligada ? ' ✓' : ''}
@@ -126,7 +126,7 @@ export function TextoEmIdiomas({ idiomaClinica, original, traducoes, velhas = []
                         <button
                             type="button" onClick={() => onMudar(aba, traducoes[aba] || '')}
                             className="rounded-lg px-2.5 py-1.5 text-[11px] font-medium cursor-pointer"
-                            style={{ color: '#D99773', border: '1px solid rgba(217,151,115,0.35)' }}
+                            style={{ color: 'var(--destaque-texto)', border: '1px solid color-mix(in srgb, var(--destaque) 35%, transparent)' }}
                         >
                             {t('Conferi, a tradução continua certa')}
                         </button>
@@ -134,7 +134,7 @@ export function TextoEmIdiomas({ idiomaClinica, original, traducoes, velhas = []
                 </div>
             )}
             {velhas.length > 0 && (
-                <p role="status" className="text-[11px] mt-1" style={{ color: '#D99773' }}>
+                <p role="status" className="text-[11px] mt-1" style={{ color: 'var(--destaque-texto)' }}>
                     {dicaVelha || t('O texto mudou depois da tradução em {idiomas}. Até você conferir, a paciente lê o texto original.', { idiomas: LINGUAS.filter(l => velhas.includes(l.valor)).map(l => l.nome).join(', ') })}
                 </p>
             )}

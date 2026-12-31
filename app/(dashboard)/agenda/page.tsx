@@ -290,7 +290,7 @@ export default function AgendaPage() {
     for (let d = 1; d <= totalDias; d++) cells.push(d)
 
     if (loading) {
-        return <div className="flex items-center justify-center h-96"><Loader2 size={24} className="animate-spin text-[#D99773]" /></div>
+        return <div className="flex items-center justify-center h-96"><Loader2 size={24} className="animate-spin text-destaque-texto" /></div>
     }
 
     return (
@@ -315,7 +315,7 @@ export default function AgendaPage() {
                     <button
                         onClick={() => setModalAberto(true)}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-all hover:opacity-80"
-                        style={{ backgroundColor: '#D99773', color: '#FFF' }}
+                        style={{ backgroundColor: 'var(--destaque-fundo)', color: '#FFF' }}
                     >
                         <Plus size={14} /> {t('Novo')}
                     </button>
@@ -346,7 +346,7 @@ export default function AgendaPage() {
                                 onClick={() => setViewMode(mode)}
                                 className="px-3 py-1.5 text-[11px] font-semibold transition-all capitalize"
                                 style={{
-                                    backgroundColor: viewMode === mode ? '#D99773' : 'transparent',
+                                    backgroundColor: viewMode === mode ? 'var(--destaque-fundo)' : 'transparent',
                                     color: viewMode === mode ? '#FFF' : 'var(--text-muted)',
                                 }}
                             >
@@ -388,17 +388,17 @@ export default function AgendaPage() {
                                     style={{
                                         borderBottom: '1px solid var(--border-subtle)',
                                         borderRight: '1px solid var(--border-subtle)',
-                                        backgroundColor: sel ? 'rgba(217,151,115,0.12)' : isHoje(dia) ? 'rgba(217,151,115,0.04)' : 'transparent',
+                                        backgroundColor: sel ? 'color-mix(in srgb, var(--destaque) 12%, transparent)' : isHoje(dia) ? 'color-mix(in srgb, var(--destaque) 4%, transparent)' : 'transparent',
                                     }}
                                 >
-                                    <p className={`text-[11px] font-medium mb-1 ${isHoje(dia) || sel ? 'text-[#D99773] font-bold' : ''}`}
-                                        style={{ color: isHoje(dia) || sel ? '#D99773' : 'var(--text-muted)' }}>
+                                    <p className={`text-[11px] font-medium mb-1 ${isHoje(dia) || sel ? 'text-destaque-texto font-bold' : ''}`}
+                                        style={{ color: isHoje(dia) || sel ? 'var(--destaque-texto)' : 'var(--text-muted)' }}>
                                         {dia}
                                     </p>
                                     {agendDia.slice(0, 3).map(ag => (
-                                        <div key={ag.id} className="mb-0.5 px-1.5 py-0.5 rounded text-[9px] truncate"
-                                            style={{ backgroundColor: `${STATUS_CORES[ag.status] || '#D99773'}15`, color: STATUS_CORES[ag.status] || '#D99773' }}>
-                                            <span className="font-medium">{ag.horario}</span> {ag.nomePaciente.split(' ')[0]}
+                                        <div key={ag.id} className="mb-0.5 -mx-1 sm:mx-0 px-0.5 sm:px-1.5 py-0.5 rounded text-[9px] truncate text-center sm:text-left"
+                                            style={{ backgroundColor: `color-mix(in srgb, ${STATUS_CORES[ag.status] || 'var(--destaque-fundo)'} 8.2%, transparent)`, color: STATUS_CORES[ag.status] || 'var(--destaque-texto)' }}>
+                                            <span className="font-medium">{ag.horario}</span><span className="hidden sm:inline"> {ag.nomePaciente.split(' ')[0]}</span>
                                         </div>
                                     ))}
                                     {agendDia.length > 3 && (
@@ -414,7 +414,7 @@ export default function AgendaPage() {
             {/* Calendar — Semanal */}
             {viewMode === 'semanal' && (
                 <div className="rounded-2xl overflow-hidden mb-6" style={cardStyle}>
-                    <div className="grid grid-cols-7">
+                    <div className="grid grid-cols-7 semana-empilhada">
                         {semana.map(d => {
                             const dayAgend = getAgendDia(d)
                             const isSel = d.toDateString() === diaSelecionado.toDateString()
@@ -426,16 +426,16 @@ export default function AgendaPage() {
                                     className="min-h-[120px] p-2 cursor-pointer transition-all hover:opacity-80"
                                     style={{
                                         borderRight: '1px solid var(--border-subtle)',
-                                        backgroundColor: isSel ? 'rgba(217,151,115,0.12)' : isToday ? 'rgba(217,151,115,0.04)' : 'transparent',
+                                        backgroundColor: isSel ? 'color-mix(in srgb, var(--destaque) 12%, transparent)' : isToday ? 'color-mix(in srgb, var(--destaque) 4%, transparent)' : 'transparent',
                                     }}
                                 >
-                                    <p className={`text-[10px] font-semibold mb-1 ${isSel || isToday ? 'text-[#D99773]' : ''}`}
-                                        style={{ color: isSel || isToday ? '#D99773' : 'var(--text-muted)' }}>
+                                    <p className={`text-[10px] font-semibold mb-1 ${isSel || isToday ? 'text-destaque-texto' : ''}`}
+                                        style={{ color: isSel || isToday ? 'var(--destaque-texto)' : 'var(--text-muted)' }}>
                                         {d.toLocaleDateString(locale, { weekday: 'short' })} {d.getDate()}
                                     </p>
                                     {dayAgend.map(ag => (
                                         <div key={ag.id} className="mb-1 px-1.5 py-1 rounded text-[10px]"
-                                            style={{ backgroundColor: `${STATUS_CORES[ag.status] || '#D99773'}15`, color: STATUS_CORES[ag.status] || '#D99773' }}>
+                                            style={{ backgroundColor: `color-mix(in srgb, ${STATUS_CORES[ag.status] || 'var(--destaque-fundo)'} 8.2%, transparent)`, color: STATUS_CORES[ag.status] || 'var(--destaque-texto)' }}>
                                             <span className="font-bold">{ag.horario}</span>
                                             <br />{ag.nomePaciente.split(' ')[0]}
                                         </div>
@@ -538,7 +538,7 @@ export default function AgendaPage() {
                     </div>
                     {!googleConectado && (
                         <a href="/instancias" className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-all hover:opacity-80"
-                            style={{ backgroundColor: '#D99773', color: '#FFF' }}>
+                            style={{ backgroundColor: 'var(--destaque-fundo)', color: '#FFF' }}>
                             <Link2 size={12} /> {t('Conectar')}
                         </a>
                     )}
@@ -554,7 +554,7 @@ export default function AgendaPage() {
             {/* Configurações da Agenda */}
             <div className="rounded-2xl overflow-hidden" style={cardStyle}>
                 <button onClick={() => setConfigAberta(!configAberta)} className="w-full flex items-center gap-3 p-4 transition-all hover:opacity-80">
-                    <Settings size={18} style={{ color: '#D99773' }} />
+                    <Settings size={18} style={{ color: 'var(--destaque-texto)' }} />
                     <span className="text-[13px] font-semibold flex-1 text-left" style={{ color: 'var(--text-primary)' }}>{t('Configurações da Agenda')}</span>
                     <ChevronRight size={14} className={`transition-transform duration-300 ${configAberta ? 'rotate-90' : ''}`} style={{ color: 'var(--text-muted)' }} />
                 </button>
@@ -586,7 +586,7 @@ export default function AgendaPage() {
 
                         <div className="flex items-center gap-3">
                             <label className="flex items-center gap-2 cursor-pointer">
-                                <input type="checkbox" checked={config.atendeSabado} onChange={e => setConfig(p => ({ ...p, atendeSabado: e.target.checked }))} className="rounded accent-[#D99773]" />
+                                <input type="checkbox" checked={config.atendeSabado} onChange={e => setConfig(p => ({ ...p, atendeSabado: e.target.checked }))} className="rounded accent-destaque-fundo" />
                                 <span className="text-[12px] font-medium" style={{ color: 'var(--text-primary)' }}>{t('Atende sábado')}</span>
                             </label>
                         </div>
@@ -597,7 +597,7 @@ export default function AgendaPage() {
 
                         <div className="flex items-center gap-3">
                             <label className="flex items-center gap-2 cursor-pointer">
-                                <input type="checkbox" checked={config.atendeDomingo} onChange={e => setConfig(p => ({ ...p, atendeDomingo: e.target.checked }))} className="rounded accent-[#D99773]" />
+                                <input type="checkbox" checked={config.atendeDomingo} onChange={e => setConfig(p => ({ ...p, atendeDomingo: e.target.checked }))} className="rounded accent-destaque-fundo" />
                                 <span className="text-[12px] font-medium" style={{ color: 'var(--text-primary)' }}>{t('Atende domingo')}</span>
                             </label>
                         </div>
@@ -608,7 +608,7 @@ export default function AgendaPage() {
 
                         <div className="flex items-center gap-3">
                             <label className="flex items-center gap-2 cursor-pointer">
-                                <input type="checkbox" checked={config.atendeFeriado} onChange={e => setConfig(p => ({ ...p, atendeFeriado: e.target.checked }))} className="rounded accent-[#D99773]" />
+                                <input type="checkbox" checked={config.atendeFeriado} onChange={e => setConfig(p => ({ ...p, atendeFeriado: e.target.checked }))} className="rounded accent-destaque-fundo" />
                                 <span className="text-[12px] font-medium" style={{ color: 'var(--text-primary)' }}>{t('Atende feriados')}</span>
                             </label>
                         </div>
@@ -620,7 +620,7 @@ export default function AgendaPage() {
                         <div className="pt-2">
                             <button onClick={salvarConfig} disabled={savingConfig || !configSalva}
                                 className="px-5 py-2 rounded-xl text-[12px] font-semibold transition-all hover:opacity-80 disabled:opacity-50"
-                                style={{ backgroundColor: '#D99773', color: '#FFF' }}>
+                                style={{ backgroundColor: 'var(--destaque-fundo)', color: '#FFF' }}>
                                 {savingConfig ? t('Salvando...') : t('Salvar configurações')}
                             </button>
                         </div>
@@ -655,14 +655,14 @@ function AgendamentoCard({ ag, onStatus, onEditar }: { ag: Agendamento; onStatus
 
     return (
         <div className="rounded-xl p-3 flex items-center gap-3" style={cardStyle}>
-            <div className="w-1 h-12 rounded-full" style={{ backgroundColor: STATUS_CORES[ag.status] || '#D99773' }} />
+            <div className="w-1 h-12 rounded-full" style={{ backgroundColor: STATUS_CORES[ag.status] || 'var(--destaque-fundo)' }} />
             <div className="flex-1 min-w-0">
                 <p className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>{ag.nomePaciente}</p>
                 <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{ag.procedimento || t('Consulta')}{ag.origem === 'link_publico' && ` · ${t('pelo aplicativo')}`}</p>
                 {ag.profissional && (
                     <div className="flex items-center gap-1 mt-0.5">
-                        <User size={9} style={{ color: '#D99773' }} />
-                        <span className="text-[9px] font-medium" style={{ color: '#D99773' }}>{ag.profissional.nome}</span>
+                        <User size={9} style={{ color: 'var(--destaque-texto)' }} />
+                        <span className="text-[9px] font-medium" style={{ color: 'var(--destaque-texto)' }}>{ag.profissional.nome}</span>
                     </div>
                 )}
             </div>
@@ -689,7 +689,7 @@ function AgendamentoCard({ ag, onStatus, onEditar }: { ag: Agendamento; onStatus
                 <button
                     onClick={() => setMenuAberto(!menuAberto)}
                     className="px-2 py-0.5 rounded-full text-[9px] font-medium cursor-pointer hover:opacity-80 transition-all"
-                    style={{ backgroundColor: `${STATUS_CORES[ag.status] || '#D99773'}15`, color: STATUS_CORES[ag.status] || '#D99773' }}
+                    style={{ backgroundColor: `color-mix(in srgb, ${STATUS_CORES[ag.status] || 'var(--destaque-fundo)'} 8.2%, transparent)`, color: STATUS_CORES[ag.status] || 'var(--destaque-texto)' }}
                 >
                     {STATUS_LABELS[ag.status] ? t(STATUS_LABELS[ag.status]) : ag.status}
                 </button>
@@ -887,7 +887,7 @@ function AgendamentoModal({ ag, profissionais, diaSelecionado, onClose, onSalvo 
                             <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('Livres mais perto:')}</span>
                             {sugestoes.flatMap(d => d.horarios.map(h => (
                                 <button key={d.data + h} type="button" onClick={() => mudar({ data: d.data, horario: h })}
-                                    className="px-2.5 py-1 rounded-full text-[11px] font-medium" style={{ backgroundColor: '#D9977320', color: '#D99773' }}>
+                                    className="px-2.5 py-1 rounded-full text-[11px] font-medium" style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 12.5%, transparent)', color: 'var(--destaque-texto)' }}>
                                     {d.data.slice(8)}/{d.data.slice(5, 7)} {h}
                                 </button>
                             )))}
@@ -896,7 +896,7 @@ function AgendamentoModal({ ag, profissionais, diaSelecionado, onClose, onSalvo 
 
                     <button onClick={salvar} disabled={salvando}
                         className="w-full py-2.5 rounded-xl text-[13px] font-semibold transition-all hover:opacity-80 disabled:opacity-50"
-                        style={{ backgroundColor: '#D99773', color: '#FFF' }}>
+                        style={{ backgroundColor: 'var(--destaque-fundo)', color: '#FFF' }}>
                         {salvando ? t(ag ? 'Salvando...' : 'Criando...') : confirmar ? t('Gravar assim mesmo') : `✓ ${ag ? t('Salvar mudanças') : t('Criar Agendamento')}`}
                     </button>
                 </div>

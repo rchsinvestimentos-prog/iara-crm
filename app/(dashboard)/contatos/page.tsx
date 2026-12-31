@@ -7,6 +7,8 @@ import {
     Calendar, Bell, Clock, ChevronDown, ChevronUp, Import, Crown, UserX, Send
 } from 'lucide-react'
 import { useTheme } from '@/components/ThemeProvider'
+import { irAoGoogle, lerDentro, useVolta } from '@/lib/dentro'
+import { numeroParaGravar, pareceBrasileiroSemCodigo } from '@/lib/telefone'
 
 interface Contato {
     id: number
@@ -60,13 +62,20 @@ const DEFAULT_ANIV: AnivConfig = {
 }
 
 const ETAPAS = [
-    { value: 'novo', label: 'Novo', cor: '#6366f1' },
+    { value: 'novo', label: 'Novo', cor: 'var(--segunda-texto)' },
     { value: 'agendado', label: 'Agendado', cor: '#f59e0b' },
     { value: 'atendido', label: 'Atendido', cor: '#10b981' },
-    { value: 'inativo', label: 'Inativo', cor: '#6b7280' },
-    { value: 'vip', label: 'VIP', cor: '#D99773' },
+    { value: 'inativo', label: 'Inativo', cor: 'var(--text-muted)' },
+    { value: 'vip', label: 'VIP', cor: 'var(--quarta-texto)' },
 ]
 
+/** Brasileiro aparece sem o 55; de outro país, com o + e o código. */
+function telefoneNaTela(tel: string) {
+    const d = tel.replace(/\D/g, '')
+    if (d.startsWith('55') && (d.length === 12 || d.length === 13)) return d.slice(2)
+    // gravado sem o 55 (lista importada)
+    return !tel.startsWith('+') && pareceBrasileiroSemCodigo(d) ? d : `+${d}`
+}
 function formatPhone(phone: string) {
     if (phone.length >= 12) return `+${phone.slice(0, 2)} (${phone.slice(2, 4)}) ${phone.slice(4, 9)}-${phone.slice(9)}`
     return phone
@@ -119,6 +128,28 @@ export default function ContatosPage() {
 
     // Google import
     const [googleLoading, setGoogleLoading] = useState(false)
+    const [googleAviso, setGoogleAviso] = useState<{ ok: boolean; texto: string } | null>(null)
+    useEffect(() => {
+        const p = new URLSearchParams(window.location.search)
+        const erro = p.get('google_error'), n = p.get('google_imported')
+        if (erro) {
+            setGoogleAviso({
+                ok: false,
+                texto: erro === 'cancelled' ? 'A importação foi cancelada no Google.'
+                    : erro === 'invalid_state' ? 'O link de conexão venceu ou é de outra conta. Clique em Importar do Google de novo.'
+                        : erro === 'read_fail' ? 'O Google não liberou os contatos. Tente de novo e marque a permissão de contatos.'
+                            : 'Não deu para importar os contatos do Google. Tente de novo.',
+            })
+        } else if (n !== null) {
+            const sem = Number(p.get('sem_numero')) || 0, falharam = Number(p.get('falharam')) || 0
+            setGoogleAviso({
+                ok: !sem && !falharam,
+                texto: `${Number(n) || 0} contato(s) importado(s) do Google.`
+                    + (sem ? ` ${sem} ficaram de fora por telefone incompleto: no Google, ponha + e o código do país e importe de novo.` : '')
+                    + (falharam ? ` ${falharam} não foram gravados por erro.` : ''),
+            })
+        }
+    }, [])
 
     // Sumidos
     const [sumidosOpen, setSumidosOpen] = useState(false)
@@ -136,11 +167,11 @@ export default function ContatosPage() {
     const [sumidosToast, setSumidosToast] = useState('')
 
     const cardBg = isDark ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.7)'
-    const cardBorder = isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(15,76,97,0.08)'
+    const cardBorder = isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid color-mix(in srgb, var(--forte) 8%, transparent)'
     const inputStyle = {
-        background: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,76,97,0.04)',
-        border: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(15,76,97,0.1)',
-        color: isDark ? '#F3F4F6' : '#1F2937',
+        background: isDark ? 'rgba(255,255,255,0.04)' : 'color-mix(in srgb, var(--forte) 4%, transparent)',
+        border: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid color-mix(in srgb, var(--forte) 10%, transparent)',
+        color: 'var(--text-primary)',
     }
 
     // Fetch contatos
@@ -194,6 +225,7 @@ export default function ContatosPage() {
     }, [])
 
     useEffect(() => { fetchContatos() }, [fetchContatos])
+    useVolta(fetchContatos) // voltou da aba do Google (só dentro do quadro do painel)
 
     // CRUD handlers
     const openNew = () => {
@@ -205,9 +237,9 @@ export default function ContatosPage() {
     const openEdit = (c: Contato) => {
         setEditingId(c.id)
         setErroForm(''); setRepetida(null)
-        setTelOriginal(c.telefone.startsWith('55') ? c.telefone.slice(2) : c.telefone)
+        setTelOriginal(telefoneNaTela(c.telefone))
         setForm({
-            nome: c.nome || '', telefone: c.telefone.startsWith('55') ? c.telefone.slice(2) : c.telefone,
+            nome: c.nome || '', telefone: telefoneNaTela(c.telefone),
             cpf: c.cpf || '', email: c.email || '',
             dataNascimento: c.dataNascimento ? c.dataNascimento.split('T')[0] : '',
             memoriaIA: c.memoriaIA || '', notas: c.notas || '', etapa: c.etapa || 'novo',
@@ -216,13 +248,16 @@ export default function ContatosPage() {
     }
     const handleSave = async (corrigirId?: number) => {
         if (!form.nome.trim() || !form.telefone.trim()) return
+        const telMudou = !editingId || form.telefone !== telOriginal
+        const telefone = telMudou ? numeroParaGravar(form.telefone) : undefined
+        if (telefone === null) { setErroForm('Confira o telefone: DDD e número. De outro país, comece com + e o código do país.'); return }
         setSaving(true)
         setErroForm(''); setRepetida(null)
         try {
             const payload = {
                 nome: form.nome.trim(),
-                // Telefone que ninguém mexeu não é reenviado: o +55 da frente estragaria número de outro país.
-                telefone: editingId && form.telefone === telOriginal ? undefined : '55' + form.telefone.replace(/\D/g, ''),
+                // Telefone que ninguém mexeu não é reenviado: assim um número antigo não é alterado sem querer.
+                telefone,
                 cpf: form.cpf.trim() || null, email: form.email.trim() || null,
                 dataNascimento: form.dataNascimento || null, memoriaIA: form.memoriaIA.trim() || null,
                 notas: form.notas.trim() || null, etapa: form.etapa,
@@ -260,8 +295,9 @@ export default function ContatosPage() {
 
     // Google Contacts
     const handleGoogleImport = () => {
-        setGoogleLoading(true)
-        window.location.href = '/api/auth/google-contacts'
+        // No quadro o Google abre em outra aba e o botão continua valendo aqui
+        if (!lerDentro()) setGoogleLoading(true)
+        irAoGoogle('/api/auth/google-contacts', url => { window.location.href = url })
     }
 
     const aniversariantes = contatos.filter(c => isAniversarioMes(c.dataNascimento))
@@ -296,28 +332,32 @@ export default function ContatosPage() {
                 <div className="flex gap-2">
                     <button onClick={handleGoogleImport} disabled={googleLoading}
                         className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all hover:scale-105"
-                        style={{ background: isDark ? 'rgba(255,255,255,0.06)' : '#fff', border: cardBorder, color: 'var(--text-primary)' }}>
+                        style={{ background: isDark ? 'rgba(255,255,255,0.06)' : 'var(--bg-secondary)', border: cardBorder, color: 'var(--text-primary)' }}>
                         {googleLoading ? <Loader2 size={14} className="animate-spin" /> : <Import size={14} />}
                         Importar do Google
                     </button>
                     <button onClick={openNew}
                         className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all hover:scale-105"
-                        style={{ background: 'linear-gradient(135deg, #D99773, #c17f5f)', color: '#fff' }}>
+                        style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))', color: '#fff' }}>
                         <Plus size={16} /> Novo contato
                     </button>
                 </div>
             </div>
 
+            {googleAviso && (
+                <p role="status" className="text-sm rounded-xl px-4 py-3" style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: `var(--aviso-${googleAviso.ok ? 'verde' : 'vermelho'})` }}>{googleAviso.texto}</p>
+            )}
+
             {/* ──────── Aniversariantes do mês ──────── */}
             {aniversariantes.length > 0 && (
-                <div className="rounded-2xl p-4" style={{ background: isDark ? 'rgba(217,151,115,0.08)' : 'rgba(217,151,115,0.06)', border: '1px solid rgba(217,151,115,0.2)' }}>
-                    <h3 className="text-sm font-semibold flex items-center gap-2 mb-2" style={{ color: '#D99773' }}>
+                <div className="rounded-2xl p-4" style={{ background: isDark ? 'color-mix(in srgb, var(--destaque) 8%, transparent)' : 'color-mix(in srgb, var(--destaque) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 20%, transparent)' }}>
+                    <h3 className="text-sm font-semibold flex items-center gap-2 mb-2" style={{ color: 'var(--destaque-texto)' }}>
                         <Cake size={16} /> Aniversariante(s) do mês
                     </h3>
                     <div className="flex flex-wrap gap-2">
                         {aniversariantes.map(c => (
                             <span key={c.id} className="text-xs px-3 py-1.5 rounded-full font-medium"
-                                style={{ background: 'rgba(217,151,115,0.15)', color: '#D99773' }}>
+                                style={{ background: 'color-mix(in srgb, var(--destaque) 15%, transparent)', color: 'var(--destaque-texto)' }}>
                                 🎂 {c.nome} — {formatDate(c.dataNascimento)}
                             </span>
                         ))}
@@ -327,14 +367,14 @@ export default function ContatosPage() {
 
             {/* Próximos aniversariantes (próx 30d que não são do mês atual) */}
             {proximosAniv.length > 0 && (
-                <div className="rounded-2xl p-4" style={{ background: isDark ? 'rgba(99,102,241,0.06)' : 'rgba(99,102,241,0.04)', border: '1px solid rgba(99,102,241,0.15)' }}>
-                    <h3 className="text-xs font-semibold flex items-center gap-2 mb-2" style={{ color: '#818cf8' }}>
+                <div className="rounded-2xl p-4" style={{ background: isDark ? 'color-mix(in srgb, var(--segunda) 6%, transparent)' : 'color-mix(in srgb, var(--segunda) 4%, transparent)', border: '1px solid color-mix(in srgb, var(--segunda) 15%, transparent)' }}>
+                    <h3 className="text-xs font-semibold flex items-center gap-2 mb-2" style={{ color: 'var(--segunda-texto)' }}>
                         <Bell size={14} /> Próximos aniversários (30 dias)
                     </h3>
                     <div className="flex flex-wrap gap-2">
                         {proximosAniv.slice(0, 8).map(c => (
                             <span key={c.id} className="text-[11px] px-2 py-1 rounded-full"
-                                style={{ background: 'rgba(99,102,241,0.1)', color: '#818cf8' }}>
+                                style={{ background: 'color-mix(in srgb, var(--segunda) 10%, transparent)', color: 'var(--segunda-texto)' }}>
                                 {c.nome} — em {diasAteAniversario(c.dataNascimento)}d
                             </span>
                         ))}
@@ -485,7 +525,7 @@ export default function ContatosPage() {
 
             {/* ──────── Tabela ──────── */}
             {loading ? (
-                <div className="flex items-center justify-center py-20"><Loader2 size={32} className="animate-spin" style={{ color: '#D99773' }} /></div>
+                <div className="flex items-center justify-center py-20"><Loader2 size={32} className="animate-spin" style={{ color: 'var(--destaque-texto)' }} /></div>
             ) : contatos.length === 0 ? (
                 <div className="text-center py-20 rounded-2xl" style={{ background: cardBg, border: cardBorder }}>
                     <Users size={48} className="mx-auto mb-4" style={{ color: 'var(--text-muted)', opacity: 0.4 }} />
@@ -517,16 +557,16 @@ export default function ContatosPage() {
                                             </td>
                                             <td className="px-4 py-3 font-mono text-xs" style={{ color: 'var(--text-primary)' }}>{formatPhone(c.telefone)}</td>
                                             <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-muted)' }}>{c.cpf || '—'}</td>
-                                            <td className="px-4 py-3 text-xs" style={{ color: niver ? '#D99773' : 'var(--text-muted)' }}>{formatDate(c.dataNascimento)}</td>
+                                            <td className="px-4 py-3 text-xs" style={{ color: niver ? 'var(--destaque-texto)' : 'var(--text-muted)' }}>{formatDate(c.dataNascimento)}</td>
                                             <td className="px-4 py-3">
                                                 <span className="text-[10px] font-bold px-2 py-1 rounded-md"
-                                                    style={{ background: `${etapaInfo?.cor || '#6b7280'}20`, color: etapaInfo?.cor || '#6b7280' }}>
+                                                    style={{ background: `color-mix(in srgb, ${etapaInfo?.cor || 'var(--text-muted)'} 12.5%, transparent)`, color: etapaInfo?.cor || 'var(--text-muted)' }}>
                                                     {etapaInfo?.label || c.etapa}
                                                 </span>
                                             </td>
                                             <td className="px-4 py-3">
                                                 {c.memoriaIA ? (
-                                                    <span className="flex items-center gap-1 text-[11px]" style={{ color: '#818cf8' }}>
+                                                    <span className="flex items-center gap-1 text-[11px]" style={{ color: 'var(--segunda-texto)' }}>
                                                         <Brain size={12} /> {c.memoriaIA.slice(0, 40)}{c.memoriaIA.length > 40 ? '...' : ''}
                                                     </span>
                                                 ) : <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>—</span>}
@@ -565,7 +605,7 @@ export default function ContatosPage() {
                     <button onClick={() => setAnivOpen(!anivOpen)}
                         className="w-full flex items-center justify-between px-5 py-4 transition-colors hover:bg-white/5">
                         <h2 className="text-base font-bold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                            <Cake size={20} className="text-[#D99773]" /> Automações de Aniversário
+                            <Cake size={20} className="text-destaque-texto" /> Automações de Aniversário
                         </h2>
                         {anivOpen ? <ChevronUp size={18} style={{ color: 'var(--text-muted)' }} /> : <ChevronDown size={18} style={{ color: 'var(--text-muted)' }} />}
                     </button>
@@ -577,8 +617,8 @@ export default function ContatosPage() {
                             </p>
 
                             {/* ── Fluxo de mensagens ── */}
-                            <div className="rounded-xl p-4" style={{ background: isDark ? 'rgba(99,102,241,0.04)' : 'rgba(99,102,241,0.03)', border: '1px solid rgba(99,102,241,0.1)' }}>
-                                <h3 className="text-sm font-semibold mb-1 flex items-center gap-2" style={{ color: '#818cf8' }}>
+                            <div className="rounded-xl p-4" style={{ background: isDark ? 'color-mix(in srgb, var(--segunda) 4%, transparent)' : 'color-mix(in srgb, var(--segunda) 3%, transparent)', border: '1px solid color-mix(in srgb, var(--segunda) 10%, transparent)' }}>
+                                <h3 className="text-sm font-semibold mb-1 flex items-center gap-2" style={{ color: 'var(--segunda-texto)' }}>
                                     <Calendar size={14} /> Fluxo de Mensagens
                                 </h3>
 
@@ -610,7 +650,7 @@ export default function ContatosPage() {
 
                             {/* ── Desconto ── */}
                             <div className="rounded-xl p-4" style={{ background: isDark ? 'rgba(16,185,129,0.04)' : 'rgba(16,185,129,0.03)', border: '1px solid rgba(16,185,129,0.1)' }}>
-                                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2" style={{ color: '#10b981' }}>
+                                <h3 className="text-sm font-semibold mb-3 flex items-center gap-2" style={{ color: 'var(--aviso-verde)' }}>
                                     <Percent size={14} /> Desconto de Aniversário
                                 </h3>
 
@@ -681,7 +721,7 @@ export default function ContatosPage() {
                             </div>
 
                             {/* ── Lista VIP ── */}
-                            <div className="rounded-xl p-4" style={{ background: isDark ? 'rgba(217,151,115,0.04)' : 'rgba(217,151,115,0.03)', border: '1px solid rgba(217,151,115,0.1)' }}>
+                            <div className="rounded-xl p-4" style={{ background: isDark ? 'color-mix(in srgb, var(--destaque) 4%, transparent)' : 'color-mix(in srgb, var(--destaque) 3%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 10%, transparent)' }}>
                                 <ToggleBtn on={anivConfig.listaVipMensal}
                                     onClick={() => setAnivConfig(p => ({ ...p, listaVipMensal: !p.listaVipMensal }))}
                                     label="👑 Lista VIP mensal para a Dra"
@@ -689,7 +729,7 @@ export default function ContatosPage() {
                             </div>
 
                             {/* ── Mensagens personalizadas ── */}
-                            <div className="rounded-xl p-4" style={{ background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(15,76,97,0.02)', border: cardBorder }}>
+                            <div className="rounded-xl p-4" style={{ background: isDark ? 'rgba(255,255,255,0.02)' : 'color-mix(in srgb, var(--forte) 2%, transparent)', border: cardBorder }}>
                                 <h3 className="text-sm font-semibold mb-3 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
                                     ✍️ Mensagens Personalizadas
                                 </h3>
@@ -726,7 +766,7 @@ export default function ContatosPage() {
                             {/* Salvar */}
                             <button onClick={saveAnivConfig} disabled={anivSaving}
                                 className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm transition-all hover:scale-[1.02]"
-                                style={{ background: 'linear-gradient(135deg, #D99773, #c17f5f)', color: '#fff' }}>
+                                style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))', color: '#fff' }}>
                                 {anivSaving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                                 Salvar configurações de aniversário
                             </button>
@@ -740,7 +780,7 @@ export default function ContatosPage() {
                 <div className="fixed inset-0 z-50 flex items-center justify-center px-4" onClick={() => setModalOpen(false)}>
                     <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
                     <div className="relative w-full max-w-lg rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
-                        style={{ background: isDark ? '#0F1729' : '#FFFFFF', border: cardBorder }}
+                        style={{ background: isDark ? 'var(--escuro)' : 'var(--bg-secondary)', border: cardBorder }}
                         onClick={e => e.stopPropagation()}>
 
                         <div className="flex items-center justify-between mb-5">
@@ -761,10 +801,10 @@ export default function ContatosPage() {
                             <div>
                                 <label className="text-xs font-semibold mb-1 block" style={{ color: 'var(--text-muted)' }}>Telefone *</label>
                                 <div className="flex items-center rounded-xl overflow-hidden" style={{ ...inputStyle, padding: 0 }}>
-                                    <span className="px-3 py-2.5 text-xs font-semibold shrink-0" style={{ background: 'rgba(99,102,241,0.15)', color: '#818cf8' }}>+55</span>
-                                    <input value={form.telefone} onChange={e => { setRepetida(null); setForm(f => ({ ...f, telefone: e.target.value.replace(/\D/g, '') })) }}
+                                    <span className="px-3 py-2.5 text-xs font-semibold shrink-0" style={{ background: 'color-mix(in srgb, var(--segunda) 15%, transparent)', color: 'var(--segunda-texto)' }}>{form.telefone.startsWith('+') ? 'País' : '+55'}</span>
+                                    <input value={form.telefone} onChange={e => { setRepetida(null); setForm(f => ({ ...f, telefone: (/^\D*\+/.test(e.target.value) ? '+' : '') + e.target.value.replace(/\D/g, '') })) }}
                                         className="flex-1 bg-transparent border-none outline-none px-3 py-2.5 text-sm" style={{ color: 'var(--text-primary)' }}
-                                        placeholder="11999998888" maxLength={11} type="tel" />
+                                        placeholder="11999998888" maxLength={22} type="tel" />
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 gap-3">
@@ -796,7 +836,7 @@ export default function ContatosPage() {
                                 </div>
                             </div>
                             <div>
-                                <label className="text-xs font-semibold mb-1 flex items-center gap-1" style={{ color: '#818cf8' }}>
+                                <label className="text-xs font-semibold mb-1 flex items-center gap-1" style={{ color: 'var(--segunda-texto)' }}>
                                     <Brain size={12} /> Memória para a IARA
                                 </label>
                                 <textarea value={form.memoriaIA} onChange={e => setForm(f => ({ ...f, memoriaIA: e.target.value }))}
@@ -818,10 +858,10 @@ export default function ContatosPage() {
 
                         {erroForm && <p role="alert" className="text-xs text-red-500 mt-4">{erroForm}</p>}
                         {repetida && (
-                            <div role="alert" className="rounded-xl p-3 mt-4" style={{ border: '1px solid #D99773' }}>
+                            <div role="alert" className="rounded-xl p-3 mt-4" style={{ border: '1px solid var(--destaque)' }}>
                                 <p className="text-sm" style={{ color: 'var(--text-primary)' }}>Já existe {repetida.nome || repetida.telefone} com este telefone</p>
                                 <div className="flex flex-wrap gap-2 mt-3">
-                                    <button onClick={() => openEdit(repetida)} className="px-4 py-2 rounded-xl text-sm font-semibold" style={{ background: '#D99773', color: '#fff' }}>Usar a ficha que já existe</button>
+                                    <button onClick={() => openEdit(repetida)} className="px-4 py-2 rounded-xl text-sm font-semibold" style={{ background: 'var(--destaque-fundo)', color: '#fff' }}>Usar a ficha que já existe</button>
                                     <button onClick={() => handleSave(repetida.id)} disabled={saving} className="px-4 py-2 rounded-xl text-sm font-medium" style={{ color: 'var(--text-primary)', border: cardBorder }}>Corrigir o nome para {form.nome.trim()}</button>
                                 </div>
                             </div>
@@ -833,7 +873,7 @@ export default function ContatosPage() {
                                 style={{ color: 'var(--text-muted)', border: cardBorder }}>Cancelar</button>
                             <button onClick={() => handleSave()} disabled={saving || !!repetida || !form.nome.trim() || !form.telefone.trim()}
                                 className="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition-all hover:scale-105 disabled:opacity-50"
-                                style={{ background: 'linear-gradient(135deg, #D99773, #c17f5f)', color: '#fff' }}>
+                                style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))', color: '#fff' }}>
                                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                                 {editingId ? 'Salvar' : 'Criar'}
                             </button>

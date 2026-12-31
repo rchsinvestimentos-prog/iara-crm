@@ -133,7 +133,7 @@ export default function TermosModal({ tipo, onAceito }: TermosModalProps) {
                         type="checkbox"
                         checked={checked}
                         onChange={(e) => setChecked(e.target.checked)}
-                        className="mt-1 w-4 h-4 accent-[#D99773] rounded"
+                        className="mt-1 w-4 h-4 accent-destaque-fundo rounded"
                     />
                     <span className="text-[12px]" style={{ color: 'var(--text-secondary)' }}>
                         {tipo === 'termos_uso'
@@ -148,7 +148,7 @@ export default function TermosModal({ tipo, onAceito }: TermosModalProps) {
                     disabled={!nome.trim() || !checked || saving}
                     className="w-full flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-[13px] font-semibold transition-all disabled:opacity-40"
                     style={{
-                        background: saved ? '#06D6A0' : 'linear-gradient(135deg, #D99773, #C07A55)',
+                        background: saved ? '#06D6A0' : 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))',
                         color: 'white',
                     }}
                 >

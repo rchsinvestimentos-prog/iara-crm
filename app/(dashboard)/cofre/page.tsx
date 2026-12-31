@@ -80,7 +80,7 @@ export default function CofrePage() {
                     <ArrowLeft size={14} /> Voltar
                 </Link>
                 <div className="flex items-center gap-3 mb-2">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#D99773] to-[#0F4C61] flex items-center justify-center shadow-lg shadow-[#D99773]/20">
+                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-destaque-fundo to-forte flex items-center justify-center shadow-lg shadow-destaque/20">
                         <Shield size={22} className="text-white" />
                     </div>
                     <div>
@@ -94,7 +94,7 @@ export default function CofrePage() {
 
             {loading ? (
                 <div className="flex items-center justify-center py-20">
-                    <Loader2 size={24} className="animate-spin text-[#D99773]" />
+                    <Loader2 size={24} className="animate-spin text-destaque-texto" />
                 </div>
             ) : (
                 <>
@@ -104,17 +104,17 @@ export default function CofrePage() {
                             <button
                                 key={t.key}
                                 onClick={() => setTab(t.key)}
-                                className={`flex items-center gap-2 px-4 py-3 rounded-xl text-[12px] font-medium transition-all flex-1 ${tab === t.key ? 'bg-[#D99773]/15 text-[#D99773] border-[#D99773]/20' : ''
+                                className={`flex items-center gap-2 px-4 py-3 rounded-xl text-[12px] font-medium transition-all flex-1 ${tab === t.key ? 'bg-destaque/15 text-destaque-texto border-destaque/20' : ''
                                     }`}
                                 style={{
-                                    border: `1px solid ${tab === t.key ? 'rgba(217,151,115,0.2)' : 'var(--border-default)'}`,
-                                    color: tab === t.key ? '#D99773' : 'var(--text-muted)',
+                                    border: `1px solid ${tab === t.key ? 'color-mix(in srgb, var(--destaque) 20%, transparent)' : 'var(--border-default)'}`,
+                                    color: tab === t.key ? 'var(--destaque-texto)' : 'var(--text-muted)',
                                 }}
                             >
                                 <t.icon size={15} />
                                 <div className="text-left">
                                     <div>{t.label}</div>
-                                    <div className="text-[10px] opacity-60">{t.desc}</div>
+                                    <div className="text-[10px]">{t.desc}</div>
                                 </div>
                             </button>
                         ))}
@@ -159,7 +159,7 @@ export default function CofrePage() {
                             disabled={saving}
                             className="flex items-center gap-2 px-6 py-3 rounded-xl text-[13px] font-semibold transition-all disabled:opacity-50"
                             style={{
-                                background: saved ? '#06D6A0' : 'linear-gradient(135deg, #D99773, #C07A55)',
+                                background: saved ? '#06D6A0' : 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))',
                                 color: 'white',
                             }}
                         >

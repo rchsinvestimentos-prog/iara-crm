@@ -55,14 +55,14 @@ export default function UpsellBanner() {
         <div
             className={`relative rounded-xl overflow-hidden transition-all duration-300 ${dismissed ? 'opacity-0 scale-95' : 'opacity-100 scale-100'}`}
             style={{
-                background: 'linear-gradient(135deg, rgba(217,151,115,0.12) 0%, rgba(139,92,246,0.12) 100%)',
-                border: '1px solid rgba(217,151,115,0.2)',
+                background: 'linear-gradient(135deg, color-mix(in srgb, var(--destaque) 12%, transparent) 0%, color-mix(in srgb, var(--segunda) 12%, transparent) 100%)',
+                border: '1px solid color-mix(in srgb, var(--destaque) 20%, transparent)',
             }}
         >
-            <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: 'linear-gradient(90deg, #D99773, #8B5CF6)' }} />
+            <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: 'linear-gradient(90deg, var(--destaque-fundo), var(--segunda-fundo))' }} />
 
             <div className="flex items-center gap-3 px-4 py-3">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#D99773] to-[#8B5CF6] flex items-center justify-center flex-shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-destaque-fundo to-segunda-fundo flex items-center justify-center flex-shrink-0">
                     <Sparkles size={16} className="text-white" />
                 </div>
                 <div className="flex-1">
@@ -76,7 +76,7 @@ export default function UpsellBanner() {
                 <Link
                     href="/plano"
                     className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all hover:scale-105"
-                    style={{ background: 'linear-gradient(135deg, #D99773, #8B5CF6)', color: 'white' }}
+                    style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--segunda-fundo))', color: 'white' }}
                 >
                     {t('Upgrade')} <ArrowUpRight size={12} />
                 </Link>

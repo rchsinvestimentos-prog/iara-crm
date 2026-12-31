@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Instagram, Plus, Trash2, MessageSquare, Send, Loader2, Lock, ChevronRight, Sparkles } from 'lucide-react'
 import Link from 'next/link'
+import { lerDentro, prepararSaida, useVolta } from '@/lib/dentro'
 
 interface RespostaAuto {
     id: number
@@ -54,19 +55,14 @@ export default function InstagramPage() {
     const [igUsername, setIgUsername] = useState('')
     const [conectando, setConectando] = useState(false)
 
-    useEffect(() => {
-        // Checar URL params (volta do OAuth)
-        const params = new URLSearchParams(window.location.search)
-        if (params.get('connected') === 'true') {
-            setConectado(true)
-            setIgUsername(params.get('username') || '')
-        }
-
+    const carregar = (naVolta = false) => {
         fetch('/api/instagram/respostas')
             .then(r => r.json())
             .then(data => {
                 if (data.error && data.planoNecessario) {
                     setPlano(data.planoAtual || 1)
+                } else if (data.error && naVolta) {
+                    throw new Error(`/api/instagram/respostas: ${data.error}`)
                 } else {
                     setRespostas(data.respostas || [])
                     setPlano(data.plano || 2)
@@ -78,17 +74,34 @@ export default function InstagramPage() {
             })
             .catch(console.error)
             .finally(() => setLoading(false))
+    }
+    useVolta(() => carregar(true)) // voltou da aba da Meta (só dentro do quadro do painel)
+
+    useEffect(() => {
+        // Checar URL params (volta do OAuth)
+        const params = new URLSearchParams(window.location.search)
+        if (params.get('connected') === 'true') {
+            setConectado(true)
+            setIgUsername(params.get('username') || '')
+        }
+        carregar()
     }, [])
 
     const conectarInstagram = async () => {
         setConectando(true)
+        const saida = prepararSaida(url => { window.location.href = url })
         try {
             const res = await fetch('/api/instagram/auth')
             const data = await res.json()
             if (data.authUrl) {
-                window.location.href = data.authUrl
+                saida.ir(data.authUrl)
+                if (lerDentro()) setConectando(false)
+            } else {
+                saida.cancelar()
+                setConectando(false)
+                alert(data.error || 'Erro ao iniciar conexão com Instagram')
             }
-        } catch (e) { console.error(e); setConectando(false) }
+        } catch (e) { console.error(e); saida.cancelar(); setConectando(false) }
     }
 
     const salvarTemplate = async (tpl: typeof TEMPLATES[0]) => {
@@ -117,7 +130,7 @@ export default function InstagramPage() {
         return (
             <div className="max-w-3xl space-y-6">
                 <div className="flex items-center gap-3">
-                    <Instagram size={28} className="text-[#D99773]" />
+                    <Instagram size={28} className="text-destaque-texto" />
                     <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Instagram</h1>
                 </div>
                 <div className="backdrop-blur-xl rounded-2xl p-10 text-center" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
@@ -131,11 +144,11 @@ export default function InstagramPage() {
                     <ul className="text-left max-w-sm mx-auto space-y-2 mb-6">
                         {['Auto-resposta em comentários (3-5 rotações)', 'DM automática após comentário', 'Respostas por palavra-chave', 'Atendimento completo no DM via IA', 'Analytics de engajamento'].map(f => (
                             <li key={f} className="flex items-center gap-2 text-sm" style={{ color: 'var(--text-muted)' }}>
-                                <Sparkles size={13} className="text-[#D99773] flex-shrink-0" /> {f}
+                                <Sparkles size={13} className="text-destaque-texto flex-shrink-0" /> {f}
                             </li>
                         ))}
                     </ul>
-                    <Link href="/plano" className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white" style={{ background: 'linear-gradient(135deg, #D99773, #C07A55)' }}>
+                    <Link href="/plano" className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white" style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}>
                         Fazer Upgrade <ChevronRight size={15} />
                     </Link>
                 </div>
@@ -147,7 +160,7 @@ export default function InstagramPage() {
         <div className="max-w-4xl space-y-6">
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                    <Instagram size={28} className="text-[#D99773]" />
+                    <Instagram size={28} className="text-destaque-texto" />
                     <div>
                         <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Instagram</h1>
                         <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Auto-respostas em comentários e DMs</p>
@@ -156,15 +169,15 @@ export default function InstagramPage() {
             </div>
 
             {loading ? (
-                <div className="flex justify-center py-20"><Loader2 size={28} className="animate-spin text-[#D99773]" /></div>
+                <div className="flex justify-center py-20"><Loader2 size={28} className="animate-spin text-destaque-texto" /></div>
             ) : (
                 <>
                     {/* Card de Conexão */}
                     <div className="backdrop-blur-xl rounded-2xl p-5" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                                <div className={`w-10 h-10 rounded-full flex items-center justify-center ${conectado ? 'bg-green-500/10' : 'bg-gray-100'}`}>
-                                    <Instagram size={20} className={conectado ? 'text-green-500' : 'text-gray-400'} />
+                                <div className={`w-10 h-10 rounded-full flex items-center justify-center ${conectado ? 'bg-green-500/10' : 'bg-suave-2'}`}>
+                                    <Instagram size={20} className={conectado ? 'text-green-500' : 'text-apagado'} />
                                 </div>
                                 <div>
                                     {conectado ? (
@@ -218,7 +231,7 @@ export default function InstagramPage() {
                     {/* Templates prontos */}
                     <div className="backdrop-blur-xl rounded-2xl p-5" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                         <h2 className="text-sm font-semibold mb-4 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                            <Sparkles size={15} className="text-[#D99773]" /> Templates Prontos (estilo ManyChat)
+                            <Sparkles size={15} className="text-destaque-texto" /> Templates Prontos (estilo ManyChat)
                         </h2>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                             {TEMPLATES.map((tpl, i) => (
@@ -234,7 +247,7 @@ export default function InstagramPage() {
                                         onClick={() => salvarTemplate(tpl)}
                                         disabled={salvando}
                                         className="w-full text-xs font-semibold py-2 rounded-lg flex items-center justify-center gap-1 text-white"
-                                        style={{ background: 'linear-gradient(135deg, #D99773, #C07A55)' }}
+                                        style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}
                                     >
                                         {salvando ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
                                         Ativar
@@ -248,7 +261,7 @@ export default function InstagramPage() {
                     <div className="backdrop-blur-xl rounded-2xl overflow-hidden" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                         <div className="p-5" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                             <h2 className="text-sm font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                                <MessageSquare size={15} className="text-[#D99773]" />
+                                <MessageSquare size={15} className="text-destaque-texto" />
                                 Respostas Ativas ({respostas.length})
                             </h2>
                         </div>
@@ -263,7 +276,7 @@ export default function InstagramPage() {
                             <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
                                 {respostas.map(r => (
                                     <div key={r.id} className="p-4 flex items-start gap-3">
-                                        <Send size={14} className="text-[#D99773] mt-1 flex-shrink-0" />
+                                        <Send size={14} className="text-destaque-texto mt-1 flex-shrink-0" />
                                         <div className="flex-1 min-w-0">
                                             <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
                                                 {r.gatilho === 'qualquer' ? 'Qualquer comentário' : `Palavras: ${(r.palavras_chave || []).join(', ')}`}
@@ -291,7 +304,7 @@ export default function InstagramPage() {
                     </div>
 
                     {/* Info */}
-                    <div className="rounded-xl p-4 text-sm" style={{ backgroundColor: 'rgba(217,151,115,0.08)', border: '1px solid rgba(217,151,115,0.15)', color: 'var(--text-muted)' }}>
+                    <div className="rounded-xl p-4 text-sm" style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 15%, transparent)', color: 'var(--text-muted)' }}>
                         <strong style={{ color: 'var(--text-primary)' }}>💡 Como funciona (estilo ManyChat):</strong>
                         <ol className="list-decimal pl-4 mt-2 space-y-1 text-xs">
                             <li>Cliente comenta no seu post do Instagram</li>

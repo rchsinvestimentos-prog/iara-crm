@@ -8,8 +8,9 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { META_APP_ID, META_GRAPH_VERSION, assinarState, metaConfigurada } from '@/lib/meta'
+import { origemParaOState } from '@/lib/enderecos'
 
-export async function GET() {
+export async function GET(req: Request) {
     try {
         const session = await getServerSession(authOptions)
         const clinicaId = await getClinicaId(session)
@@ -45,7 +46,7 @@ export async function GET() {
         ].join(',')
 
         // state assinado: o callback só aceita o que saiu daqui, para esta clínica
-        const state = assinarState({ clinicaId: Number(clinicaId) })
+        const state = assinarState({ clinicaId: Number(clinicaId), ...origemParaOState(req.headers) })
 
         const authUrl = `https://www.facebook.com/${META_GRAPH_VERSION}/dialog/oauth?client_id=${META_APP_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scopes}&response_type=code&state=${encodeURIComponent(state)}`
 

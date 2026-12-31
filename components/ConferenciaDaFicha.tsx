@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, HelpCircle, RefreshCw } from 'lucide-react
 type Estado = 'conferindo' | 'original' | 'alterada' | 'sem_conferencia' | 'erro'
 
 const TELA: Record<Estado, { titulo: string; texto: string; cor: string; Icone: typeof CheckCircle2 }> = {
-    conferindo: { titulo: 'Conferindo a ficha…', texto: '', cor: 'text-gray-500', Icone: RefreshCw },
+    conferindo: { titulo: 'Conferindo a ficha…', texto: '', cor: 'text-apagado', Icone: RefreshCw },
     original: { titulo: 'Documento original', texto: 'As respostas, a foto e a assinatura não mudaram.', cor: 'text-green-600', Icone: CheckCircle2 },
     alterada: { titulo: 'Documento alterado', texto: 'O conteúdo não é o mesmo que foi assinado.', cor: 'text-red-600', Icone: AlertTriangle },
     sem_conferencia: { titulo: 'Sem conferência', texto: 'Ficha antiga: não dá para confirmar se algo mudou depois da assinatura.', cor: 'text-amber-600', Icone: HelpCircle },

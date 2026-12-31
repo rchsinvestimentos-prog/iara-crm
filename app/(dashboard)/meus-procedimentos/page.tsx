@@ -10,6 +10,7 @@ import {
 import AnexosProcedimento from '@/components/tools/AnexosProcedimento'
 import { comCampo, doCampo, TextoEmIdiomas, velhasDoCampo } from '@/components/IdiomaDaPaciente'
 import type { Lingua, Traducoes } from '@/lib/lingua'
+import { confirmar } from '@/lib/dentro'
 
 interface ProfissionalInfo {
     id: string; nome: string; tratamento: string | null
@@ -177,7 +178,7 @@ export default function MeusProcedimentosPage() {
     }
 
     const handleDelete = async (id: number) => {
-        if (!confirm('Deseja excluir este procedimento?')) return
+        if (!(await confirmar('Deseja excluir este procedimento?'))) return
         try {
             await fetch(`/api/procedimentos?id=${id}`, { method: 'DELETE' })
             loadProcs()
@@ -215,7 +216,7 @@ export default function MeusProcedimentosPage() {
     }
 
     const handleDeleteProf = async (id: string) => {
-        if (!confirm('Deseja remover este profissional?')) return
+        if (!(await confirmar('Deseja remover este profissional?'))) return
         try {
             await fetch(`/api/clinica/profissionais?id=${id}`, { method: 'DELETE' })
             loadProfissionais()
@@ -244,7 +245,7 @@ export default function MeusProcedimentosPage() {
     if (loading) {
         return (
             <div className="flex items-center justify-center h-64">
-                <Loader2 className="animate-spin text-[#D99773]" size={24} />
+                <Loader2 className="animate-spin text-destaque-texto" size={24} />
             </div>
         )
     }
@@ -254,7 +255,7 @@ export default function MeusProcedimentosPage() {
             {/* Header */}
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
-                    <Stethoscope size={28} className="text-[#D99773]" />
+                    <Stethoscope size={28} className="text-destaque-texto" />
                     <div>
                         <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Meus Procedimentos</h1>
                         <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{procs.length} procedimento{procs.length !== 1 ? 's' : ''} cadastrado{procs.length !== 1 ? 's' : ''}</p>
@@ -274,8 +275,8 @@ export default function MeusProcedimentosPage() {
             <div className="glass-card p-4 mb-6">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: comEquipe ? 'rgba(217,151,115,0.15)' : 'rgba(100,116,139,0.1)' }}>
-                            <Users size={20} className={comEquipe ? 'text-[#D99773]' : 'text-gray-400'} />
+                        <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: comEquipe ? 'color-mix(in srgb, var(--destaque) 15%, transparent)' : 'rgba(100,116,139,0.1)' }}>
+                            <Users size={20} className={comEquipe ? 'text-destaque-texto' : 'text-apagado'} />
                         </div>
                         <div>
                             <p className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>Trabalho com equipe</p>
@@ -289,7 +290,7 @@ export default function MeusProcedimentosPage() {
                         style={{
                             width: 48, height: 26, borderRadius: 13, border: 'none', cursor: 'pointer', position: 'relative',
                             transition: 'background 0.2s',
-                            background: comEquipe ? 'linear-gradient(135deg, #D99773, #C07A55)' : '#d1d5db',
+                            background: comEquipe ? 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' : 'var(--neutro)',
                         }}
                     >
                         <div style={{
@@ -301,7 +302,7 @@ export default function MeusProcedimentosPage() {
 
                 {/* Mini cadastro de profissionais */}
                 {comEquipe && (
-                    <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border-default, #e2e8f0)' }}>
+                    <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border-default, var(--border-default))' }}>
                         <div className="flex items-center justify-between mb-3">
                             <p className="text-xs font-semibold uppercase" style={{ color: 'var(--text-muted)' }}>
                                 👩‍⚕️ Profissionais ({profissionais.length})
@@ -309,7 +310,7 @@ export default function MeusProcedimentosPage() {
                             <button
                                 onClick={() => { setShowProfForm(true); setEditProfId(null); setProfForm({ nome: '', tratamento: '', bio: '', especialidade: '' }) }}
                                 className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg"
-                                style={{ background: 'rgba(15,76,97,0.08)', color: '#0F4C61', border: 'none', cursor: 'pointer' }}
+                                style={{ background: 'color-mix(in srgb, var(--forte) 8%, transparent)', color: 'var(--text-primary)', border: 'none', cursor: 'pointer' }}
                             >
                                 <UserPlus size={14} /> Adicionar
                             </button>
@@ -317,7 +318,7 @@ export default function MeusProcedimentosPage() {
 
                         {/* Form de profissional */}
                         {showProfForm && (
-                            <div className="glass-card p-4 mb-3" style={{ border: '1px solid rgba(217,151,115,0.2)' }}>
+                            <div className="glass-card p-4 mb-3" style={{ border: '1px solid color-mix(in srgb, var(--destaque) 20%, transparent)' }}>
                                 <div className="grid gap-3">
                                     <div className="grid grid-cols-2 gap-3">
                                         <div>
@@ -352,7 +353,7 @@ export default function MeusProcedimentosPage() {
 
                         {/* Lista de profissionais */}
                         {loadingProfs ? (
-                            <div className="text-center py-4"><Loader2 className="animate-spin text-[#D99773] mx-auto" size={18} /></div>
+                            <div className="text-center py-4"><Loader2 className="animate-spin text-destaque-texto mx-auto" size={18} /></div>
                         ) : profissionais.length === 0 ? (
                             <p className="text-center py-4 text-xs" style={{ color: 'var(--text-muted)' }}>
                                 Nenhum profissional cadastrado. Adicione sua equipe acima.
@@ -360,10 +361,10 @@ export default function MeusProcedimentosPage() {
                         ) : (
                             <div className="space-y-2">
                                 {profissionais.map(prof => (
-                                    <div key={prof.id} className="flex items-center gap-3 p-3 rounded-xl" style={{ background: 'var(--bg-secondary, #f8fafc)', border: '1px solid var(--border-default, #e2e8f0)' }}>
+                                    <div key={prof.id} className="flex items-center gap-3 p-3 rounded-xl" style={{ background: 'var(--bg-secondary, var(--bg-subtle))', border: '1px solid var(--border-default, var(--border-default))' }}>
                                         <div className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold text-white flex-shrink-0"
                                             style={{
-                                                background: prof.fotoUrl ? `url(${prof.fotoUrl}) center/cover` : 'linear-gradient(135deg, #0F4C61, #1a6b84)',
+                                                background: prof.fotoUrl ? `url(${prof.fotoUrl}) center/cover` : 'linear-gradient(135deg, var(--forte), var(--forte-claro))',
                                             }}>
                                             {!prof.fotoUrl && prof.nome.charAt(0).toUpperCase()}
                                         </div>
@@ -465,8 +466,8 @@ export default function MeusProcedimentosPage() {
 
                         {/* ===== MULTI-SELECT DE PROFISSIONAIS ===== */}
                         {comEquipe && profissionais.length > 0 && (
-                            <div style={{ borderTop: '1px solid var(--border-default, #e2e8f0)', paddingTop: 12 }}>
-                                <label className="text-xs font-semibold mb-2 block" style={{ color: '#0F4C61' }}>
+                            <div style={{ borderTop: '1px solid var(--border-default, var(--border-default))', paddingTop: 12 }}>
+                                <label className="text-xs font-semibold mb-2 block" style={{ color: 'var(--text-primary)' }}>
                                     👩‍⚕️ Quem realiza este procedimento?
                                 </label>
                                 <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
@@ -482,23 +483,23 @@ export default function MeusProcedimentosPage() {
                                                 onClick={() => toggleProfInForm(prof.id)}
                                                 className="w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all"
                                                 style={{
-                                                    background: selected ? 'rgba(217,151,115,0.1)' : 'var(--bg-secondary, #f8fafc)',
-                                                    border: `2px solid ${selected ? '#D99773' : 'var(--border-default, #e2e8f0)'}`,
+                                                    background: selected ? 'color-mix(in srgb, var(--destaque) 10%, transparent)' : 'var(--bg-secondary, var(--bg-subtle))',
+                                                    border: `2px solid ${selected ? 'var(--destaque)' : 'var(--border-default, var(--border-default))'}`,
                                                     cursor: 'pointer',
                                                 }}
                                             >
                                                 {/* Checkbox visual */}
                                                 <div style={{
                                                     width: 22, height: 22, borderRadius: 6,
-                                                    border: `2px solid ${selected ? '#D99773' : '#cbd5e1'}`,
-                                                    background: selected ? 'linear-gradient(135deg, #D99773, #C07A55)' : 'transparent',
+                                                    border: `2px solid ${selected ? 'var(--destaque)' : 'var(--border-hover)'}`,
+                                                    background: selected ? 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' : 'transparent',
                                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                     flexShrink: 0, transition: 'all 0.2s',
                                                 }}>
                                                     {selected && <span style={{ color: '#fff', fontSize: 12, fontWeight: 700 }}>✓</span>}
                                                 </div>
                                                 <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
-                                                    style={{ background: 'linear-gradient(135deg, #0F4C61, #1a6b84)' }}>
+                                                    style={{ background: 'linear-gradient(135deg, var(--forte), var(--forte-claro))' }}>
                                                     {prof.nome.charAt(0).toUpperCase()}
                                                 </div>
                                                 <div className="min-w-0 flex-1">
@@ -542,8 +543,8 @@ export default function MeusProcedimentosPage() {
                         >
                             <div className="flex items-center justify-between p-4 cursor-pointer" onClick={() => setExpandedId(expandedId === p.id ? null : p.id)}>
                                 <div className="flex items-center gap-3 flex-1 min-w-0">
-                                    <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgba(217,151,115,0.1)' }}>
-                                        <Stethoscope size={18} className="text-[#D99773]" />
+                                    <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 10%, transparent)' }}>
+                                        <Stethoscope size={18} className="text-destaque-texto" />
                                     </div>
                                     <div className="min-w-0">
                                         <h3 className="font-medium text-sm truncate" style={{ color: 'var(--text-primary)' }}>{p.nome}</h3>
@@ -564,7 +565,7 @@ export default function MeusProcedimentosPage() {
                                             <div className="flex gap-1 mt-1.5 flex-wrap">
                                                 {p.profissionaisInfo.map(prof => (
                                                     <span key={prof.id} className="text-xs px-2 py-0.5 rounded-full font-medium"
-                                                        style={{ background: 'rgba(15,76,97,0.08)', color: '#0F4C61' }}>
+                                                        style={{ background: 'color-mix(in srgb, var(--forte) 8%, transparent)', color: 'var(--text-primary)' }}>
                                                         {prof.tratamento && prof.tratamento !== 'nome' ? `${prof.tratamento} ` : ''}{prof.nome}
                                                     </span>
                                                 ))}
@@ -608,7 +609,7 @@ export default function MeusProcedimentosPage() {
                                             <div className="flex gap-2 mt-1 flex-wrap">
                                                 {p.profissionaisInfo.map(prof => (
                                                     <span key={prof.id} className="text-xs px-2.5 py-1 rounded-lg font-medium"
-                                                        style={{ background: 'rgba(217,151,115,0.1)', color: '#C07A55', border: '1px solid rgba(217,151,115,0.2)' }}>
+                                                        style={{ background: 'color-mix(in srgb, var(--destaque) 10%, transparent)', color: 'var(--destaque-texto)', border: '1px solid color-mix(in srgb, var(--destaque) 20%, transparent)' }}>
                                                         👩‍⚕️ {prof.tratamento && prof.tratamento !== 'nome' ? `${prof.tratamento} ` : ''}{prof.nome}
                                                     </span>
                                                 ))}

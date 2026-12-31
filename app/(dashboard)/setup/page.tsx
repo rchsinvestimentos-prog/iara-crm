@@ -131,7 +131,7 @@ export default function SetupPage() {
     if (loading) {
         return (
             <div className="flex items-center justify-center min-h-[60vh]">
-                <Loader2 size={28} className="animate-spin" style={{ color: '#D99773' }} />
+                <Loader2 size={28} className="animate-spin" style={{ color: 'var(--destaque-texto)' }} />
             </div>
         )
     }
@@ -160,9 +160,9 @@ export default function SetupPage() {
                                 onClick={() => i <= step && setStep(i)}
                                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-all"
                                 style={{
-                                    backgroundColor: active ? 'rgba(217,151,115,0.15)' : done ? 'rgba(34,197,94,0.1)' : 'var(--bg-subtle)',
-                                    border: active ? '1px solid rgba(217,151,115,0.4)' : done ? '1px solid rgba(34,197,94,0.25)' : '1px solid var(--border-default)',
-                                    color: active ? '#D99773' : done ? '#22c55e' : 'var(--text-muted)',
+                                    backgroundColor: active ? 'color-mix(in srgb, var(--destaque) 15%, transparent)' : done ? 'rgba(34,197,94,0.1)' : 'var(--bg-subtle)',
+                                    border: active ? '1px solid color-mix(in srgb, var(--destaque) 40%, transparent)' : done ? '1px solid rgba(34,197,94,0.25)' : '1px solid var(--border-default)',
+                                    color: active ? 'var(--destaque-texto)' : done ? '#22c55e' : 'var(--text-muted)',
                                     cursor: i <= step ? 'pointer' : 'default',
                                 }}
                             >
@@ -214,9 +214,9 @@ export default function SetupPage() {
                         disabled={saving}
                         className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium transition-all hover:scale-[1.02]"
                         style={{
-                            background: 'linear-gradient(135deg, #D99773, #C47F5E)',
+                            background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))',
                             color: '#fff',
-                            boxShadow: '0 4px 16px rgba(217,151,115,0.3)',
+                            boxShadow: '0 4px 16px color-mix(in srgb, var(--destaque) 30%, transparent)',
                             opacity: saving ? 0.7 : 1,
                         }}
                     >
@@ -250,7 +250,7 @@ function StepClinica({ data, update }: { data: ClinicaData; update: (k: keyof Cl
         <div className="space-y-5">
             <div>
                 <h2 className="text-lg font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                    <Building2 size={20} style={{ color: '#D99773' }} />
+                    <Building2 size={20} style={{ color: 'var(--destaque-texto)' }} />
                     Dados da Clínica
                 </h2>
                 <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
@@ -270,9 +270,9 @@ function StepClinica({ data, update }: { data: ClinicaData; update: (k: keyof Cl
                                 onClick={() => update('tratamentoDoutora', t)}
                                 className="flex-1 py-2 text-xs font-medium rounded-xl transition-all"
                                 style={{
-                                    backgroundColor: data.tratamentoDoutora === t ? 'rgba(217,151,115,0.15)' : 'var(--bg-subtle)',
-                                    border: data.tratamentoDoutora === t ? '1px solid rgba(217,151,115,0.4)' : '1px solid var(--border-default)',
-                                    color: data.tratamentoDoutora === t ? '#D99773' : 'var(--text-muted)',
+                                    backgroundColor: data.tratamentoDoutora === t ? 'color-mix(in srgb, var(--destaque) 15%, transparent)' : 'var(--bg-subtle)',
+                                    border: data.tratamentoDoutora === t ? '1px solid color-mix(in srgb, var(--destaque) 40%, transparent)' : '1px solid var(--border-default)',
+                                    color: data.tratamentoDoutora === t ? 'var(--destaque-texto)' : 'var(--text-muted)',
                                 }}
                             >
                                 {t}
@@ -297,7 +297,7 @@ function StepEstilo({ data, update }: { data: ClinicaData; update: (k: keyof Cli
         <div className="space-y-5">
             <div>
                 <h2 className="text-lg font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                    <MessageCircle size={20} style={{ color: '#D99773' }} />
+                    <MessageCircle size={20} style={{ color: 'var(--destaque-texto)' }} />
                     Estilo de Atendimento
                 </h2>
                 <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
@@ -311,13 +311,13 @@ function StepEstilo({ data, update }: { data: ClinicaData; update: (k: keyof Cli
                     onClick={() => update('estiloAtendimento', 'direta')}
                     className="text-left p-5 rounded-2xl transition-all"
                     style={{
-                        backgroundColor: estilo === 'direta' ? 'rgba(217,151,115,0.1)' : 'var(--bg-subtle)',
-                        border: estilo === 'direta' ? '2px solid rgba(217,151,115,0.5)' : '1px solid var(--border-default)',
+                        backgroundColor: estilo === 'direta' ? 'color-mix(in srgb, var(--destaque) 10%, transparent)' : 'var(--bg-subtle)',
+                        border: estilo === 'direta' ? '2px solid color-mix(in srgb, var(--destaque) 50%, transparent)' : '1px solid var(--border-default)',
                     }}
                 >
                     <div className="flex items-center gap-2 mb-2">
-                        <Zap size={18} style={{ color: estilo === 'direta' ? '#D99773' : 'var(--text-muted)' }} />
-                        <span className="text-sm font-semibold" style={{ color: estilo === 'direta' ? '#D99773' : 'var(--text-primary)' }}>
+                        <Zap size={18} style={{ color: estilo === 'direta' ? 'var(--destaque-texto)' : 'var(--text-muted)' }} />
+                        <span className="text-sm font-semibold" style={{ color: estilo === 'direta' ? 'var(--destaque-texto)' : 'var(--text-primary)' }}>
                             ⚡ Direta
                         </span>
                     </div>
@@ -331,13 +331,13 @@ function StepEstilo({ data, update }: { data: ClinicaData; update: (k: keyof Cli
                     onClick={() => update('estiloAtendimento', 'consultiva')}
                     className="text-left p-5 rounded-2xl transition-all"
                     style={{
-                        backgroundColor: estilo === 'consultiva' ? 'rgba(217,151,115,0.1)' : 'var(--bg-subtle)',
-                        border: estilo === 'consultiva' ? '2px solid rgba(217,151,115,0.5)' : '1px solid var(--border-default)',
+                        backgroundColor: estilo === 'consultiva' ? 'color-mix(in srgb, var(--destaque) 10%, transparent)' : 'var(--bg-subtle)',
+                        border: estilo === 'consultiva' ? '2px solid color-mix(in srgb, var(--destaque) 50%, transparent)' : '1px solid var(--border-default)',
                     }}
                 >
                     <div className="flex items-center gap-2 mb-2">
-                        <HeartHandshake size={18} style={{ color: estilo === 'consultiva' ? '#D99773' : 'var(--text-muted)' }} />
-                        <span className="text-sm font-semibold" style={{ color: estilo === 'consultiva' ? '#D99773' : 'var(--text-primary)' }}>
+                        <HeartHandshake size={18} style={{ color: estilo === 'consultiva' ? 'var(--destaque-texto)' : 'var(--text-muted)' }} />
+                        <span className="text-sm font-semibold" style={{ color: estilo === 'consultiva' ? 'var(--destaque-texto)' : 'var(--text-primary)' }}>
                             💬 Consultiva
                         </span>
                     </div>
@@ -350,7 +350,7 @@ function StepEstilo({ data, update }: { data: ClinicaData; update: (k: keyof Cli
             {/* Preview WhatsApp */}
             <div className="mt-6">
                 <p className="text-xs font-medium mb-3 flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
-                    <Sparkles size={11} style={{ color: '#D99773' }} />
+                    <Sparkles size={11} style={{ color: 'var(--destaque-texto)' }} />
                     Preview — como a {data.nomeAssistente || 'IARA'} vai responder
                 </p>
                 <div className="rounded-2xl p-4 space-y-3" style={{ backgroundColor: '#0B141A', border: '1px solid rgba(255,255,255,0.08)' }}>
@@ -391,7 +391,7 @@ function StepHorarios({ data, update }: { data: ClinicaData; update: (k: keyof C
         <div className="space-y-5">
             <div>
                 <h2 className="text-lg font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                    <Clock size={20} style={{ color: '#D99773' }} />
+                    <Clock size={20} style={{ color: 'var(--destaque-texto)' }} />
                     Horários de Funcionamento
                 </h2>
                 <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
@@ -450,7 +450,7 @@ function StepProcedimentos({ procs, setProcs }: {
         <div className="space-y-5">
             <div>
                 <h2 className="text-lg font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                    <Scissors size={20} style={{ color: '#D99773' }} />
+                    <Scissors size={20} style={{ color: 'var(--destaque-texto)' }} />
                     Procedimentos
                 </h2>
                 <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
@@ -502,7 +502,7 @@ function StepProcedimentos({ procs, setProcs }: {
                                 <button
                                     onClick={() => removeProc(i)}
                                     className="p-2 rounded-lg text-xs hover:opacity-70"
-                                    style={{ color: '#ef4444' }}
+                                    style={{ color: 'var(--aviso-vermelho)' }}
                                 >
                                     ✕
                                 </button>
@@ -515,7 +515,7 @@ function StepProcedimentos({ procs, setProcs }: {
             <button
                 onClick={addProc}
                 className="w-full py-3 rounded-xl text-xs font-medium flex items-center justify-center gap-2 transition-all hover:opacity-80"
-                style={{ backgroundColor: 'var(--bg-subtle)', border: '1px dashed var(--border-default)', color: '#D99773' }}
+                style={{ backgroundColor: 'var(--bg-subtle)', border: '1px dashed var(--border-default)', color: 'var(--destaque-texto)' }}
             >
                 + Adicionar procedimento
             </button>
@@ -530,7 +530,7 @@ function StepConexao() {
         <div className="space-y-5 text-center">
             <div>
                 <h2 className="text-lg font-semibold flex items-center justify-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                    <Wifi size={20} style={{ color: '#22c55e' }} />
+                    <Wifi size={20} style={{ color: 'var(--aviso-verde)' }} />
                     Conectar WhatsApp
                 </h2>
                 <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
@@ -570,9 +570,9 @@ function StepConexao() {
 
             <div
                 className="rounded-xl p-4 text-left"
-                style={{ backgroundColor: 'rgba(217,151,115,0.08)', border: '1px solid rgba(217,151,115,0.15)' }}
+                style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 15%, transparent)' }}
             >
-                <p className="text-xs font-medium flex items-center gap-1.5 mb-2" style={{ color: '#D99773' }}>
+                <p className="text-xs font-medium flex items-center gap-1.5 mb-2" style={{ color: 'var(--destaque-texto)' }}>
                     <Sparkles size={12} />
                     Dica Pro
                 </p>
@@ -621,15 +621,15 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
             onClick={() => onChange(!checked)}
             className="w-10 h-5 rounded-full transition-all relative flex-shrink-0"
             style={{
-                backgroundColor: checked ? '#D99773' : 'var(--bg-subtle)',
-                border: `1px solid ${checked ? 'rgba(217,151,115,0.5)' : 'var(--border-default)'}`,
+                backgroundColor: checked ? 'var(--destaque-fundo)' : 'var(--bg-subtle)',
+                border: `1px solid ${checked ? 'color-mix(in srgb, var(--destaque) 50%, transparent)' : 'var(--border-default)'}`,
             }}
         >
             <div
                 className="absolute top-0.5 w-3.5 h-3.5 rounded-full transition-all"
                 style={{
                     left: checked ? 22 : 3,
-                    backgroundColor: checked ? '#fff' : 'var(--text-muted)',
+                    backgroundColor: checked ? 'var(--bg-secondary)' : 'var(--text-muted)',
                 }}
             />
         </button>

@@ -25,7 +25,7 @@ const CollagemTool = dynamic(() => import('@/components/tools/CollagemTool'))
 // Dados das habilidades
 // Plano único desde 10/11/2026: qualquer nível mostra o nome dele.
 const PLANO_NOMES: Record<number, string> = { 1: nomeDoNivel(1), 2: nomeDoNivel(2), 3: nomeDoNivel(3) }
-const PLANO_CORES: Record<number, string> = { 1: '#D99773', 2: '#8B5CF6', 3: '#06B6D4', 4: '#F59E0B' }
+const PLANO_CORES: Record<number, string> = { 1: 'var(--destaque-texto)', 2: 'var(--segunda-texto)', 3: 'var(--terceira-texto)', 4: '#F59E0B' }
 
 const skillsData: Record<string, {
     nome: string
@@ -266,8 +266,8 @@ export default function HabilidadePage() {
         return (
             <div className="animate-fade-in flex items-center justify-center h-96">
                 <div className="text-center">
-                    <p className="text-acinzentado">Habilidade não encontrada</p>
-                    <Link href="/dashboard" className="text-terracota font-semibold mt-2 block">Voltar ao Dashboard</Link>
+                    <p className="text-secundario">Habilidade não encontrada</p>
+                    <Link href="/dashboard" className="text-destaque-texto font-semibold mt-2 block">Voltar ao Dashboard</Link>
                 </div>
             </div>
         )
@@ -281,7 +281,7 @@ export default function HabilidadePage() {
             {/* Voltar */}
             <button
                 onClick={() => router.back()}
-                className="flex items-center gap-2 text-acinzentado hover:text-petroleo text-sm mb-6 transition-colors"
+                className="flex items-center gap-2 text-secundario hover:text-principal text-sm mb-6 transition-colors"
             >
                 <ArrowLeft size={16} /> Voltar
             </button>
@@ -292,7 +292,7 @@ export default function HabilidadePage() {
                 {desbloqueada ? (
                     <span className="badge badge-success">✅ Ativo</span>
                 ) : skill.emBreve ? (
-                    <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold" style={{ backgroundColor: '#F59E0B20', color: '#F59E0B' }}>🚧 Em breve</span>
+                    <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold" style={{ backgroundColor: '#F59E0B20', color: 'var(--aviso-amarelo)' }}>🚧 Em breve</span>
                 ) : (
                     <span className="badge badge-warning">
                         <Lock size={12} /> {skill.planoNome}
@@ -305,13 +305,13 @@ export default function HabilidadePage() {
             ) : skill.emBreve && planoAtual >= skill.nivel ? (
                 /* Skill desbloqueada mas em breve */
                 <div className="space-y-6">
-                    <div className="glass-card p-8 text-center" style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.08), rgba(217,151,115,0.05))' }}>
+                    <div className="glass-card p-8 text-center" style={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.08), color-mix(in srgb, var(--destaque) 5%, transparent))' }}>
                         <div className="w-20 h-20 rounded-full bg-[#F59E0B]/15 flex items-center justify-center mx-auto mb-4">
                             <span className="text-4xl">🚧</span>
                         </div>
                         <h3 className="title-serif text-xl mb-2">{skill.nome}</h3>
                         <p className="text-sm mb-4" style={{ color: 'var(--text-muted)' }}>{skill.descricao}</p>
-                        <p className="text-sm font-semibold" style={{ color: '#F59E0B' }}>
+                        <p className="text-sm font-semibold" style={{ color: 'var(--aviso-amarelo)' }}>
                             Seu plano já inclui esta funcionalidade! Estamos preparando tudo pra você. 🎯
                         </p>
                         <p className="text-xs mt-3" style={{ color: 'var(--text-muted)' }}>
@@ -338,7 +338,7 @@ export default function HabilidadePage() {
                    ========================================== */
                 <div className="space-y-6">
                     {/* Hero — Headline persuasiva */}
-                    <div className="glass-card p-8 border-l-4 border-terracota" style={{ background: 'var(--bg-card)' }}>
+                    <div className="glass-card p-8 border-l-4 border-destaque" style={{ background: 'var(--bg-card)' }}>
                         <p className="text-lg font-semibold leading-relaxed mb-3" style={{ color: 'var(--text-primary)' }}>
                             {sales?.headline || skill.descricao}
                         </p>
@@ -355,7 +355,7 @@ export default function HabilidadePage() {
                                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Estimativa de ganho/economia</p>
                             </div>
                             <div className="glass-card p-6 flex items-center gap-4">
-                                <div className="w-10 h-10 rounded-full bg-terracota/10 flex items-center justify-center flex-shrink-0">
+                                <div className="w-10 h-10 rounded-full bg-destaque/10 flex items-center justify-center flex-shrink-0">
                                     <span className="text-lg">📊</span>
                                 </div>
                                 <p className="text-sm" style={{ color: 'var(--text-primary)' }}>{sales.metrica}</p>
@@ -375,9 +375,9 @@ export default function HabilidadePage() {
                                     allowFullScreen
                                 />
                             ) : (
-                                <div className="absolute inset-0 bg-gradient-to-br from-petroleo/5 to-terracota/10 flex flex-col items-center justify-center gap-4">
-                                    <div className="w-20 h-20 rounded-full bg-terracota/20 flex items-center justify-center">
-                                        <Play size={36} className="text-terracota ml-1" />
+                                <div className="absolute inset-0 bg-gradient-to-br from-forte/5 to-destaque/10 flex flex-col items-center justify-center gap-4">
+                                    <div className="w-20 h-20 rounded-full bg-destaque/20 flex items-center justify-center">
+                                        <Play size={36} className="text-destaque-texto ml-1" />
                                     </div>
                                     <div className="text-center">
                                         <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>Veja como funciona</p>
@@ -416,9 +416,9 @@ export default function HabilidadePage() {
                     )}
 
                     {/* CTA Final — Urgência + Preço */}
-                    <div className="glass-card p-8 text-center" style={{ background: 'linear-gradient(135deg, rgba(139,92,246,0.08), rgba(217,151,115,0.08))' }}>
-                        <div className="w-16 h-16 rounded-full bg-terracota/15 flex items-center justify-center mx-auto mb-4">
-                            <Lock size={28} className="text-terracota" />
+                    <div className="glass-card p-8 text-center" style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--segunda) 8%, transparent), color-mix(in srgb, var(--destaque) 8%, transparent))' }}>
+                        <div className="w-16 h-16 rounded-full bg-destaque/15 flex items-center justify-center mx-auto mb-4">
+                            <Lock size={28} className="text-destaque-texto" />
                         </div>
                         <h3 className="title-serif text-xl mb-2">
                             Desbloqueie o {skill.nome}
@@ -435,8 +435,8 @@ export default function HabilidadePage() {
                             href="/plano"
                             className="inline-flex items-center gap-2 px-8 py-3 rounded-xl text-white font-semibold transition-all hover:-translate-y-0.5"
                             style={{
-                                background: 'linear-gradient(135deg, #8B5CF6, #D99773)',
-                                boxShadow: '0 4px 20px rgba(139,92,246,0.3)',
+                                background: 'linear-gradient(135deg, var(--segunda-fundo), var(--destaque-fundo))',
+                                boxShadow: '0 4px 20px color-mix(in srgb, var(--segunda) 30%, transparent)',
                             }}
                         >
                             Fazer Upgrade para {PLANO_NOMES[skill.nivel] || 'próximo plano'} <ArrowUpRight size={16} />

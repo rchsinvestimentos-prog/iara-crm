@@ -1,6 +1,8 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react'
+import { useDentro } from '@/lib/dentro'
+import { variaveisDaClinica } from '@/lib/cores-dentro'
 
 type Theme = 'light' | 'dark'
 
@@ -15,6 +17,10 @@ const ThemeContext = createContext<{
 export function ThemeProvider({ children }: { children: ReactNode }) {
     const [theme, setTheme] = useState<Theme>('light')
     const [mounted, setMounted] = useState(false)
+    // Dentro do quadro do painel valem as cores da clínica, sem mexer no tema que a pessoa usa na IARA aberta direto.
+    const dentro = useDentro()
+    const daClinica = useMemo(() => (dentro?.cores ? variaveisDaClinica(dentro.cores) : null), [dentro])
+    const temaEmUso: Theme = dentro ? daClinica?.modo ?? 'light' : theme
 
     useEffect(() => {
         const saved = localStorage.getItem('iara-theme') as Theme
@@ -24,15 +30,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         if (mounted) {
-            document.documentElement.setAttribute('data-theme', theme)
-            if (theme === 'dark') {
+            document.documentElement.setAttribute('data-theme', temaEmUso)
+            if (temaEmUso === 'dark') {
                 document.documentElement.classList.add('dark')
             } else {
                 document.documentElement.classList.remove('dark')
             }
-            localStorage.setItem('iara-theme', theme)
+            if (!dentro) localStorage.setItem('iara-theme', theme)
         }
-    }, [theme, mounted])
+    }, [theme, temaEmUso, dentro, mounted])
+
+    useEffect(() => {
+        for (const [nome, valor] of Object.entries(daClinica?.variaveis ?? {})) document.documentElement.style.setProperty(nome, valor)
+    }, [daClinica])
 
     const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light')
 
@@ -42,7 +52,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
 
     return (
-        <ThemeContext.Provider value={{ theme, toggleTheme }}>
+        <ThemeContext.Provider value={{ theme: temaEmUso, toggleTheme }}>
             {children}
         </ThemeContext.Provider>
     )

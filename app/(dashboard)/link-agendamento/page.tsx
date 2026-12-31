@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useSession } from 'next-auth/react'
+import { conferir } from '@/lib/dentro'
 import {
     Link2, Copy, ExternalLink, Share2, Palette, Type,
     Image as ImageIcon, Save, Loader2, CheckCircle2, Home,
@@ -43,10 +44,17 @@ export default function LinkAgendamentoPage() {
     const [copied, setCopied] = useState(false)
     const [msg, setMsg] = useState('')
     const [loading, setLoading] = useState(true)
+    // Sem a configuração dela na mão, a tela não abre: salvar o padrão por cima apagaria o link da clínica.
+    const [falhou, setFalhou] = useState(false)
 
-    useEffect(() => {
+    const carregar = useCallback(() => {
+        setLoading(true)
+        setFalhou(false)
         fetch('/api/profissional/me')
-            .then(r => r.json())
+            .then(r => {
+                if (!r.ok) throw new Error(`profissional/me respondeu ${r.status}`)
+                return r.json()
+            })
             .then(data => {
                 if (data.linkConfig && typeof data.linkConfig === 'object') {
                     setConfig(c => ({ ...c, ...data.linkConfig }))
@@ -63,9 +71,15 @@ export default function LinkAgendamentoPage() {
                     setConfig(c => ({ ...c, slug: c.slug || slug }))
                 }
             })
-            .catch(() => { })
+            .catch(erro => {
+                console.error('[link-agendamento] não carregou a configuração:', erro)
+                setFalhou(true)
+            })
             .finally(() => setLoading(false))
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
+
+    useEffect(() => { carregar() }, [carregar])
 
     const baseUrl = typeof window !== 'undefined' ? `${window.location.origin}/a` : 'https://app.iara.click/a'
     const fullLink = `${baseUrl}/${config.slug}`
@@ -78,6 +92,7 @@ export default function LinkAgendamentoPage() {
 
     const handleSave = async () => {
         setSaving(true)
+        setMsg('')
         try {
             const res = await fetch('/api/profissional/me', {
                 method: 'PATCH',
@@ -86,9 +101,16 @@ export default function LinkAgendamentoPage() {
             })
             if (res.ok) {
                 setMsg('✅ Salvo!')
+                void conferir()
                 setTimeout(() => setMsg(''), 3000)
+            } else {
+                console.error('[link-agendamento] não salvou:', res.status)
+                setMsg('❌ Não salvou. Tente de novo.')
             }
-        } catch { }
+        } catch (erro) {
+            console.error('[link-agendamento] não salvou:', erro)
+            setMsg('❌ Não salvou. Tente de novo.')
+        }
         setSaving(false)
     }
 
@@ -98,7 +120,20 @@ export default function LinkAgendamentoPage() {
 
     if (loading) return (
         <div className="flex items-center justify-center h-screen">
-            <Loader2 className="w-8 h-8 animate-spin text-[#D99773]" />
+            <Loader2 className="w-8 h-8 animate-spin text-destaque-texto" />
+        </div>
+    )
+
+    if (falhou) return (
+        <div role="alert" className="flex flex-col items-center justify-center gap-4 h-screen p-6 text-center">
+            <p className="text-sm" style={{ color: 'var(--text-primary)' }}>Não consegui abrir o seu link agora. Nada foi mudado.</p>
+            <button
+                onClick={carregar}
+                className="px-4 py-2.5 rounded-xl text-sm"
+                style={{ background: 'var(--bg-input)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}
+            >
+                Tentar de novo
+            </button>
         </div>
     )
 
@@ -106,7 +141,7 @@ export default function LinkAgendamentoPage() {
         <div className="p-4 md:p-8 max-w-7xl mx-auto">
             {/* Header */}
             <div className="flex items-center gap-4 mb-8">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#D99773] to-[#C07A55] flex items-center justify-center shadow-lg shadow-[#D99773]/20">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-destaque-fundo to-destaque-escuro flex items-center justify-center shadow-lg shadow-destaque/20">
                     <Link2 className="w-7 h-7 text-white" />
                 </div>
                 <div>
@@ -351,7 +386,7 @@ export default function LinkAgendamentoPage() {
                             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save size={16} />}
                             Salvar Configurações
                         </button>
-                        {msg && <span className="text-sm text-green-500 font-medium">{msg}</span>}
+                        {msg && <span role="status" className={`text-sm font-medium ${msg.startsWith('❌') ? 'text-red-500' : 'text-green-500'}`}>{msg}</span>}
                     </div>
                 </div>
 
@@ -364,17 +399,17 @@ export default function LinkAgendamentoPage() {
                             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[100px] h-[28px] bg-gray-700 rounded-b-2xl z-10" />
 
                             {/* Screen */}
-                            <div className="w-full h-full bg-white flex flex-col">
+                            <div className="papel-claro w-full h-full bg-white flex flex-col">
                                 {/* Header */}
                                 <div className="pt-10 pb-4 px-5 flex flex-col items-center">
                                     {config.logotipoUrl ? (
                                         <img src={config.logotipoUrl} alt="Logo" className="w-20 h-10 object-contain mb-2" />
                                     ) : (
-                                        <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-2">
+                                        <div className="w-14 h-14 rounded-full bg-suave-2 flex items-center justify-center mb-2">
                                             <span className="text-2xl">👩‍⚕️</span>
                                         </div>
                                     )}
-                                    <h3 className="text-lg font-bold text-gray-800 text-center">
+                                    <h3 className="text-lg font-bold text-principal text-center">
                                         {config.nomeApp || 'Seu Nome'}
                                     </h3>
                                 </div>
@@ -398,7 +433,7 @@ export default function LinkAgendamentoPage() {
                                 </div>
 
                                 {/* Address */}
-                                <div className="px-5 flex items-center gap-2 text-gray-400 text-xs">
+                                <div className="px-5 flex items-center gap-2 text-apagado text-xs">
                                     <MapPin size={14} />
                                     <span>{config.endereco || 'Endereço'}</span>
                                 </div>
@@ -407,12 +442,12 @@ export default function LinkAgendamentoPage() {
                                 <div className="flex-1" />
 
                                 {/* Nav Bar */}
-                                <div className="border-t border-gray-100 py-2 px-4 flex justify-around">
-                                    <div className="flex flex-col items-center gap-0.5 text-gray-600">
+                                <div className="border-t border-linha py-2 px-4 flex justify-around">
+                                    <div className="flex flex-col items-center gap-0.5 text-secundario">
                                         <Home size={16} />
                                         <span className="text-[10px]">INICIO</span>
                                     </div>
-                                    <div className="flex flex-col items-center gap-0.5 text-gray-600">
+                                    <div className="flex flex-col items-center gap-0.5 text-secundario">
                                         <Calendar size={16} />
                                         <span className="text-[10px]">RESERVAS</span>
                                     </div>
@@ -420,7 +455,7 @@ export default function LinkAgendamentoPage() {
                                         <Plus size={16} />
                                         <span className="text-[10px] font-semibold">AGENDAR</span>
                                     </div>
-                                    <div className="flex flex-col items-center gap-0.5 text-gray-600">
+                                    <div className="flex flex-col items-center gap-0.5 text-secundario">
                                         <MoreHorizontal size={16} />
                                         <span className="text-[10px]">MAIS</span>
                                     </div>

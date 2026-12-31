@@ -87,7 +87,7 @@ export default function FeriasPage() {
     if (loading) {
         return (
             <div className="flex items-center justify-center h-64">
-                <Loader2 className="animate-spin text-[#D99773]" size={24} />
+                <Loader2 className="animate-spin text-destaque-texto" size={24} />
             </div>
         )
     }

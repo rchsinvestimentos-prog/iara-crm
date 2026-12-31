@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Plus, Tag, Trash2, Edit3, Loader2, Calendar, Percent, DollarSign, Sparkles, ChevronDown, X, Save } from 'lucide-react'
+import { confirmar } from '@/lib/dentro'
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -131,7 +132,7 @@ export default function PromocoesPage() {
     }
 
     const deletar = async (id: string) => {
-        if (!confirm('Desativar essa promoção?')) return
+        if (!(await confirmar('Desativar essa promoção?'))) return
         await fetch(`/api/promocoes?id=${id}`, { method: 'DELETE' })
         carregar()
     }
@@ -163,9 +164,9 @@ export default function PromocoesPage() {
                     onClick={abrirNova}
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all hover:scale-[1.02]"
                     style={{
-                        background: 'linear-gradient(135deg, #D99773, #C47F5E)',
+                        background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))',
                         color: '#fff',
-                        boxShadow: '0 4px 16px rgba(217,151,115,0.3)',
+                        boxShadow: '0 4px 16px color-mix(in srgb, var(--destaque) 30%, transparent)',
                     }}
                 >
                     <Plus size={16} />
@@ -181,7 +182,7 @@ export default function PromocoesPage() {
                 >
                     <div className="flex items-center justify-between mb-5">
                         <h2 className="text-lg font-semibold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                            <Tag size={18} style={{ color: '#D99773' }} />
+                            <Tag size={18} style={{ color: 'var(--destaque-texto)' }} />
                             {editando ? 'Editar Promoção' : 'Nova Promoção'}
                         </h2>
                         <button onClick={resetForm} className="p-1.5 rounded-lg hover:opacity-70" style={{ color: 'var(--text-muted)' }}>
@@ -218,7 +219,7 @@ export default function PromocoesPage() {
                         {/* Instrução IARA */}
                         <div className="md:col-span-2">
                             <label className="text-xs font-medium mb-1.5 flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
-                                <Sparkles size={11} style={{ color: '#D99773' }} />
+                                <Sparkles size={11} style={{ color: 'var(--destaque-texto)' }} />
                                 Instrução especial pra IARA
                             </label>
                             <textarea
@@ -239,9 +240,9 @@ export default function PromocoesPage() {
                                     onClick={() => setTipoDesconto('percentual')}
                                     className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-sm font-medium transition-all"
                                     style={{
-                                        backgroundColor: tipoDesconto === 'percentual' ? 'rgba(217,151,115,0.15)' : 'var(--bg-subtle)',
-                                        border: tipoDesconto === 'percentual' ? '1px solid rgba(217,151,115,0.4)' : '1px solid var(--border-default)',
-                                        color: tipoDesconto === 'percentual' ? '#D99773' : 'var(--text-muted)',
+                                        backgroundColor: tipoDesconto === 'percentual' ? 'color-mix(in srgb, var(--destaque) 15%, transparent)' : 'var(--bg-subtle)',
+                                        border: tipoDesconto === 'percentual' ? '1px solid color-mix(in srgb, var(--destaque) 40%, transparent)' : '1px solid var(--border-default)',
+                                        color: tipoDesconto === 'percentual' ? 'var(--destaque-texto)' : 'var(--text-muted)',
                                     }}
                                 >
                                     <Percent size={14} /> %
@@ -250,9 +251,9 @@ export default function PromocoesPage() {
                                     onClick={() => setTipoDesconto('valor_fixo')}
                                     className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-sm font-medium transition-all"
                                     style={{
-                                        backgroundColor: tipoDesconto === 'valor_fixo' ? 'rgba(217,151,115,0.15)' : 'var(--bg-subtle)',
-                                        border: tipoDesconto === 'valor_fixo' ? '1px solid rgba(217,151,115,0.4)' : '1px solid var(--border-default)',
-                                        color: tipoDesconto === 'valor_fixo' ? '#D99773' : 'var(--text-muted)',
+                                        backgroundColor: tipoDesconto === 'valor_fixo' ? 'color-mix(in srgb, var(--destaque) 15%, transparent)' : 'var(--bg-subtle)',
+                                        border: tipoDesconto === 'valor_fixo' ? '1px solid color-mix(in srgb, var(--destaque) 40%, transparent)' : '1px solid var(--border-default)',
+                                        color: tipoDesconto === 'valor_fixo' ? 'var(--destaque-texto)' : 'var(--text-muted)',
                                     }}
                                 >
                                     <DollarSign size={14} /> R$
@@ -322,9 +323,9 @@ export default function PromocoesPage() {
                                                 onClick={() => toggleProc(proc.id)}
                                                 className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
                                                 style={{
-                                                    backgroundColor: sel ? 'rgba(217,151,115,0.15)' : 'var(--bg-subtle)',
-                                                    border: sel ? '1px solid rgba(217,151,115,0.4)' : '1px solid var(--border-default)',
-                                                    color: sel ? '#D99773' : 'var(--text-muted)',
+                                                    backgroundColor: sel ? 'color-mix(in srgb, var(--destaque) 15%, transparent)' : 'var(--bg-subtle)',
+                                                    border: sel ? '1px solid color-mix(in srgb, var(--destaque) 40%, transparent)' : '1px solid var(--border-default)',
+                                                    color: sel ? 'var(--destaque-texto)' : 'var(--text-muted)',
                                                 }}
                                             >
                                                 {sel ? '✓ ' : ''}{proc.nome}
@@ -350,7 +351,7 @@ export default function PromocoesPage() {
                             disabled={!nome || !dataInicio || !dataFim || salvando}
                             className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium transition-all"
                             style={{
-                                background: nome && dataInicio && dataFim ? 'linear-gradient(135deg, #D99773, #C47F5E)' : 'var(--bg-subtle)',
+                                background: nome && dataInicio && dataFim ? 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' : 'var(--bg-subtle)',
                                 color: nome && dataInicio && dataFim ? '#fff' : 'var(--text-muted)',
                                 opacity: salvando ? 0.7 : 1,
                                 cursor: !nome || !dataInicio || !dataFim || salvando ? 'not-allowed' : 'pointer',
@@ -366,7 +367,7 @@ export default function PromocoesPage() {
             {/* Lista de Promoções */}
             {loading ? (
                 <div className="flex items-center justify-center py-20">
-                    <Loader2 size={24} className="animate-spin" style={{ color: '#D99773' }} />
+                    <Loader2 size={24} className="animate-spin" style={{ color: 'var(--destaque-texto)' }} />
                 </div>
             ) : promocoes.length === 0 && !showForm ? (
                 <div
@@ -384,7 +385,7 @@ export default function PromocoesPage() {
                         onClick={abrirNova}
                         className="mt-5 px-5 py-2.5 rounded-xl text-sm font-medium"
                         style={{
-                            background: 'linear-gradient(135deg, #D99773, #C47F5E)',
+                            background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))',
                             color: '#fff',
                         }}
                     >
@@ -396,7 +397,7 @@ export default function PromocoesPage() {
                     {/* Ativas */}
                     {ativas.length > 0 && (
                         <div className="mb-6">
-                            <h3 className="text-xs font-semibold uppercase tracking-wider mb-3 flex items-center gap-2" style={{ color: '#D99773' }}>
+                            <h3 className="text-xs font-semibold uppercase tracking-wider mb-3 flex items-center gap-2" style={{ color: 'var(--destaque-texto)' }}>
                                 <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
                                 Ativas ({ativas.length})
                             </h3>
@@ -448,7 +449,7 @@ function PromoCard({ promo, onEdit, onDelete }: { promo: Promocao; onEdit: () =>
             className="backdrop-blur-xl rounded-2xl p-5 transition-all"
             style={{
                 backgroundColor: 'var(--bg-card)',
-                border: active ? '1px solid rgba(217,151,115,0.3)' : '1px solid var(--border-default)',
+                border: active ? '1px solid color-mix(in srgb, var(--destaque) 30%, transparent)' : '1px solid var(--border-default)',
             }}
         >
             <div className="flex items-start justify-between gap-4">
@@ -457,13 +458,13 @@ function PromoCard({ promo, onEdit, onDelete }: { promo: Promocao; onEdit: () =>
                         <h3 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{promo.nome}</h3>
                         {active && (
                             <span className="text-[10px] px-2 py-0.5 rounded-full font-medium"
-                                style={{ backgroundColor: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.25)' }}>
+                                style={{ backgroundColor: 'rgba(34,197,94,0.12)', color: 'var(--aviso-verde)', border: '1px solid rgba(34,197,94,0.25)' }}>
                                 ativa
                             </span>
                         )}
                         {expired && (
                             <span className="text-[10px] px-2 py-0.5 rounded-full font-medium"
-                                style={{ backgroundColor: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.2)' }}>
+                                style={{ backgroundColor: 'rgba(239,68,68,0.1)', color: 'var(--aviso-vermelho)', border: '1px solid rgba(239,68,68,0.2)' }}>
                                 encerrada
                             </span>
                         )}
@@ -481,7 +482,7 @@ function PromoCard({ promo, onEdit, onDelete }: { promo: Promocao; onEdit: () =>
 
                     <div className="flex flex-wrap items-center gap-3 mt-2.5">
                         {promo.valor_desconto > 0 && (
-                            <span className="text-[11px] font-medium flex items-center gap-1" style={{ color: '#D99773' }}>
+                            <span className="text-[11px] font-medium flex items-center gap-1" style={{ color: 'var(--destaque-texto)' }}>
                                 {promo.tipo_desconto === 'percentual' ? <Percent size={11} /> : <DollarSign size={11} />}
                                 {promo.valor_desconto}{promo.tipo_desconto === 'percentual' ? '%' : ' R$'} de desconto
                             </span>
@@ -508,7 +509,7 @@ function PromoCard({ promo, onEdit, onDelete }: { promo: Promocao; onEdit: () =>
 
                     {promo.instrucao_iara && (
                         <div className="mt-3 px-3 py-2 rounded-lg text-[11px] flex items-start gap-1.5"
-                            style={{ backgroundColor: 'rgba(217,151,115,0.08)', border: '1px solid rgba(217,151,115,0.15)', color: '#D99773' }}>
+                            style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 15%, transparent)', color: 'var(--destaque-texto)' }}>
                             <Sparkles size={11} className="mt-0.5 flex-shrink-0" />
                             <span>{promo.instrucao_iara}</span>
                         </div>
@@ -526,7 +527,7 @@ function PromoCard({ promo, onEdit, onDelete }: { promo: Promocao; onEdit: () =>
                     <button
                         onClick={onDelete}
                         className="p-2 rounded-lg transition-all hover:opacity-70"
-                        style={{ color: '#ef4444' }}
+                        style={{ color: 'var(--aviso-vermelho)' }}
                     >
                         <Trash2 size={14} />
                     </button>

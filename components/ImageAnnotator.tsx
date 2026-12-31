@@ -159,12 +159,12 @@ export default function ImageAnnotator({ onClose, onSave }: ImageAnnotatorProps)
     return (
         <div className="fixed inset-0 z-[100] flex bg-black/80 backdrop-blur-sm animate-fade-in text-sm">
             {/* Sidebar */}
-            <div className="w-80 bg-white dark:bg-[#0B0F19] h-full shadow-2xl flex flex-col border-r border-gray-200 dark:border-white/10 z-10">
+            <div className="w-80 bg-white dark:bg-escuro h-full shadow-2xl flex flex-col border-r border-gray-200 dark:border-white/10 z-10">
                 <div className="p-4 border-b border-gray-200 dark:border-white/10 flex justify-between items-center">
-                    <h2 className="font-bold text-petroleo dark:text-white flex items-center gap-2">
-                        <ImageIcon size={18} className="text-terracota" /> Editor Clínico
+                    <h2 className="font-bold text-principal dark:text-white flex items-center gap-2">
+                        <ImageIcon size={18} className="text-destaque-texto" /> Editor Clínico
                     </h2>
-                    <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5 text-gray-500 transition-colors">
+                    <button onClick={onClose} className="p-1 rounded-lg hover:bg-suave-2 dark:hover:bg-white/5 text-apagado transition-colors">
                         <X size={20} />
                     </button>
                 </div>
@@ -179,8 +179,8 @@ export default function ImageAnnotator({ onClose, onSave }: ImageAnnotatorProps)
                                 ref={fileInputRef} 
                                 onChange={handleImageUpload} 
                             />
-                            <ImageIcon size={32} className="text-gray-400 mx-auto mb-3" />
-                            <p className="text-gray-500 text-xs mb-3">Selecione uma foto do paciente para iniciar o mapeamento.</p>
+                            <ImageIcon size={32} className="text-apagado mx-auto mb-3" />
+                            <p className="text-apagado text-xs mb-3">Selecione uma foto do paciente para iniciar o mapeamento.</p>
                             <button 
                                 onClick={() => fileInputRef.current?.click()}
                                 className="btn-primary w-full text-xs py-2"
@@ -193,17 +193,17 @@ export default function ImageAnnotator({ onClose, onSave }: ImageAnnotatorProps)
                     {image && (
                         <>
                             <div className="space-y-3">
-                                <h3 className="font-bold text-xs text-petroleo dark:text-gray-300 uppercase">Ferramentas</h3>
+                                <h3 className="font-bold text-xs text-principal dark:text-gray-300 uppercase">Ferramentas</h3>
                                 <div className="flex gap-2">
                                     <button 
                                         onClick={() => setMode('draw')}
-                                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all border ${mode === 'draw' ? 'bg-petroleo text-white border-petroleo' : 'bg-transparent text-gray-500 border-gray-200 dark:border-white/10'}`}
+                                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all border ${mode === 'draw' ? 'bg-forte text-white border-forte' : 'bg-transparent text-apagado border-gray-200 dark:border-white/10'}`}
                                     >
                                         Pincel Livre
                                     </button>
                                     <button 
                                         onClick={() => setMode('dot')}
-                                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all border flex items-center justify-center gap-1 ${mode === 'dot' ? 'bg-petroleo text-white border-petroleo' : 'bg-transparent text-gray-500 border-gray-200 dark:border-white/10'}`}
+                                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all border flex items-center justify-center gap-1 ${mode === 'dot' ? 'bg-forte text-white border-forte' : 'bg-transparent text-apagado border-gray-200 dark:border-white/10'}`}
                                     >
                                         <Circle size={10} className={mode === 'dot' ? 'fill-white' : ''} /> Pontos
                                     </button>
@@ -211,7 +211,7 @@ export default function ImageAnnotator({ onClose, onSave }: ImageAnnotatorProps)
                             </div>
 
                             <div className="space-y-3">
-                                <h3 className="font-bold text-xs text-petroleo dark:text-gray-300 uppercase">Cores</h3>
+                                <h3 className="font-bold text-xs text-principal dark:text-gray-300 uppercase">Cores</h3>
                                 <div className="grid grid-cols-4 gap-2">
                                     {COLORS.map(c => (
                                         <button 
@@ -225,7 +225,7 @@ export default function ImageAnnotator({ onClose, onSave }: ImageAnnotatorProps)
                             </div>
 
                             <div className="space-y-3">
-                                <h3 className="font-bold text-xs text-petroleo dark:text-gray-300 uppercase">Espessura: {brushSize}</h3>
+                                <h3 className="font-bold text-xs text-principal dark:text-gray-300 uppercase">Espessura: {brushSize}</h3>
                                 <input 
                                     type="range" 
                                     min="1" 
@@ -257,7 +257,7 @@ export default function ImageAnnotator({ onClose, onSave }: ImageAnnotatorProps)
 
                             <div className="pt-4 border-t border-gray-200 dark:border-white/10 space-y-3">
                                 <div>
-                                    <label className="block text-xs font-bold text-gray-500 mb-1">Título do Procedimento</label>
+                                    <label className="block text-xs font-bold text-apagado mb-1">Título do Procedimento</label>
                                     <input 
                                         type="text" 
                                         value={title}
@@ -267,7 +267,7 @@ export default function ImageAnnotator({ onClose, onSave }: ImageAnnotatorProps)
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-bold text-gray-500 mb-1">Anotações</label>
+                                    <label className="block text-xs font-bold text-apagado mb-1">Anotações</label>
                                     <textarea 
                                         value={notes}
                                         onChange={e => setNotes(e.target.value)}

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
+import { assinarStateGoogle } from '@/lib/state-google'
+import { origemParaOState } from '@/lib/enderecos'
 
 /**
  * GET /api/auth/google-contacts
@@ -8,7 +10,7 @@ import { authOptions, getClinicaId } from '@/lib/auth'
  * Inicia o fluxo OAuth2 para importar contatos do Google.
  * Redireciona para a tela de consentimento.
  */
-export async function GET() {
+export async function GET(req: Request) {
     const session = await getServerSession(authOptions)
     const clinicaId = await getClinicaId(session)
 
@@ -30,7 +32,7 @@ export async function GET() {
         'https://www.googleapis.com/auth/contacts.readonly',
     ].join(' ')
 
-    const state = Buffer.from(JSON.stringify({ clinicaId })).toString('base64')
+    const state = assinarStateGoogle('contatos', { clinicaId: Number(clinicaId), ...origemParaOState(req.headers) })
 
     const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth')
     authUrl.searchParams.set('client_id', clientId)

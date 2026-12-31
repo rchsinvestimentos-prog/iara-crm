@@ -7,18 +7,18 @@ const diasSemana = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
 // Mock calendário de conteúdo
 const conteudoMensal: Record<number, { tipo: string; titulo: string; cor: string }> = {
-    3: { tipo: 'Reels', titulo: 'Dica: Cuidados pós-micro', cor: '#8B5CF6' },
-    5: { tipo: 'Carrossel', titulo: 'Antes e Depois', cor: '#D99773' },
+    3: { tipo: 'Reels', titulo: 'Dica: Cuidados pós-micro', cor: 'var(--segunda-texto)' },
+    5: { tipo: 'Carrossel', titulo: 'Antes e Depois', cor: 'var(--quarta-texto)' },
     7: { tipo: 'Stories', titulo: 'Bastidores do estúdio', cor: '#06D6A0' },
-    10: { tipo: 'Reels', titulo: 'Trend do momento', cor: '#8B5CF6' },
-    12: { tipo: 'Post', titulo: 'Depoimento cliente', cor: '#0F4C61' },
+    10: { tipo: 'Reels', titulo: 'Trend do momento', cor: 'var(--segunda-texto)' },
+    12: { tipo: 'Post', titulo: 'Depoimento cliente', cor: 'var(--text-primary)' },
     14: { tipo: 'Stories', titulo: 'Dia dos Namorados ❤️', cor: '#EF4444' },
-    17: { tipo: 'Carrossel', titulo: '5 mitos sobre micro', cor: '#D99773' },
-    19: { tipo: 'Reels', titulo: 'Processo completo', cor: '#8B5CF6' },
+    17: { tipo: 'Carrossel', titulo: '5 mitos sobre micro', cor: 'var(--quarta-texto)' },
+    19: { tipo: 'Reels', titulo: 'Processo completo', cor: 'var(--segunda-texto)' },
     21: { tipo: 'Post', titulo: 'Promoção de março', cor: '#F59E0B' },
     24: { tipo: 'Stories', titulo: 'Q&A sobre procedimentos', cor: '#06D6A0' },
-    26: { tipo: 'Reels', titulo: 'Resultado natural', cor: '#8B5CF6' },
-    28: { tipo: 'Carrossel', titulo: 'Guia de cuidados', cor: '#D99773' },
+    26: { tipo: 'Reels', titulo: 'Resultado natural', cor: 'var(--segunda-texto)' },
+    28: { tipo: 'Carrossel', titulo: 'Guia de cuidados', cor: 'var(--quarta-texto)' },
 }
 
 const estrategias = [
@@ -44,16 +44,16 @@ export default function MarketingTool() {
     return (
         <div className="space-y-6">
             {/* Estratégias do mês */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-5">
+            <div className="bg-cartao rounded-2xl border border-linha p-5">
                 <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-[13px] font-semibold text-[#0F4C61] flex items-center gap-2">
-                        <TrendingUp size={15} className="text-[#D99773]" />
+                    <h3 className="text-[13px] font-semibold text-principal flex items-center gap-2">
+                        <TrendingUp size={15} className="text-destaque-texto" />
                         Estratégia de {mes}
                     </h3>
                     <button
                         onClick={handleGerar}
                         disabled={gerando}
-                        className="text-[11px] font-medium px-3 py-1.5 bg-[#0F4C61] text-white rounded-lg hover:bg-[#0F4C61]/90 transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                        className="text-[11px] font-medium px-3 py-1.5 bg-forte text-white rounded-lg hover:bg-forte/90 transition-colors flex items-center gap-1.5 disabled:opacity-50"
                     >
                         {gerando ? (
                             <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -65,37 +65,37 @@ export default function MarketingTool() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                     {estrategias.map((e, i) => (
-                        <div key={i} className="p-3 bg-gray-50 rounded-xl">
-                            <p className="text-[12px] font-semibold text-[#0F4C61]">{e.titulo}</p>
-                            <p className="text-[11px] text-gray-500 mt-1">{e.desc}</p>
+                        <div key={i} className="p-3 bg-suave rounded-xl">
+                            <p className="text-[12px] font-semibold text-principal">{e.titulo}</p>
+                            <p className="text-[11px] text-apagado mt-1">{e.desc}</p>
                         </div>
                     ))}
                 </div>
             </div>
 
             {/* Calendário de conteúdo */}
-            <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+            <div className="bg-cartao rounded-2xl border border-linha overflow-hidden">
                 <div className="flex items-center justify-between px-5 py-4 border-b border-gray-50">
                     <div className="flex items-center gap-3">
-                        <button className="w-7 h-7 rounded-lg bg-gray-50 flex items-center justify-center hover:bg-gray-100 transition-colors">
-                            <ChevronLeft size={14} className="text-gray-400" />
+                        <button className="w-7 h-7 rounded-lg bg-suave flex items-center justify-center hover:bg-suave-2 transition-colors">
+                            <ChevronLeft size={14} className="text-apagado" />
                         </button>
-                        <h3 className="text-[13px] font-semibold text-[#0F4C61] flex items-center gap-2">
-                            <CalendarDays size={15} className="text-[#D99773]" />
+                        <h3 className="text-[13px] font-semibold text-principal flex items-center gap-2">
+                            <CalendarDays size={15} className="text-destaque-texto" />
                             {mes}
                         </h3>
-                        <button className="w-7 h-7 rounded-lg bg-gray-50 flex items-center justify-center hover:bg-gray-100 transition-colors">
-                            <ChevronRight size={14} className="text-gray-400" />
+                        <button className="w-7 h-7 rounded-lg bg-suave flex items-center justify-center hover:bg-suave-2 transition-colors">
+                            <ChevronRight size={14} className="text-apagado" />
                         </button>
                     </div>
                     <div className="flex items-center gap-3 text-[10px]">
                         {[
-                            { label: 'Reels', cor: '#8B5CF6' },
-                            { label: 'Carrossel', cor: '#D99773' },
+                            { label: 'Reels', cor: 'var(--segunda-texto)' },
+                            { label: 'Carrossel', cor: 'var(--quarta-texto)' },
                             { label: 'Stories', cor: '#06D6A0' },
-                            { label: 'Post', cor: '#0F4C61' },
+                            { label: 'Post', cor: 'var(--text-primary)' },
                         ].map(l => (
-                            <span key={l.label} className="flex items-center gap-1 text-gray-400">
+                            <span key={l.label} className="flex items-center gap-1 text-apagado">
                                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: l.cor }} />
                                 {l.label}
                             </span>
@@ -106,7 +106,7 @@ export default function MarketingTool() {
                     {/* Header dias */}
                     <div className="grid grid-cols-7 gap-1 mb-2">
                         {diasSemana.map(d => (
-                            <div key={d} className="text-center text-[10px] font-medium text-gray-300 uppercase py-1">
+                            <div key={d} className="text-center text-[10px] font-medium text-apagado uppercase py-1">
                                 {d}
                             </div>
                         ))}
@@ -124,15 +124,15 @@ export default function MarketingTool() {
                             return (
                                 <div
                                     key={dia}
-                                    className={`aspect-square rounded-xl p-1.5 text-[10px] flex flex-col cursor-pointer transition-all ${conteudo ? 'bg-gray-50 hover:bg-gray-100' : 'hover:bg-gray-50'
+                                    className={`aspect-square rounded-xl p-1.5 text-[10px] flex flex-col cursor-pointer transition-all ${conteudo ? 'bg-suave hover:bg-suave-2' : 'hover:bg-suave'
                                         }`}
                                 >
-                                    <span className={`font-medium ${dia === 24 ? 'text-[#D99773]' : 'text-gray-500'}`}>{dia}</span>
+                                    <span className={`font-medium ${dia === 24 ? 'text-destaque-texto' : 'text-apagado'}`}>{dia}</span>
                                     {conteudo && (
                                         <div className="flex-1 flex items-end">
                                             <div className="w-full">
                                                 <div className="w-full h-1 rounded-full mb-0.5" style={{ backgroundColor: conteudo.cor }} />
-                                                <p className="text-[8px] text-gray-400 truncate">{conteudo.tipo}</p>
+                                                <p className="text-[8px] text-apagado truncate">{conteudo.tipo}</p>
                                             </div>
                                         </div>
                                     )}
@@ -144,21 +144,21 @@ export default function MarketingTool() {
             </div>
 
             {/* Lista de conteúdo */}
-            <div className="bg-white rounded-2xl border border-gray-100 p-5">
-                <h3 className="text-[13px] font-semibold text-[#0F4C61] mb-3">📋 Conteúdos Planejados</h3>
+            <div className="bg-cartao rounded-2xl border border-linha p-5">
+                <h3 className="text-[13px] font-semibold text-principal mb-3">📋 Conteúdos Planejados</h3>
                 <div className="space-y-2">
                     {Object.entries(conteudoMensal).map(([dia, c]) => (
-                        <div key={dia} className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 transition-colors">
+                        <div key={dia} className="flex items-center gap-3 p-3 rounded-xl hover:bg-suave transition-colors">
                             <div className="w-8 text-center">
-                                <p className="text-[13px] font-bold text-[#0F4C61]">{dia}</p>
-                                <p className="text-[9px] text-gray-400">mar</p>
+                                <p className="text-[13px] font-bold text-principal">{dia}</p>
+                                <p className="text-[9px] text-apagado">mar</p>
                             </div>
                             <div className="w-1.5 h-8 rounded-full" style={{ backgroundColor: c.cor }} />
                             <div className="flex-1">
-                                <p className="text-[12px] font-medium text-gray-700">{c.titulo}</p>
-                                <p className="text-[10px] text-gray-400">{c.tipo}</p>
+                                <p className="text-[12px] font-medium text-principal">{c.titulo}</p>
+                                <p className="text-[10px] text-apagado">{c.tipo}</p>
                             </div>
-                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ backgroundColor: c.cor + '15', color: c.cor }}>
+                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ backgroundColor: `color-mix(in srgb, ${c.cor} 8.2%, transparent)`, color: c.cor }}>
                                 {c.tipo}
                             </span>
                         </div>

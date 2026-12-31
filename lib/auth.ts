@@ -2,6 +2,8 @@ import { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
+import { clinicaAbre, lerFichaDaMaison, RecusaDaMaison } from '@/lib/sso-maison'
+import { depoisDeEntrarOuSair, enderecoDoPedido, enderecosDaIara } from '@/lib/enderecos'
 
 /**
  * Quanto tempo depois de entrar por link de email a pessoa pode trocar a
@@ -44,9 +46,53 @@ export const authOptions: NextAuthOptions = {
                 password: { label: 'Senha', type: 'password' },
                 impersonateToken: { label: 'Token', type: 'text' },
                 magicToken: { label: 'Magic Link', type: 'text' },
+                maisonToken: { label: 'Maison', type: 'text' },
             },
             async authorize(credentials) {
                 try {
+                    // ─── 0) Entrada pelos painéis da Maison ───
+                    // A ficha assinada pelo servidor do painel (lib/sso-maison.ts) diz o NÚMERO da clínica que a
+                    // equipe ligou à conta. Nunca procura por e-mail e nunca cria conta por aqui.
+                    if (credentials?.maisonToken) {
+                        const lida = lerFichaDaMaison(credentials.maisonToken)
+                        if (!lida.ok && lida.defeito) {
+                            console.error('[AUTH] entrada pela Maison fechada; confira o segredo nos dois servidores:', lida.motivo)
+                            return null
+                        }
+                        if (!lida.ok) {
+                            console.warn('[AUTH] entrada pela Maison recusada:', lida.motivo)
+                            throw new RecusaDaMaison('maison-ficha')
+                        }
+                        const clinica = await prisma.clinica.findUnique({
+                            where: { id: lida.ficha.clinicaId },
+                            select: { ...CAMPOS_LOGIN_CLINICA, status: true },
+                        })
+                        if (!clinica) {
+                            console.warn('[AUTH] entrada pela Maison: a clínica ligada não existe', lida.ficha.clinicaId, lida.ficha.clienteId)
+                            throw new RecusaDaMaison('maison-sem-conta')
+                        }
+                        if (!clinicaAbre(clinica.status)) {
+                            console.warn('[AUTH] entrada pela Maison: clínica', clinica.id, 'está', clinica.status)
+                            throw new RecusaDaMaison('maison-parada')
+                        }
+                        // A "clínica ativa" escolhida antes neste navegador desviaria as gravações para a filial
+                        // (getClinicaId). Se não der para apagar, não entra: cai no catch aqui embaixo.
+                        const { cookies } = await import('next/headers')
+                        ;(await cookies()).delete('activeClinicaId')
+                        return {
+                            id: String(clinica.id),
+                            email: clinica.email,
+                            name: clinica.nomeClinica || clinica.nome,
+                            role: clinica.role || 'cliente',
+                            userType: 'cliente',
+                            adminRole: null,
+                            plano: clinica.nivel,
+                            profissionalId: null,
+                            clinicaIdReal: clinica.id,
+                            entrouPeloPainel: lida.ficha.quem,
+                        }
+                    }
+
                     // ─── 0a) Impersonação por token (admin suporte) ───
                     if (credentials?.impersonateToken) {
                         const clinica = await prisma.clinica.findFirst({
@@ -232,6 +278,7 @@ export const authOptions: NextAuthOptions = {
 
                     return null
                 } catch (err) {
+                    if (err instanceof RecusaDaMaison) throw err // já registrada; a tela diz o motivo
                     console.error('Erro no login:', err)
                     return null
                 }
@@ -239,6 +286,12 @@ export const authOptions: NextAuthOptions = {
         }),
     ],
     callbacks: {
+        // Entrar e Sair ficam no endereço em que a pessoa está (ver lib/enderecos.ts). Sem outros endereços, baseUrl é tudo.
+        async redirect({ url, baseUrl }) {
+            if (enderecosDaIara().length === 1) return depoisDeEntrarOuSair(url, baseUrl)
+            const { headers } = await import('next/headers')
+            return depoisDeEntrarOuSair(url, enderecoDoPedido(await headers()))
+        },
         async jwt({ token, user }) {
             if (user) {
                 token.role = (user as any).role
@@ -248,6 +301,7 @@ export const authOptions: NextAuthOptions = {
                 token.profissionalId = (user as any).profissionalId
                 token.clinicaIdReal = (user as any).clinicaIdReal
                 token.trocaSenhaLiberadaAte = (user as any).trocaSenhaLiberadaAte ?? null
+                token.entrouPeloPainel = (user as any).entrouPeloPainel ?? null
             }
             return token
         },
@@ -261,6 +315,7 @@ export const authOptions: NextAuthOptions = {
                     ; (session.user as any).profissionalId = token.profissionalId
                     ; (session.user as any).clinicaIdReal = token.clinicaIdReal
                     ; (session.user as any).trocaSenhaLiberadaAte = token.trocaSenhaLiberadaAte ?? null
+                    ; (session.user as any).entrouPeloPainel = token.entrouPeloPainel ?? null
             }
             return session
         },

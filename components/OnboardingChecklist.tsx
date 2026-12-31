@@ -98,7 +98,7 @@ export default function OnboardingChecklist() {
             >
                 <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1.5">
-                        <Sparkles size={15} className="text-[#D99773]" />
+                        <Sparkles size={15} className="text-destaque-texto" />
                         <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
                             {t('Primeiros passos — {done}/{total} concluídos', { done, total })}
                         </span>
@@ -107,7 +107,7 @@ export default function OnboardingChecklist() {
                     <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                         <div
                             className="h-full rounded-full transition-all duration-500"
-                            style={{ width: `${pct}%`, background: 'linear-gradient(90deg, #D99773, #C07A55)' }}
+                            style={{ width: `${pct}%`, background: 'linear-gradient(90deg, var(--destaque-fundo), var(--destaque-escuro))' }}
                         />
                     </div>
                 </div>
@@ -140,7 +140,7 @@ export default function OnboardingChecklist() {
                                 {!isDone && (
                                     <Link
                                         href={item.link}
-                                        className="text-[11px] font-semibold text-[#D99773] hover:text-[#C07A55] flex-shrink-0 flex items-center gap-0.5"
+                                        className="text-[11px] font-semibold text-destaque-texto hover:text-destaque-texto flex-shrink-0 flex items-center gap-0.5"
                                     >
                                         {t(item.linkLabel)} <ChevronRight size={11} />
                                     </Link>

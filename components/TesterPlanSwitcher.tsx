@@ -5,10 +5,10 @@ import { useState, useEffect } from 'react'
 import { FlaskConical, Sparkles, Star, Crown, Gem, Loader2 } from 'lucide-react'
 
 const PLAN_LEVELS = [
-    { nivel: 1, label: 'Plano 1 (Essencial)', icon: Sparkles, color: '#06D6A0' },
-    { nivel: 2, label: 'Plano 2 (Pro)', icon: Star, color: '#8B5CF6' },
-    { nivel: 3, label: 'Plano 3 (Premium)', icon: Crown, color: '#F59E0B' },
-    { nivel: 4, label: 'Plano 4 (VIP/Unlimited)', icon: Gem, color: '#EF4444' },
+    { nivel: 1, label: 'Plano 1 (Essencial)', icon: Sparkles, color: 'var(--aviso-verde)' },
+    { nivel: 2, label: 'Plano 2 (Pro)', icon: Star, color: 'var(--segunda-texto)' },
+    { nivel: 3, label: 'Plano 3 (Premium)', icon: Crown, color: 'var(--aviso-amarelo)' },
+    { nivel: 4, label: 'Plano 4 (VIP/Unlimited)', icon: Gem, color: 'var(--aviso-vermelho)' },
 ]
 
 export default function TesterPlanSwitcher() {
@@ -58,9 +58,9 @@ export default function TesterPlanSwitcher() {
                 onClick={() => setVisible(true)}
                 className="fixed bottom-4 left-4 z-50 p-3 rounded-full shadow-lg border backdrop-blur-md transition-all hover:scale-105 animate-bounce"
                 style={{
-                    backgroundColor: 'rgba(217,151,115,0.15)',
-                    borderColor: '#D99773',
-                    color: '#D99773',
+                    backgroundColor: 'color-mix(in srgb, var(--destaque) 15%, transparent)',
+                    borderColor: 'var(--destaque)',
+                    color: 'var(--destaque-texto)',
                 }}
                 title="Abrir Seletor de Planos de Teste 🧪"
             >
@@ -81,18 +81,18 @@ export default function TesterPlanSwitcher() {
             {/* Header */}
             <div className="flex items-center justify-between mb-3 pb-2 border-b" style={{ borderColor: 'var(--border-default)' }}>
                 <div className="flex items-center gap-1.5">
-                    <FlaskConical size={15} className="text-[#D99773] animate-pulse" />
-                    <span className="text-[11px] font-bold tracking-wider uppercase text-[#D99773]">IARA Lab 🧪</span>
+                    <FlaskConical size={15} className="text-destaque-texto animate-pulse" />
+                    <span className="text-[11px] font-bold tracking-wider uppercase text-destaque-texto">IARA Lab 🧪</span>
                 </div>
                 <button 
                     onClick={() => setVisible(false)}
-                    className="text-[10px] text-gray-500 hover:text-gray-300 transition-colors"
+                    className="text-[10px] text-apagado hover:text-principal transition-colors"
                 >
                     Minimizar
                 </button>
             </div>
 
-            <p className="text-[10px] text-gray-400 mb-3 leading-relaxed">
+            <p className="text-[10px] text-apagado mb-3 leading-relaxed">
                 Alterne entre planos com 1 clique para testar as travas do Follow-Up e permissões do console.
             </p>
 
@@ -108,7 +108,7 @@ export default function TesterPlanSwitcher() {
                             disabled={changing !== null}
                             className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-[11px] font-semibold transition-all hover:-translate-y-0.5 cursor-pointer disabled:opacity-50`}
                             style={{
-                                backgroundColor: isSelected ? `${p.color}15` : 'var(--bg-subtle)',
+                                backgroundColor: isSelected ? `color-mix(in srgb, ${p.color} 8.2%, transparent)` : 'var(--bg-subtle)',
                                 border: isSelected ? `1.5px solid ${p.color}` : '1px solid var(--border-default)',
                                 color: isSelected ? p.color : 'var(--text-secondary)',
                             }}

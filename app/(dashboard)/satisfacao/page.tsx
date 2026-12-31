@@ -199,7 +199,7 @@ export default function SatisfacaoPage() {
                     <button
                         onClick={() => setFormOpen(!formOpen)}
                         className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-medium text-white transition-all hover:scale-105"
-                        style={{ background: 'linear-gradient(135deg, #D99773, #BF7D5B)' }}
+                        style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}
                     >
                         <Star size={13} /> Nova Avaliação
                     </button>
@@ -210,7 +210,7 @@ export default function SatisfacaoPage() {
             {formOpen && (
                 <div className="rounded-2xl p-5 animate-fade-in" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                     <h3 className="text-[14px] font-semibold mb-4 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                        <Star size={16} className="text-[#D99773]" /> Registrar Avaliação
+                        <Star size={16} className="text-destaque-texto" /> Registrar Avaliação
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                         <input
@@ -242,7 +242,7 @@ export default function SatisfacaoPage() {
                                     <Star
                                         size={28}
                                         fill={s <= formNota ? '#F59E0B' : 'transparent'}
-                                        className={s <= formNota ? 'text-yellow-400' : 'text-gray-600'}
+                                        className={s <= formNota ? 'text-yellow-400' : 'text-secundario'}
                                     />
                                 </button>
                             ))}
@@ -282,7 +282,7 @@ export default function SatisfacaoPage() {
             {/* NPS Gauge + Stats */}
             {loading ? (
                 <div className="flex items-center justify-center py-20">
-                    <Loader2 size={24} className="animate-spin text-[#D99773]" />
+                    <Loader2 size={24} className="animate-spin text-destaque-texto" />
                 </div>
             ) : data && (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -308,7 +308,7 @@ export default function SatisfacaoPage() {
                             </div>
                         </div>
                         <span className="text-[12px] font-medium px-3 py-1 rounded-full"
-                            style={{ backgroundColor: `${getNPSColor(data.nps)}15`, color: getNPSColor(data.nps) }}>
+                            style={{ backgroundColor: `color-mix(in srgb, ${getNPSColor(data.nps)} 8.2%, transparent)`, color: getNPSColor(data.nps) }}>
                             {getNPSLabel(data.nps)}
                         </span>
                     </div>
@@ -386,7 +386,7 @@ export default function SatisfacaoPage() {
                     className="w-full flex items-center justify-between px-5 py-4 text-left transition-colors"
                 >
                     <div className="flex items-center gap-2">
-                        <Settings2 size={16} className="text-[#D99773]" />
+                        <Settings2 size={16} className="text-destaque-texto" />
                         <span className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>Configurações</span>
                     </div>
                     {configOpen ? <ChevronUp size={16} style={{ color: 'var(--text-muted)' }} /> : <ChevronDown size={16} style={{ color: 'var(--text-muted)' }} />}
@@ -426,9 +426,9 @@ export default function SatisfacaoPage() {
                                                 onClick={() => setConfig(c => ({ ...c, horasAposAtendimento: h }))}
                                                 className="px-3 py-1.5 rounded-lg text-[12px] font-medium transition-all"
                                                 style={{
-                                                    backgroundColor: config.horasAposAtendimento === h ? '#D99773' : 'var(--bg-surface)',
+                                                    backgroundColor: config.horasAposAtendimento === h ? 'var(--destaque-fundo)' : 'var(--bg-surface)',
                                                     color: config.horasAposAtendimento === h ? 'white' : 'var(--text-secondary)',
-                                                    border: `1px solid ${config.horasAposAtendimento === h ? '#D99773' : 'var(--border-default)'}`,
+                                                    border: `1px solid ${config.horasAposAtendimento === h ? 'var(--destaque)' : 'var(--border-default)'}`,
                                                 }}
                                             >
                                                 {h}h
@@ -485,7 +485,7 @@ export default function SatisfacaoPage() {
                             onClick={salvarConfig}
                             disabled={salvando}
                             className="w-full py-2.5 rounded-xl text-[13px] font-medium text-white disabled:opacity-50 transition-all"
-                            style={{ background: 'linear-gradient(135deg, #D99773, #BF7D5B)' }}
+                            style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}
                         >
                             {salvando ? 'Salvando...' : 'Salvar Configurações'}
                         </button>

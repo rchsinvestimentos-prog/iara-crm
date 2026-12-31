@@ -9,6 +9,7 @@ import {
 import { useT } from '@/components/IdiomaProvider'
 import { BotaoTraduzir, EscolhaDeIdioma } from '@/components/IdiomaDaPaciente'
 import { linguaDoIdioma, linguaEscolhida, type Lingua } from '@/lib/lingua'
+import { confirmar } from '@/lib/dentro'
 
 // ============================================
 // TYPES
@@ -23,8 +24,8 @@ interface Contato {
 
 // Paleta de cores para tags (hash da string → cor)
 const TAG_COLORS = [
-    { bg: 'rgba(217,151,115,0.18)', text: '#D99773', border: 'rgba(217,151,115,0.35)' },
-    { bg: 'rgba(139,92,246,0.15)', text: '#8B5CF6', border: 'rgba(139,92,246,0.3)' },
+    { bg: 'color-mix(in srgb, var(--destaque) 18%, transparent)', text: 'var(--destaque-texto)', border: 'color-mix(in srgb, var(--destaque) 35%, transparent)' },
+    { bg: 'color-mix(in srgb, var(--segunda) 15%, transparent)', text: 'var(--segunda-texto)', border: 'color-mix(in srgb, var(--segunda) 30%, transparent)' },
     { bg: 'rgba(6,214,160,0.15)', text: '#06D6A0', border: 'rgba(6,214,160,0.3)' },
     { bg: 'rgba(251,191,36,0.15)', text: '#FBBF24', border: 'rgba(251,191,36,0.3)' },
     { bg: 'rgba(236,72,153,0.15)', text: '#EC4899', border: 'rgba(236,72,153,0.3)' },
@@ -320,7 +321,7 @@ export default function CrmPage() {
 
     // ── Contato — Delete ───────────────────
     const deleteContact = async (id: string) => {
-        if (!confirm(t('Excluir este contato?'))) return
+        if (!(await confirmar(t('Excluir este contato?')))) return
         await fetch(`/api/contatos/${id}`, { method: 'DELETE' })
         fetchData()
     }
@@ -375,7 +376,7 @@ export default function CrmPage() {
     }
 
     const cancelarMensagem = async (contatoId: string) => {
-        if (!confirm(t('Cancelar a mensagem agendada?'))) return
+        if (!(await confirmar(t('Cancelar a mensagem agendada?')))) return
         await fetch(`/api/contatos/${contatoId}/mensagem-agendada`, { method: 'DELETE' })
         fetchData()
     }
@@ -399,7 +400,7 @@ export default function CrmPage() {
     }
 
     const deleteColumn = async (id: string) => {
-        if (!confirm(t('Excluir esta coluna?'))) return
+        if (!(await confirmar(t('Excluir esta coluna?')))) return
         await fetch('/api/crm-colunas', {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
@@ -485,7 +486,7 @@ export default function CrmPage() {
     }
 
     if (loading) {
-        return <div className="flex items-center justify-center h-96"><Loader2 size={24} className="animate-spin text-[#D99773]" /></div>
+        return <div className="flex items-center justify-center h-96"><Loader2 size={24} className="animate-spin text-destaque-texto" /></div>
     }
 
     return (
@@ -513,7 +514,7 @@ export default function CrmPage() {
                     <button onClick={() => { setFormError(''); setImportou(''); setShowImportModal(true) }} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-semibold transition-all" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}>
                         <Upload size={13} /> {t('Importar')}
                     </button>
-                    <button onClick={() => { resetForm(); setShowAddModal(true) }} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-semibold bg-[#D99773] text-white hover:bg-[#C4875F] transition-all">
+                    <button onClick={() => { resetForm(); setShowAddModal(true) }} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-semibold bg-destaque-fundo text-white hover:bg-destaque-escuro transition-all">
                         <Plus size={13} /> {t('Adicionar')}
                     </button>
                     <button onClick={() => setShowColModal(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-semibold transition-all" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-muted)' }}>
@@ -719,7 +720,7 @@ export default function CrmPage() {
 
                                 {colContatos.length === 0 && (
                                     <div className="flex flex-col items-center justify-center py-8 opacity-40">
-                                        <div className="w-8 h-8 rounded-full mb-2 flex items-center justify-center" style={{ backgroundColor: col.cor + '20' }}>
+                                        <div className="w-8 h-8 rounded-full mb-2 flex items-center justify-center" style={{ backgroundColor: `color-mix(in srgb, ${col.cor} 12.5%, transparent)` }}>
                                             <div className="w-3 h-3 rounded-full" style={{ backgroundColor: col.cor }} />
                                         </div>
                                         <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{t('Nenhum contato')}</p>
@@ -756,7 +757,7 @@ export default function CrmPage() {
                     <EscolhaDeIdioma valor={formIdioma} onChange={setFormIdioma} className="mb-3" />
                     {formError && <p className="text-[11px] text-red-400 mb-2">{t(formError)}</p>}
                     {repetida ? (
-                        <div role="alert" className="rounded-xl p-3 mt-2" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid #D99773' }}>
+                        <div role="alert" className="rounded-xl p-3 mt-2" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--destaque)' }}>
                             <p className="text-[12px]" style={{ color: 'var(--text-primary)' }}>
                                 {t('Já existe {nome} com este telefone', { nome: repetida.nome || repetida.telefone })}
                             </p>
@@ -805,7 +806,7 @@ export default function CrmPage() {
                             style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}
                         />
                         {msgData && formatDataPreview(msgData) && (
-                            <p className="text-[11px] mt-1.5 font-medium" style={{ color: '#06D6A0' }}>
+                            <p className="text-[11px] mt-1.5 font-medium" style={{ color: 'var(--aviso-verde)' }}>
                                 ✓ {t('Será enviada {data}', { data: formatDataPreview(msgData) || '' })}
                             </p>
                         )}
@@ -825,7 +826,7 @@ export default function CrmPage() {
                                     style={{
                                         backgroundColor: 'var(--bg-subtle)',
                                         border: msgTexto === comNome(tpl.texto[linguaDaMsg], showMsgModal)
-                                            ? '1px solid #D99773'
+                                            ? '1px solid var(--destaque)'
                                             : '1px solid var(--border-subtle)',
                                         color: 'var(--text-secondary)',
                                     }}
@@ -953,7 +954,7 @@ function MBtn({ onClick, loading, children, disabled }: {
 }) {
     return (
         <button onClick={onClick} disabled={loading || disabled}
-            className="w-full flex items-center justify-center gap-2 mt-4 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[#D99773] text-white hover:bg-[#C4875F] transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+            className="w-full flex items-center justify-center gap-2 mt-4 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-destaque-fundo text-white hover:bg-destaque-escuro transition-all disabled:opacity-40 disabled:cursor-not-allowed">
             {loading ? <Loader2 size={14} className="animate-spin" /> : children}
         </button>
     )

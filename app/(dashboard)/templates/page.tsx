@@ -116,7 +116,7 @@ export default function TemplatesPage() {
     const inputStyle = { backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }
 
     if (loading) {
-        return <div className="flex items-center justify-center h-96"><Loader2 size={24} className="animate-spin text-[#D99773]" /></div>
+        return <div className="flex items-center justify-center h-96"><Loader2 size={24} className="animate-spin text-destaque-texto" /></div>
     }
 
     return (
@@ -127,7 +127,7 @@ export default function TemplatesPage() {
                     <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>Mensagens pré-prontas para enviar com 1 clique</p>
                 </div>
                 <button onClick={() => { setShowAdd(true); setTitulo(''); setMensagem('') }}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-semibold bg-[#D99773] text-white hover:bg-[#C4875F] transition-all">
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-semibold bg-destaque-fundo text-white hover:bg-destaque-escuro transition-all">
                     <Plus size={14} /> Novo Template
                 </button>
             </div>
@@ -162,7 +162,7 @@ export default function TemplatesPage() {
                                 </div>
                                 <p className="text-[11px] whitespace-pre-wrap mb-3" style={{ color: 'var(--text-muted)' }}>{t.mensagem.length > 150 ? t.mensagem.slice(0, 150) + '...' : t.mensagem}</p>
                                 <button onClick={() => { setShowEnviar(t); setSelecionados([]); setBusca('') }}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-[#D99773] text-white hover:bg-[#C4875F] transition-all">
+                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-destaque-fundo text-white hover:bg-destaque-escuro transition-all">
                                     <Send size={12} /> Enviar para contatos
                                 </button>
                             </>
@@ -182,7 +182,7 @@ export default function TemplatesPage() {
                         <input value={titulo} onChange={e => setTitulo(e.target.value)} placeholder="Título (opcional)" className={`${inputClass} mb-3`} style={inputStyle} />
                         <textarea value={mensagem} onChange={e => setMensagem(e.target.value)} rows={5} placeholder="Escreva a mensagem..." className={`${inputClass} resize-none mb-4`} style={inputStyle} />
                         <button onClick={addTemplate} disabled={!mensagem.trim()}
-                            className="w-full py-2.5 rounded-xl text-[13px] font-semibold bg-[#D99773] text-white hover:bg-[#C4875F] transition-all disabled:opacity-50">
+                            className="w-full py-2.5 rounded-xl text-[13px] font-semibold bg-destaque-fundo text-white hover:bg-destaque-escuro transition-all disabled:opacity-50">
                             Criar Template
                         </button>
                     </div>
@@ -221,10 +221,10 @@ export default function TemplatesPage() {
 
                                 <div className="space-y-1 max-h-[250px] overflow-y-auto mb-4">
                                     {filteredContatos.map(c => (
-                                        <label key={c.id || c.telefone} className="flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-colors hover:opacity-80" style={{ backgroundColor: selecionados.includes(c.telefone) ? 'rgba(217,151,115,0.08)' : 'transparent' }}>
+                                        <label key={c.id || c.telefone} className="flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-colors hover:opacity-80" style={{ backgroundColor: selecionados.includes(c.telefone) ? 'color-mix(in srgb, var(--destaque) 8%, transparent)' : 'transparent' }}>
                                             <input type="checkbox" checked={selecionados.includes(c.telefone)}
                                                 onChange={() => setSelecionados(prev => prev.includes(c.telefone) ? prev.filter(t => t !== c.telefone) : [...prev, c.telefone])}
-                                                className="rounded accent-[#D99773]" />
+                                                className="rounded accent-destaque-fundo" />
                                             <span className="text-[11px] font-medium" style={{ color: 'var(--text-primary)' }}>{c.nome}</span>
                                             <span className="text-[9px] ml-auto" style={{ color: 'var(--text-muted)' }}>{c.telefone}</span>
                                         </label>
@@ -232,7 +232,7 @@ export default function TemplatesPage() {
                                 </div>
 
                                 <button onClick={enviar} disabled={enviando || selecionados.length === 0}
-                                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-[13px] font-semibold bg-[#D99773] text-white hover:bg-[#C4875F] transition-all disabled:opacity-50">
+                                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-[13px] font-semibold bg-destaque-fundo text-white hover:bg-destaque-escuro transition-all disabled:opacity-50">
                                     {enviando ? <Loader2 size={14} className="animate-spin" /> : <><Send size={14} /> Enviar para {selecionados.length} contato(s)</>}
                                 </button>
                             </>

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useTheme } from './ThemeProvider'
 import { useT } from './IdiomaProvider'
+import { useDentro } from '@/lib/dentro'
 import Image from 'next/image'
 
 interface UserMenuDropdownProps {
@@ -33,6 +34,10 @@ export default function UserMenuDropdown({
   const { t } = useT()
   const { theme, toggleTheme } = useTheme()
   const isDark = theme === 'dark'
+  // No quadro do painel o tema é o da clínica, e quem sai é o painel.
+  const dentro = useDentro()
+  // A equipe abrindo a clínica de alguém não troca a senha dela.
+  const daEquipe = (session?.user as any)?.entrouPeloPainel === 'admin'
   const ref = useRef<HTMLDivElement>(null)
 
   const userName = (session?.user as any)?.name || session?.user?.email || t('Usuário')
@@ -46,8 +51,8 @@ export default function UserMenuDropdown({
     .toUpperCase()
 
   const userTypeBadge: Record<string, { icone: string; label: string; color: string }> = {
-    admin: { icone: '👑', label: 'Admin', color: '#D99773' },
-    profissional: { icone: '👩‍⚕️', label: 'Profissional', color: '#06D6A0' },
+    admin: { icone: '👑', label: 'Admin', color: 'var(--destaque-texto)' },
+    profissional: { icone: '👩‍⚕️', label: 'Profissional', color: 'var(--aviso-verde)' },
   }
   const badge = userTypeBadge[userType]
 
@@ -62,12 +67,12 @@ export default function UserMenuDropdown({
     return () => document.removeEventListener('mousedown', handler)
   }, [onClose])
 
-  const menuBg = isDark ? '#1a1f2e' : '#ffffff'
-  const menuBorder = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,76,97,0.1)'
-  const itemHoverBg = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,76,97,0.04)'
-  const textPrimary = isDark ? '#E5E7EB' : '#0F4C61'
-  const textMuted = isDark ? '#6B7280' : '#94A3B8'
-  const dividerColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,76,97,0.08)'
+  const menuBg = 'var(--bg-secondary)'
+  const menuBorder = isDark ? 'rgba(255,255,255,0.08)' : 'color-mix(in srgb, var(--forte) 10%, transparent)'
+  const itemHoverBg = isDark ? 'rgba(255,255,255,0.04)' : 'color-mix(in srgb, var(--forte) 4%, transparent)'
+  const textPrimary = 'var(--text-primary)'
+  const textMuted = 'var(--text-muted)'
+  const dividerColor = isDark ? 'rgba(255,255,255,0.06)' : 'color-mix(in srgb, var(--forte) 8%, transparent)'
 
   return (
     <div
@@ -78,14 +83,14 @@ export default function UserMenuDropdown({
         borderColor: menuBorder,
         boxShadow: isDark
           ? '0 -8px 40px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.05)'
-          : '0 -8px 40px rgba(15,76,97,0.12), 0 0 0 1px rgba(15,76,97,0.06)',
+          : '0 -8px 40px color-mix(in srgb, var(--forte) 12%, transparent), 0 0 0 1px color-mix(in srgb, var(--forte) 6%, transparent)',
       }}
     >
       {/* Faixa de gradiente no topo */}
       <div
         className="h-[2px] w-full"
         style={{
-          background: 'linear-gradient(90deg, #D99773, #0F4C61)',
+          background: 'linear-gradient(90deg, var(--destaque-fundo), var(--forte))',
         }}
       />
 
@@ -95,8 +100,8 @@ export default function UserMenuDropdown({
           <div
             className="w-11 h-11 rounded-xl overflow-hidden flex items-center justify-center font-bold text-white text-[15px]"
             style={{
-              background: 'linear-gradient(135deg, #D99773, #0F4C61)',
-              boxShadow: '0 4px 12px rgba(217,151,115,0.3)',
+              background: 'linear-gradient(135deg, var(--destaque-fundo), var(--escuro))',
+              boxShadow: '0 4px 12px color-mix(in srgb, var(--destaque) 30%, transparent)',
             }}
           >
             {avatarUrl ? (
@@ -129,7 +134,7 @@ export default function UserMenuDropdown({
           {badge && (
             <span
               className="text-[10px] font-medium px-2 py-0.5 rounded-full mt-0.5 inline-block"
-              style={{ color: badge.color, backgroundColor: `${badge.color}18` }}
+              style={{ color: badge.color, backgroundColor: `color-mix(in srgb, ${badge.color} 9.4%, transparent)` }}
             >
               {badge.icone} {t(badge.label)}
             </span>
@@ -157,7 +162,7 @@ export default function UserMenuDropdown({
           label={t('Foto de Perfil')}
           description={t('Altere sua foto do painel')}
           onClick={() => { onOpenFotoPerfil(); onClose() }}
-          accentColor="#D99773"
+          accentColor="var(--destaque-texto)"
           isDark={isDark}
           hoverBg={itemHoverBg}
           textPrimary={textPrimary}
@@ -165,18 +170,19 @@ export default function UserMenuDropdown({
         />
 
         {/* Redefinir Senha */}
-        <MenuItem
+        {!daEquipe && <MenuItem
           icon={<Lock size={15} />}
           label={t('Trocar senha')}
           description={t('Senha atual e a nova, sem precisar de email')}
           onClick={() => { onOpenTrocarSenha(); onClose() }}
-          accentColor="#0F4C61"
+          accentColor="var(--text-primary)"
           isDark={isDark}
           hoverBg={itemHoverBg}
           textPrimary={textPrimary}
           textMuted={textMuted}
-        />
+        />}
 
+        {!dentro && <>
         {/* Divider */}
         <div style={{ height: '1px', backgroundColor: dividerColor, margin: '8px 8px' }} />
 
@@ -190,7 +196,7 @@ export default function UserMenuDropdown({
         >
           <span
             className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors"
-            style={{ backgroundColor: isDark ? 'rgba(251,191,36,0.15)' : 'rgba(15,76,97,0.08)', color: isDark ? '#FBBF24' : '#0F4C61' }}
+            style={{ backgroundColor: isDark ? 'rgba(251,191,36,0.15)' : 'color-mix(in srgb, var(--forte) 8%, transparent)', color: isDark ? '#FBBF24' : 'var(--text-primary)' }}
           >
             {isDark ? <Sun size={14} /> : <Moon size={14} />}
           </span>
@@ -202,7 +208,7 @@ export default function UserMenuDropdown({
           </div>
           <div
             className="w-9 h-5 rounded-full flex items-center px-0.5 transition-colors flex-shrink-0"
-            style={{ backgroundColor: isDark ? '#D99773' : 'rgba(15,76,97,0.15)' }}
+            style={{ backgroundColor: isDark ? 'var(--destaque-fundo)' : 'color-mix(in srgb, var(--forte) 15%, transparent)' }}
           >
             <div
               className="w-4 h-4 rounded-full bg-white shadow-sm transition-transform"
@@ -230,12 +236,13 @@ export default function UserMenuDropdown({
         >
           <span
             className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-            style={{ backgroundColor: 'rgba(239,68,68,0.08)', color: '#EF4444' }}
+            style={{ backgroundColor: 'rgba(239,68,68,0.08)', color: 'var(--aviso-vermelho)' }}
           >
             <LogOut size={14} />
           </span>
           <p className="text-[12px] font-medium">{t('Sair da Conta')}</p>
         </button>
+        </>}
       </div>
     </div>
   )
@@ -272,7 +279,7 @@ function MenuItem({
     >
       <span
         className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors"
-        style={{ backgroundColor: `${accentColor}18`, color: accentColor }}
+        style={{ backgroundColor: `color-mix(in srgb, ${accentColor} 9.4%, transparent)`, color: accentColor }}
       >
         {icon}
       </span>
