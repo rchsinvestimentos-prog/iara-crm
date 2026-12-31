@@ -138,6 +138,7 @@ export async function GET(request: NextRequest) {
                    ON m.clinica_id = h.user_id
                   AND m.telefone_cliente = h.telefone_cliente
             WHERE h.created_at > NOW() - INTERVAL '${HORAS_JANELA} hours'
+              AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = h.user_id AND u.status = 'agenda')
               AND (m.resumido_ate IS NULL OR h.created_at > m.resumido_ate)
             GROUP BY h.user_id, h.telefone_cliente
             HAVING MAX(h.created_at) < NOW() - INTERVAL '${MINUTOS_ESFRIANDO} minutes'

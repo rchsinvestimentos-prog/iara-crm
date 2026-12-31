@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { guardarEnviados, minutosAteConsulta } from '@/lib/envio-automatico'
 import { idiomaDaPaciente } from '@/lib/engine/idioma'
 import { lembreteDuasHoras } from '@/lib/mensagens-paciente'
+import { SO_AGENDA } from '@/lib/basico'
 
 const CRON_SECRET = process.env.CRON_SECRET || ''
 const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL || ''
@@ -33,6 +34,8 @@ export async function GET(request: NextRequest) {
             where: {
                     origem: { not: 'simulador' }, // teste do simulador não recebe mensagem
                 status: { in: ['confirmado', 'pendente'] },
+                // Conta só de agenda não manda mensagem. Escrito assim porque `not` sozinho pula quem tem status vazio.
+                clinica: { OR: [{ status: null }, { status: { not: SO_AGENDA } }] },
                 data: { gte: new Date(hojeUtc - umDia), lte: new Date(hojeUtc + 2 * umDia) },
             },
             include: {

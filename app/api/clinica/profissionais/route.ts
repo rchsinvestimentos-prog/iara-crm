@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { horarioQueNaoEntendi } from '@/lib/agenda/calculo'
+import { ehBasico, profissionalBasico } from '@/lib/basico'
 
 // Limites por plano (Equipe é feature P3+)
 function getMaxProfissionais(plano: string | null | undefined, nivel: number): number {
@@ -15,12 +16,13 @@ function getMaxProfissionais(plano: string | null | undefined, nivel: number): n
 export async function GET() {
     try {
         const session = await getServerSession(authOptions)
-        if (!session?.user?.email) {
+        const basico = ehBasico(session)
+        if (!basico && !session?.user?.email) {
             return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
         }
 
         const clinica = await prisma.clinica.findFirst({
-            where: { email: session.user.email },
+            where: basico ? { id: await getClinicaId(session) ?? 0 } : { email: session!.user!.email },
             select: { id: true, plano: true, nivel: true }
         })
 
@@ -89,6 +91,8 @@ export async function GET() {
                 desconto: Number(proc.desconto) || 0,
             })),
         }))
+
+        if (basico) return NextResponse.json({ profissionais: mapped.map(profissionalBasico), total: mapped.length })
 
         return NextResponse.json({
             profissionais: mapped,

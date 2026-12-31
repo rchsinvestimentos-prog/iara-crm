@@ -1,9 +1,11 @@
 'use client'
 // O que só aparece quando a IARA está dentro do quadro de um painel (ou numa aba aberta por ele). Ver lib/dentro.ts.
 import { useEffect, useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Lock } from 'lucide-react'
-import { avisarAbas, avisarPainel, quemMostra, voltouDeUmQuadro, type Janelinha } from '@/lib/dentro'
+import { avisarAbas, avisarPainel, quemMostra, useTrocaDeTela, voltouDeUmQuadro, type Janelinha } from '@/lib/dentro'
 import type { MotivoDaTrava } from '@/lib/moldura'
+import { useBasico } from './Basico'
 import { useT } from './IdiomaProvider'
 
 const botaoCheio = { background: 'var(--active-bg)', color: 'var(--active-text)' }
@@ -50,6 +52,13 @@ export function TelaTravada({ motivo }: { motivo: MotivoDaTrava }) {
             </div>
         </main>
     )
+}
+
+/** Troca de tela pedida pelo menu do painel. Não desenha nada. */
+export function TrocaDeTela() {
+    const router = useRouter()
+    useTrocaDeTela(usePathname() ?? '', useSearchParams().get('de'), !!useBasico(), para => router.replace(para))
+    return null
 }
 
 /** As janelinhas de aviso, pergunta e copiar: dentro do quadro o Safari não mostra as do navegador. */

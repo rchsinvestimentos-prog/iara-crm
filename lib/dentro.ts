@@ -4,9 +4,10 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { CoresDaClinica } from './cores-dentro'
 import type { MotivoDaTrava } from './moldura'
-import { GUARDADO_DENTRO, type TelaNoMenu } from './dentro-script'
+import type { Acesso } from './basico'
+import { CAMINHO_DA_TELA, GUARDADO_DENTRO, telaDoCaminho, type TelaDoRecado, type TelaNoMenu } from './dentro-script'
 
-export type Dentro = { clinica: number; cores: CoresDaClinica | null; noMenu: TelaNoMenu[]; motivo: MotivoDaTrava | null; travar: (m: MotivoDaTrava) => void }
+export type Dentro = { clinica: number; cores: CoresDaClinica | null; noMenu: TelaNoMenu[]; /** só para desenhar antes de a sessão carregar */ acesso: Acesso | null; motivo: MotivoDaTrava | null; travar: (m: MotivoDaTrava) => void }
 declare global { interface Window { __iaraDentro?: Dentro } }
 
 export const lerDentro = (): Dentro | null => (typeof window === 'undefined' ? null : window.__iaraDentro ?? null)
@@ -19,8 +20,8 @@ const ouvirTrava = (cb: () => void) => { window.addEventListener('iara-trava', c
 export const useMotivoDaTrava = (): MotivoDaTrava | null => useSyncExternalStore(ouvirTrava, () => lerDentro()?.motivo ?? null, () => null)
 
 /** Guarda a clínica deste quadro. Lança se o navegador não deixar: sem isso o quadro não sabe em quem mexe. */
-export function guardarDentro(clinica: number, cores: CoresDaClinica | null, noMenu: TelaNoMenu[]) {
-    sessionStorage.setItem(GUARDADO_DENTRO, JSON.stringify({ clinica, cores, noMenu }))
+export function guardarDentro(clinica: number, cores: CoresDaClinica | null, noMenu: TelaNoMenu[], acesso: Acesso | null) {
+    sessionStorage.setItem(GUARDADO_DENTRO, JSON.stringify({ clinica, cores, noMenu, acesso }))
 }
 
 export function esquecerDentro() {
@@ -32,6 +33,35 @@ export function esquecerDentro() {
 /** Para o painel que abriu o quadro. De dado da clínica, só o link do aplicativo da paciente, que já é público (conferir). */
 export function avisarPainel(iara: 'pronta' | 'travada' | 'reabrir' | 'encerrada', motivo?: MotivoDaTrava | 'erro' | 'ficha' | 'parada' | 'sem-conta', slug?: string) {
     if (window.parent !== window) window.parent.postMessage({ iara, ...(motivo ? { motivo } : {}), ...(slug === undefined ? {} : { slug }) }, '*')
+}
+
+/**
+ * O menu do painel troca de tela sem recarregar o quadro: ele manda { maison:'ir', tela } e recebe { iara:'tela', tela }
+ * depois de cada troca, pedida ou por clique aqui dentro, e uma vez ao abrir. `ir` é o router.replace da página.
+ */
+export function useTrocaDeTela(caminho: string, de: string | null, basico: boolean, ir: (para: string) => void) {
+    const dentro = useDentro()
+    const agora = useRef({ caminho, de, basico, ir })
+    useEffect(() => { agora.current = { caminho, de, basico, ir } })
+    const contar = (tela: TelaDoRecado) => { if (window.parent !== window) window.parent.postMessage({ iara: 'tela', tela }, '*') }
+
+    useEffect(() => {
+        if (!dentro) return
+        const ouvir = (e: MessageEvent) => {
+            if (e.source !== window.parent || window.parent === window || e.data?.maison !== 'ir' || lerDentro()?.motivo) return
+            const tela = e.data.tela as TelaDoRecado
+            if (!Object.hasOwn(CAMINHO_DA_TELA, tela)) return
+            const a = agora.current, destino = CAMINHO_DA_TELA[tela]
+            const para = a.basico && (tela === 'painel' || tela === 'anamnese') ? `/trancada?de=${tela}` : destino
+            if (para === (a.caminho === '/trancada' ? `/trancada?de=${a.de}` : a.caminho)) contar(tela)
+            else a.ir(para)
+        }
+        window.addEventListener('message', ouvir)
+        return () => window.removeEventListener('message', ouvir)
+    }, [dentro])
+
+    // Na fila: na abertura o `pronta` (app/(dashboard)/layout.tsx) tem de sair antes.
+    useEffect(() => { if (dentro) queueMicrotask(() => contar(telaDoCaminho(caminho, de))) }, [dentro, caminho, de])
 }
 
 /** Entre as abas da IARA neste navegador. */

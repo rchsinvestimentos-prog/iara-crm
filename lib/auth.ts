@@ -3,6 +3,7 @@ import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { clinicaAbre, lerFichaDaMaison, RecusaDaMaison } from '@/lib/sso-maison'
+import { acessoDaConta, ehBasico, SO_AGENDA } from '@/lib/basico'
 import { depoisDeEntrarOuSair, enderecoDoPedido, enderecosDaIara } from '@/lib/enderecos'
 
 /**
@@ -26,6 +27,7 @@ const CAMPOS_LOGIN_CLINICA = {
     nomeClinica: true,
     role: true,
     nivel: true,
+    status: true,
 } as const
 
 const CAMPOS_LOGIN_ADMIN = {
@@ -65,7 +67,7 @@ export const authOptions: NextAuthOptions = {
                         }
                         const clinica = await prisma.clinica.findUnique({
                             where: { id: lida.ficha.clinicaId },
-                            select: { ...CAMPOS_LOGIN_CLINICA, status: true },
+                            select: CAMPOS_LOGIN_CLINICA,
                         })
                         if (!clinica) {
                             console.warn('[AUTH] entrada pela Maison: a clínica ligada não existe', lida.ficha.clinicaId, lida.ficha.clienteId)
@@ -75,6 +77,7 @@ export const authOptions: NextAuthOptions = {
                             console.warn('[AUTH] entrada pela Maison: clínica', clinica.id, 'está', clinica.status)
                             throw new RecusaDaMaison('maison-parada')
                         }
+                        if (clinica.status === SO_AGENDA && lida.ficha.acesso !== 'basico') console.warn('[AUTH] entrada pela Maison: a assinante entrou completa, mas a clínica', clinica.id, 'ainda é só agenda: falta "Ativar a IARA" no admin')
                         // A "clínica ativa" escolhida antes neste navegador desviaria as gravações para a filial
                         // (getClinicaId). Se não der para apagar, não entra: cai no catch aqui embaixo.
                         const { cookies } = await import('next/headers')
@@ -90,6 +93,7 @@ export const authOptions: NextAuthOptions = {
                             profissionalId: null,
                             clinicaIdReal: clinica.id,
                             entrouPeloPainel: lida.ficha.quem,
+                            acesso: lida.ficha.acesso === 'basico' ? 'basico' : null,
                         }
                     }
 
@@ -118,6 +122,7 @@ export const authOptions: NextAuthOptions = {
                             plano: clinica.nivel,
                             profissionalId: null,
                             clinicaIdReal: clinica.id,
+                            acesso: acessoDaConta(clinica.status),
                         }
                     }
 
@@ -125,7 +130,7 @@ export const authOptions: NextAuthOptions = {
                     if (credentials?.magicToken) {
                         console.log('[AUTH] magicToken recebido:', credentials.magicToken?.substring(0, 8) + '...')
                         const profRows = await prisma.$queryRawUnsafe<any[]>(`
-                            SELECT p.id, p.nome, p.email, p.clinica_id, c.nivel
+                            SELECT p.id, p.nome, p.email, p.clinica_id, c.nivel, c.status
                             FROM profissionais p
                             LEFT JOIN users c ON c.id = p.clinica_id
                             WHERE p.magic_token = $1
@@ -153,6 +158,7 @@ export const authOptions: NextAuthOptions = {
                                 plano: prof.nivel || 0,
                                 profissionalId: prof.id,
                                 clinicaIdReal: prof.clinica_id,
+                                acesso: acessoDaConta(prof.status),
                                 trocaSenhaLiberadaAte: Date.now() + JANELA_TROCA_SEM_SENHA_MS,
                             }
                         }
@@ -187,6 +193,7 @@ export const authOptions: NextAuthOptions = {
                             plano: clinica.nivel,
                             profissionalId: null,
                             clinicaIdReal: clinica.id,
+                            acesso: acessoDaConta(clinica.status),
                             // Quem veio pelo link do email esqueceu a senha: não
                             // tem como digitar a atual. Por 15 minutos pode trocar sem ela.
                             trocaSenhaLiberadaAte: Date.now() + JANELA_TROCA_SEM_SENHA_MS,
@@ -246,13 +253,14 @@ export const authOptions: NextAuthOptions = {
                                 plano: clinica.nivel,
                                 profissionalId: null,
                                 clinicaIdReal: clinica.id,
+                                acesso: acessoDaConta(clinica.status),
                             }
                         }
                     }
 
                     // ─── 3) Tentar profissional (equipe) ───
                     const profRows2 = await prisma.$queryRawUnsafe<any[]>(`
-                        SELECT p.id, p.nome, p.email, p.senha_hash, p.clinica_id, c.nivel
+                        SELECT p.id, p.nome, p.email, p.senha_hash, p.clinica_id, c.nivel, c.status
                         FROM profissionais p
                         LEFT JOIN users c ON c.id = p.clinica_id
                         WHERE LOWER(p.email) = LOWER($1) AND p.ativo = true AND p.senha_hash IS NOT NULL
@@ -272,6 +280,7 @@ export const authOptions: NextAuthOptions = {
                                 plano: prof2.nivel || 0,
                                 profissionalId: prof2.id,
                                 clinicaIdReal: prof2.clinica_id,
+                                acesso: acessoDaConta(prof2.status),
                             }
                         }
                     }
@@ -302,6 +311,7 @@ export const authOptions: NextAuthOptions = {
                 token.clinicaIdReal = (user as any).clinicaIdReal
                 token.trocaSenhaLiberadaAte = (user as any).trocaSenhaLiberadaAte ?? null
                 token.entrouPeloPainel = (user as any).entrouPeloPainel ?? null
+                token.acesso = (user as any).acesso ?? null // 'basico' = só a agenda (lib/basico.ts)
             }
             return token
         },
@@ -316,6 +326,7 @@ export const authOptions: NextAuthOptions = {
                     ; (session.user as any).clinicaIdReal = token.clinicaIdReal
                     ; (session.user as any).trocaSenhaLiberadaAte = token.trocaSenhaLiberadaAte ?? null
                     ; (session.user as any).entrouPeloPainel = token.entrouPeloPainel ?? null
+                    ; (session.user as any).acesso = token.acesso ?? null
             }
             return session
         },
@@ -340,6 +351,9 @@ export async function getClinicaId(session: any): Promise<number | null> {
 
     const userId = Number(session.user.id)
     if (isNaN(userId)) return null
+
+    // No acesso básico a clínica é a da ficha, e só ela.
+    if (ehBasico(session)) return userId
 
     // Verificar cookie de clínica ativa (multi-clínica)
     try {

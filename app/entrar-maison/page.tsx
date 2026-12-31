@@ -13,7 +13,8 @@ import { getProviders, signIn, signOut } from 'next-auth/react'
 import { IdiomaProvider, useT } from '@/components/IdiomaProvider'
 import { avisarAbas, avisarPainel, esquecerDentro, guardarDentro, lerDentro, useDentro } from '@/lib/dentro'
 import { lerCores, variaveisDaClinica, type CoresDaClinica } from '@/lib/cores-dentro'
-import { lerNoMenu, type TelaNoMenu } from '@/lib/dentro-script'
+import { ehTelaNoMenu, lerNoMenu, type TelaNoMenu } from '@/lib/dentro-script'
+import type { Acesso } from '@/lib/basico'
 import type { MotivoDaTrava } from '@/lib/moldura'
 import { BotaoReabrir, FRASES } from '@/components/QuadroDoPainel'
 
@@ -24,7 +25,7 @@ const DESTINOS: Record<string, string> = {
     anamnese: '/anamnese', aplicativo: '/aplicativo', procedimentos: '/meus-procedimentos',
 }
 
-type Chegada = { sair: boolean; ficha: string | null; destino: string; clinica: number; nome: string; cores: CoresDaClinica | null; noMenu: TelaNoMenu[] }
+type Chegada = { sair: boolean; ficha: string | null; destino: string; clinica: number; nome: string; cores: CoresDaClinica | null; noMenu: TelaNoMenu[]; acesso: Acesso | null }
 type Motivo = MotivoDaTrava | 'erro' | 'ficha' | 'parada' | 'sem-conta'
 type Erro = { motivo: Motivo; frase: string }
 type Estado = { tipo: 'abrindo' } | { tipo: 'saindo' } | { tipo: 'perguntar'; conta: string | null } | ({ tipo: 'erro' } & Erro)
@@ -36,13 +37,16 @@ function lerDaBarra(): Chegada {
     const p = new URLSearchParams(window.location.hash.slice(1))
     window.history.replaceState(null, '', window.location.pathname + window.location.search)
     const ficha = p.get('maisonToken'), destino = p.get('destino') ?? ''
-    chegada = { sair: p.has('sair'), ficha, destino: Object.hasOwn(DESTINOS, destino) ? DESTINOS[destino] : '/dashboard', clinica: Number(p.get('clinica')) || 0, nome: '', cores: null, noMenu: [] }
+    chegada = { sair: p.has('sair'), ficha, destino: Object.hasOwn(DESTINOS, destino) ? DESTINOS[destino] : '/dashboard', clinica: Number(p.get('clinica')) || 0, nome: '', cores: null, noMenu: [], acesso: null }
     if (ficha) {
         // Só para a tela e para o carimbo; quem confere de verdade é o servidor, com a mesma ficha.
         try {
             const bytes = Uint8Array.from(atob(ficha.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
             const d = JSON.parse(new TextDecoder().decode(bytes))
-            chegada = { ...chegada, clinica: Number(d.clinica) || 0, nome: typeof d.nome === 'string' ? d.nome : '', cores: lerCores(d.cores), noMenu: lerNoMenu(d.noMenu) }
+            chegada = { ...chegada, clinica: Number(d.clinica) || 0, nome: typeof d.nome === 'string' ? d.nome : '', cores: lerCores(d.cores), noMenu: lerNoMenu(d.noMenu), acesso: d.acesso === 'basico' ? 'basico' : null }
+            // A tela da ficha vem assinada e vence o endereço. Sem nenhuma, quem só tem a agenda começa nela.
+            if (ehTelaNoMenu(d.tela)) chegada.destino = DESTINOS[d.tela]
+            else if (chegada.acesso) chegada.destino = destino === 'painel' ? '/trancada?de=painel' : DESTINOS[Object.hasOwn(DESTINOS, destino) ? destino : 'agenda']
         } catch (e) {
             console.warn('[entrar-maison] ficha ilegível; o servidor vai recusar', e)
         }
@@ -95,7 +99,7 @@ function entrar(c: Chegada): Promise<Erro | null> {
         if (erro) return erro
         if (lerDentro()) {
             try {
-                guardarDentro(c.clinica, c.cores, c.noMenu)
+                guardarDentro(c.clinica, c.cores, c.noMenu, c.acesso)
             } catch (e) {
                 console.error('[entrar-maison] sem sessionStorage o quadro não sabe em qual clínica mexe', e)
                 return NAO_GUARDOU

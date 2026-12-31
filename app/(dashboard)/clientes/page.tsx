@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import SomentePro from '@/components/SomentePro'
+import { AnamneseTrancada, CadastroDaCliente, useBasico } from '@/components/Basico'
 import { 
     Users, Search, Filter, ClipboardList, Stethoscope, 
     MessageSquare, Clock, ShieldCheck, User, Calendar, Plus, 
@@ -30,6 +31,7 @@ interface Contato {
     tags: string[]
     notas: string | null
     ultimoContato: string | null
+    createdAt?: string
     retornoData: string | null
     retornoMensagem: string | null
     retornoEnviado: boolean | null
@@ -69,6 +71,9 @@ interface ChatMessage {
 const ETAPAS = ['novo', 'agendado', 'realizado', 'cancelado', 'reagendado', 'noshow']
 
 export default function ClientesPage() {
+    // Só Agenda e Clientes (lib/basico.ts): sem IA, conversa nem anamnese; em troca, o cadastro é feito aqui.
+    const basico = useBasico()
+    const [cadastro, setCadastro] = useState<'nova' | 'esta' | null>(null)
     const [contatos, setContatos] = useState<Contato[]>([])
     const [modelos, setModelos] = useState<ModeloAnamnese[]>([])
     const [busca, setBusca] = useState('')
@@ -197,16 +202,18 @@ export default function ClientesPage() {
         }
     }
 
+    useEffect(() => { loadContatos() }, [etapaFiltro])
+
     // Load templates of anamnese
     useEffect(() => {
-        loadContatos()
+        if (basico !== false) return
         fetch('/api/anamnese')
             .then(r => r.json())
             .then(data => {
                 if (data.modelos) setModelos(data.modelos)
             })
             .catch(() => { })
-    }, [etapaFiltro])
+    }, [basico])
 
     // Delay busca search
     useEffect(() => {
@@ -890,7 +897,9 @@ export default function ClientesPage() {
                     Central de Clientes & CRM 👥
                 </h1>
                 <p className="text-xs text-secundario mt-1">
-                    Visualize fichas médicas, acompanhe linhas do tempo de procedimentos, assuma chats e gerencie a inteligência da IARA.
+                    {basico
+                        ? 'Cadastro, histórico, fotos e procedimentos das suas clientes.'
+                        : 'Visualize fichas médicas, acompanhe linhas do tempo de procedimentos, assuma chats e gerencie a inteligência da IARA.'}
                 </p>
             </div>
 
@@ -925,6 +934,11 @@ export default function ClientesPage() {
                                 ))}
                             </select>
                         </div>
+                        {basico && (
+                            <button type="button" data-nova-cliente onClick={() => setCadastro('nova')} className="btn-primary px-4 py-2 text-[11px] flex items-center gap-1.5 whitespace-nowrap">
+                                <Plus size={13} /> Nova cliente
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -966,7 +980,7 @@ export default function ClientesPage() {
                                     </div>
 
                                     {/* AI paused badge */}
-                                    {c.iaPausada && (
+                                    {!basico && c.iaPausada && (
                                         <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 text-amber-500 text-[9px] font-bold">
                                             <Pause size={8} /> IA Pausada
                                         </div>
@@ -974,9 +988,11 @@ export default function ClientesPage() {
                                 </div>
 
                                 <div className="flex justify-between items-center pt-3 border-t text-[10px]" style={{ borderColor: 'var(--border-subtle)' }}>
-                                    <span className="text-apagado">Último contato:</span>
+                                    <span className="text-apagado">{basico ? 'Cadastrada em:' : 'Último contato:'}</span>
                                     <span className="font-semibold text-principal dark:text-gray-300">
-                                        {c.ultimoContato ? new Date(c.ultimoContato).toLocaleDateString('pt-BR') : 'Sem dados'}
+                                        {basico
+                                            ? (c.createdAt ? new Date(c.createdAt).toLocaleDateString('pt-BR') : 'Sem dados')
+                                            : c.ultimoContato ? new Date(c.ultimoContato).toLocaleDateString('pt-BR') : 'Sem dados'}
                                     </span>
                                 </div>
                             </div>
@@ -1021,7 +1037,11 @@ export default function ClientesPage() {
                             <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end">
                                 
                                 {/* IA Paused Glowing Toggle */}
-                                <div 
+                                {basico ? (
+                                    <button type="button" data-corrigir-cadastro onClick={() => setCadastro('esta')} className="btn-secondary px-3 py-1.5 text-[10px] flex items-center gap-1.5">
+                                        <Edit size={12} /> Corrigir cadastro
+                                    </button>
+                                ) : <div 
                                     onClick={handleToggleIAPause}
                                     className={`px-3 py-1.5 rounded-2xl border flex items-center gap-3 cursor-pointer transition-all ${
                                         activeContato.iaPausada 
@@ -1044,7 +1064,7 @@ export default function ClientesPage() {
                                             <ToggleLeft size={22} className="text-green-500" />
                                         )}
                                     </button>
-                                </div>
+                                </div>}
 
                                 <button onClick={() => setActiveContato(null)} className="p-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/5 dark:hover:bg-white/10 text-gray-500 hover:text-gray-700 dark:text-gray-300 transition-all cursor-pointer">
                                     <X size={18} />
@@ -1060,7 +1080,7 @@ export default function ClientesPage() {
                                 { id: 'documentos', label: 'Documentos & Termos', icon: FileText },
                                 { id: 'chat', label: 'Chat WhatsApp', icon: MessageCircle },
                                 { id: 'financeiro', label: 'Financeiro & Pacotes', icon: ClipboardList }
-                            ].map(tab => {
+                            ].filter(tab => !basico || tab.id !== 'chat').map(tab => {
                                 const Icon = tab.icon
                                 const isActive = activeTab === tab.id
                                 return (
@@ -1408,6 +1428,7 @@ export default function ClientesPage() {
                                                 {!isNewMarcacao && !selectedMarcacao && (
                                                     <div className="space-y-4">
                                                         {/* Clinical summary */}
+                                                        {!basico && <>
                                                         <div className="p-4 rounded-3xl bg-forte/5 dark:bg-destaque/5 border border-dashed" style={{ borderColor: 'var(--border-hover)' }}>
                                                             <h4 className="font-bold text-principal dark:text-destaque-texto flex items-center gap-1.5 mb-2 text-[10px] uppercase tracking-wider">
                                                                 <Activity size={12} className="text-destaque-texto" /> Resumo Clínico Inteligente IARA
@@ -1424,6 +1445,7 @@ export default function ClientesPage() {
                                                             </p>
                                                             {erroIdioma && <p role="alert" className="text-[10px] text-red-500 mt-1">{erroIdioma}</p>}
                                                         </div>
+                                                        </>}
 
                                                         {/* Evolução clínica text */}
                                                         <div className="space-y-2 text-left">
@@ -1463,7 +1485,7 @@ export default function ClientesPage() {
                                                         </div>
 
                                                         {/* Generate Link */}
-                                                        <div className="space-y-2 text-left">
+                                                        {basico ? <AnamneseTrancada /> : <div className="space-y-2 text-left">
                                                             <h3 className="font-bold text-principal dark:text-white text-xs">Compartilhar Ficha de Anamnese</h3>
                                                             <div className="p-3 bg-gray-50 dark:bg-white/5 rounded-2xl border space-y-2" style={{ borderColor: 'var(--border-default)' }}>
                                                                 {modelos.length > 0 && <EscolhaDeIdioma valor={idiomaEnvio} onChange={setIdiomaEnvio} rotulo="Idioma do link" />}
@@ -1483,7 +1505,7 @@ export default function ClientesPage() {
                                                                     ))
                                                                 )}
                                                             </div>
-                                                        </div>
+                                                        </div>}
                                                     </div>
                                                 )}
                                             </div>
@@ -1651,7 +1673,7 @@ export default function ClientesPage() {
                                             </div>
 
                                             {/* Fichas de Anamnese Assinadas (Digital Terms) */}
-                                            <div className="space-y-3">
+                                            {basico ? <AnamneseTrancada /> : <div className="space-y-3">
                                                 <h3 className="font-bold text-principal dark:text-white text-xs flex items-center gap-1 text-left">
                                                     <FileCheck size={14} className="text-green-500" /> Fichas e Termos Jurídicos Assinados Digitalmente
                                                 </h3>
@@ -1683,7 +1705,7 @@ export default function ClientesPage() {
                                                         ))}
                                                     </div>
                                                 )}
-                                            </div>
+                                            </div>}
 
                                             {/* Comprovantes e Documentos Manuais */}
                                             <div className="space-y-3 pt-4 border-t dark:border-white/5">
@@ -2265,6 +2287,17 @@ export default function ClientesPage() {
             , document.body)}
 
             {/* MODALS */}
+            {cadastro && createPortal(
+                <CadastroDaCliente
+                    cliente={cadastro === 'esta' ? activeContato : null}
+                    onFechar={() => setCadastro(null)}
+                    onSalvo={mudou => {
+                        if (cadastro === 'esta') setActiveContato(a => (a ? { ...a, ...mudou } : a))
+                        setCadastro(null)
+                        loadContatos()
+                    }}
+                />
+            , document.body)}
             {showImageAnnotator && createPortal(
                 <ImageAnnotator 
                     onClose={() => setShowImageAnnotator(false)}

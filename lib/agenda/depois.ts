@@ -23,6 +23,7 @@ import { numeroBloqueado } from '@/lib/numeros-bloqueados'
 import { mesmoNumero, numeroParaWhatsapp, variantesDoNumero } from '@/lib/telefone'
 import { carregarAgenda } from './horarios'
 import { horaDosMinutos, minutosDaHora, somarDias } from './calculo'
+import { SO_AGENDA } from '@/lib/basico'
 import { alertas, paraClinica, paraPaciente, pedidoPerdido, type Acontecido } from './mensagens'
 import { acompanhar, anotar, type Falta } from './pendencias'
 
@@ -178,7 +179,7 @@ export async function detalhesDoAgendamento(ag: Agendamento) {
             select: {
                 id: true, evolutionInstance: true, evolutionApikey: true, whatsappClinica: true, whatsappDoutora: true, idioma: true, pais: true,
                 moeda: true, endereco: true, linkMaps: true, configuracoes: true, blacklist: true, cobrarParaAgendar: true, valorSinalPadrao: true,
-                linkPagamentoSinal: true, formasPagamento: true,
+                linkPagamentoSinal: true, formasPagamento: true, status: true,
             },
         }),
         prisma.profissional.findUnique({
@@ -204,6 +205,8 @@ export async function detalhesDoAgendamento(ag: Agendamento) {
 type Detalhes = Awaited<ReturnType<typeof detalhesDoAgendamento>>
 
 export async function podeMandar(d: Detalhes): Promise<boolean> {
+    // Conta só de agenda não manda mensagem, mesmo com um WhatsApp que ficou conectado de antes.
+    if (d.clinica.status === SO_AGENDA) return false
     const i = d.clinica.evolutionInstance
     // No número oficial a Meta decide se aceita (janela de 24 h); no comum, só se estiver conectado.
     return !!i && (ehInstanciaOficial(i) || await whatsappConectado(d.clinica.id, i))

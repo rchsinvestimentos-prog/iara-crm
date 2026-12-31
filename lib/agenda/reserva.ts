@@ -47,10 +47,10 @@ async function deFora(a: AgendaDaProfissional, porta: Porta, data: string): Prom
 }
 
 /** Até 3 horários perto do que ela pediu: no mesmo dia primeiro, depois nos seguintes. */
-export async function sugerir(a: AgendaDaProfissional, data: string, hora: string, duracao: number, ignorarIds?: string[]): Promise<Sugestao[]> {
+export async function sugerir(a: AgendaDaProfissional, data: string, hora: string, duracao: number, ignorarIds?: string[], soDaqui?: boolean): Promise<Sugestao[]> {
     const hoje = diaNoFuso(Date.now(), a.regras.fuso)
     const de = dataExiste(data) && data > hoje ? data : hoje
-    const { dias } = await livresNoPeriodo(a, de, 14, duracao, { ignorarIds })
+    const { dias } = await livresNoPeriodo(a, de, 14, duracao, { ignorarIds, soDaqui })
     const alvo = minutosDaHora(hora) ?? 9 * 60
     let faltam = 3
     const saida: Sugestao[] = []
@@ -94,6 +94,8 @@ interface NovoAgendamento {
     substitui?: string[]
     /** Só no painel: data no passado ou dia fechado volta pedindo confirmação. */
     perguntar?: boolean
+    /** Acesso básico: nem as sugestões leem o Google ou a Apple. */
+    soDaqui?: boolean
 }
 
 export async function marcar(n: NovoAgendamento): Promise<Aceite | Recusa> {
@@ -143,7 +145,7 @@ export async function marcar(n: NovoAgendamento): Promise<Aceite | Recusa> {
     })
 
     if ('motivo' in feito) {
-        return { ok: false, motivo: feito.motivo!, sugestoes: await sugerir(a, n.data, horario, duracao, substitui) }
+        return { ok: false, motivo: feito.motivo!, sugestoes: await sugerir(a, n.data, horario, duracao, substitui, n.soDaqui) }
     }
     return { ok: true, agendamento: feito.agendamento, repetido: feito.repetido, agendaDeForaFalhou: fora.falhou }
 }
@@ -156,6 +158,7 @@ interface NovoHorario {
     profissionalId?: string
     /** Só no painel: data no passado ou dia fechado volta pedindo confirmação. */
     perguntar?: boolean
+    soDaqui?: boolean
 }
 
 /** O que a clínica vê no cartão. Mudou qualquer um destes = é outra consulta para quem está com a tela aberta. */
@@ -212,6 +215,6 @@ export async function remarcar(
         if (outroDia) await esquecerLembretes(tx, atual.clinicaId, id)
         return { agendamento, antes: linha }
     })
-    if ('motivo' in feito) return { ok: false, motivo: feito.motivo!, sugestoes: feito.motivo === 'mudou' ? [] : await sugerir(a, novo.data, horario, duracao, [id]) }
+    if ('motivo' in feito) return { ok: false, motivo: feito.motivo!, sugestoes: feito.motivo === 'mudou' ? [] : await sugerir(a, novo.data, horario, duracao, [id], novo.soDaqui) }
     return { ok: true, agendamento: feito.agendamento, repetido: false, agendaDeForaFalhou: fora.falhou, antes: feito.antes }
 }

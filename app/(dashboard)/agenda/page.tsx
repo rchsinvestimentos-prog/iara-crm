@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Loader2, ChevronLeft, ChevronRight, Clock, Phone, Settings, CalendarDays, Link2, ExternalLink, CheckCircle2, XCircle, Plus, User, X, Filter, Pencil } from 'lucide-react'
+import { useBasico } from '@/components/Basico'
 import { useT } from '@/components/IdiomaProvider'
 import PendenciasDaAgenda from '@/components/PendenciasDaAgenda'
 import CampoFaixa from '@/components/CampoFaixa'
@@ -90,6 +91,7 @@ const diaDaChave = (chave: string) => { const [a, m, d] = chave.slice(0, 10).spl
 
 export default function AgendaPage() {
     const { t, locale } = useT()
+    const basico = useBasico()
     const [agendamentos, setAgendamentos] = useState<Agendamento[]>([])
     const [profissionais, setProfissionais] = useState<Profissional[]>([])
     const [loading, setLoading] = useState(true)
@@ -512,8 +514,8 @@ export default function AgendaPage() {
                 ))}
             </div>
 
-            {/* Google Calendar Status */}
-            <div className="rounded-2xl p-4 mb-6" style={cardStyle}>
+            {/* Google Calendar Status: a conexão é da IARA completa */}
+            {!basico && <div className="rounded-2xl p-4 mb-6" style={cardStyle}>
                 <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: googleConectado ? 'rgba(6,214,160,0.1)' : 'rgba(239,68,68,0.1)' }}>
                         <CalendarDays size={20} style={{ color: googleConectado ? '#06D6A0' : '#EF4444' }} />
@@ -549,7 +551,7 @@ export default function AgendaPage() {
                         </a>
                     )}
                 </div>
-            </div>
+            </div>}
 
             {/* Configurações da Agenda */}
             <div className="rounded-2xl overflow-hidden" style={cardStyle}>

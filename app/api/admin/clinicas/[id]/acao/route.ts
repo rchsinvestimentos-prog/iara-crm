@@ -4,7 +4,9 @@ import { authOptions, hashSenha, isAdmin } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { enviarEmailBoasVindas } from '@/lib/email'
 import { getPermissions } from '@/lib/permissions'
-import { nomeDoNivel, nivelToPlano, PLANOS, PACOTES, MAX_NIVEL, type PlanoKey } from '@/lib/planos'
+import { nomeDoNivel, nivelToPlano, PLANOS, PACOTES, MAX_NIVEL, PLANO_UNICO, PLANO_UNICO_CHAVE, type PlanoKey } from '@/lib/planos'
+import { SO_AGENDA } from '@/lib/basico'
+import { emailInventado } from '@/lib/conta-maison'
 
 function gerarSenhaAleatoria(len = 10): string {
     const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#'
@@ -141,12 +143,39 @@ export async function POST(
         }
 
         if (acao === 'bloquear') {
-            const novoStatus = clinica.status === 'ativo' ? 'inativo' : 'ativo'
+            // Sem crédito por mês é a conta só de agenda (lib/conta-maison.ts): desbloquear não pode ligar a IARA nela.
+            const novoStatus = ['ativo', SO_AGENDA].includes(clinica.status || '') ? 'inativo' : clinica.creditosMensais === 0 ? SO_AGENDA : 'ativo'
             await prisma.clinica.update({
                 where: { id: clinicaId },
                 data: { status: novoStatus }
             })
-            return NextResponse.json({ message: `Clínica ${novoStatus === 'ativo' ? 'desbloqueada' : 'bloqueada'} com sucesso!` })
+            return NextResponse.json({ message: `Clínica ${novoStatus === 'inativo' ? 'bloqueada' : 'desbloqueada'} com sucesso!${novoStatus === SO_AGENDA ? ' Ela volta só com Agenda e Clientes, sem a IARA.' : ''}` })
+        }
+
+        // A assinante da Maison que tinha só a agenda assinou a IARA: a mesma conta passa a valer inteira. Não mexe em
+        // cobrança nem manda mensagem: o WhatsApp quem conecta é ela, em Conexões.
+        if (acao === 'ativar-iara') {
+            if (clinica.status !== SO_AGENDA) return NextResponse.json({ error: 'Esta conta não é só de agenda.' }, { status: 400 })
+            await prisma.clinica.update({
+                where: { id: clinicaId },
+                data: {
+                    status: 'ativo', nivel: PLANO_UNICO.nivel, plano: PLANO_UNICO_CHAVE,
+                    creditosMensais: PLANO_UNICO.creditos, creditosDisponiveis: PLANO_UNICO.creditos,
+                    maxInstanciasWhatsapp: PLANO_UNICO.whatsapps, maxInstanciasInstagram: PLANO_UNICO.instagrams,
+                    proximaRenovacao: new Date(Date.now() + 30 * 24 * 3600 * 1000),
+                },
+            })
+            return NextResponse.json({ message: 'IARA ativada nesta conta. Ela começa a atender quando a clínica conectar o WhatsApp.' })
+        }
+
+        // O contrário: a IARA para de atender e de contar como cliente; agenda e clientes ficam.
+        if (acao === 'so-agenda') {
+            if (clinica.status !== 'ativo') return NextResponse.json({ error: 'Só uma conta ativa pode virar só agenda.' }, { status: 400 })
+            await prisma.clinica.update({
+                where: { id: clinicaId },
+                data: { status: SO_AGENDA, creditosMensais: 0, creditosDisponiveis: 0, proximaRenovacao: null },
+            })
+            return NextResponse.json({ message: 'Conta deixada só com Agenda e Clientes. A IARA parou de atender e nada foi apagado.' })
         }
 
         if (acao === 'testes') {
@@ -155,6 +184,9 @@ export async function POST(
         }
 
         if (acao === 'reenviar') {
+            if (emailInventado(clinica.email)) {
+                return NextResponse.json({ error: 'Esta conta nasceu pela Maison e não tem e-mail. Ela entra pelo painel da Maison.' }, { status: 400 })
+            }
             if (!clinica.email) {
                 return NextResponse.json({ error: 'Clínica não possui email cadastrado' }, { status: 400 })
             }

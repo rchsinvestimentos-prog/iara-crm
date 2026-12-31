@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { midiasPendentesDoContato } from '@/lib/triagem'
+import { contatoBasico, ehBasico } from '@/lib/basico'
 
 // GET /api/contatos/[id]/detalhes
 // Retorna os dados completos do contato, histórico de agendamentos e fichas preenchidas
@@ -41,8 +42,9 @@ export async function GET(
             orderBy: { data: 'desc' }
         })
 
-        // 3. Buscar fichas de anamnese respondidas
-        const fichas = await prisma.fichaPreenchida.findMany({
+        // 3. Buscar fichas de anamnese respondidas. No acesso básico a Anamnese é trancada: nem se há ficha a tela fica sabendo.
+        const basico = ehBasico(session)
+        const fichas = basico ? [] : await prisma.fichaPreenchida.findMany({
             where: { contatoId, clinicaId: cid },
             orderBy: { dataAssinatura: 'desc' }
         })
@@ -95,7 +97,7 @@ export async function GET(
         // enquanto houver foto sem decisão (lib/triagem.ts).
         let midiasTriagem: typeof midias = []
         let midiasTriagemIncompleta = false
-        try {
+        if (!basico) try {
             const pendentes = new Set((await midiasPendentesDoContato(cid, contato.id)).map(m => m.id))
             midiasTriagem = midias
                 .filter(m => pendentes.has(m.id))
@@ -111,12 +113,12 @@ export async function GET(
         timeline.sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
 
         return NextResponse.json({
-            contato,
+            contato: basico ? contatoBasico(contato) : contato,
             emTriagem,
             midiasTriagem,
             midiasTriagemIncompleta,
             timeline,
-            fichas,
+            ...(basico ? { anamneseTrancada: true } : { fichas }),
             agendamentos,
             midias,
             marcacoes

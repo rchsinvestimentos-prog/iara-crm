@@ -46,9 +46,11 @@ export default function AdminDashboard() {
     )
 
     const totalConversas = clinicas.reduce((a, c) => a + (c.total_conversas || 0), 0)
-    const criticas = clinicas.filter(c => c.pct_credito <= 20).length
+    // As contas só de agenda da Maison não são clientes da IARA: ficam na lista, fora dos números.
+    const daIara = clinicas.filter(c => c.status !== 'agenda')
+    const criticas = daIara.filter(c => c.pct_credito <= 20).length
     const planoCount: Record<number, number> = {}
-    clinicas.forEach(c => { planoCount[c.plano] = (planoCount[c.plano] || 0) + 1 })
+    daIara.forEach(c => { planoCount[c.plano] = (planoCount[c.plano] || 0) + 1 })
 
     if (error) {
         return (
@@ -74,7 +76,7 @@ export default function AdminDashboard() {
             {/* KPIs */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {[
-                    { label: 'Total Clínicas', valor: clinicas.length, icon: Users, color: '#D99773' },
+                    { label: 'Total Clínicas', valor: daIara.length, icon: Users, color: '#D99773' },
                     { label: 'Conversas Total', valor: totalConversas, icon: MessageSquare, color: '#8B5CF6' },
                     { label: 'Crédito Crítico', valor: criticas, icon: AlertTriangle, color: criticas > 0 ? '#EF4444' : '#06D6A0' },
                     { label: 'Ativas', valor: clinicas.filter(c => c.status === 'ativo').length, icon: Activity, color: '#06D6A0' },
@@ -132,8 +134,8 @@ export default function AdminDashboard() {
                                                 </span>
                                             </td>
                                             <td className="px-5 py-3">
-                                                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${c.status === 'ativo' ? 'bg-green-500/15 text-green-500' : 'bg-red-500/15 text-red-400'}`}>
-                                                    {c.status}
+                                                <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${c.status === 'ativo' ? 'bg-green-500/15 text-green-500' : c.status === 'agenda' ? 'bg-gray-500/15 text-gray-400' : 'bg-red-500/15 text-red-400'}`}>
+                                                    {c.status === 'agenda' ? 'só agenda' : c.status}
                                                 </span>
                                             </td>
                                             <td className="px-5 py-3">
@@ -163,7 +165,7 @@ export default function AdminDashboard() {
                     <div className="space-y-4">
                         {[1, 2, 3, 4].map(p => {
                             const count = planoCount[p] || 0
-                            const pct = clinicas.length > 0 ? Math.round((count / clinicas.length) * 100) : 0
+                            const pct = daIara.length > 0 ? Math.round((count / daIara.length) * 100) : 0
                             return (
                                 <div key={p}>
                                     <div className="flex items-center justify-between mb-1.5">

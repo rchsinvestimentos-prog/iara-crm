@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { criarContato } from '@/lib/contatos'
+import { contatoBasico, contatoQueChega, ehBasico, respostaBasica } from '@/lib/basico'
 
 // GET /api/contatos — Lista contatos com filtros
 export async function GET(request: NextRequest) {
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
             take: 500,
         })
 
-        return NextResponse.json({ contatos })
+        return NextResponse.json({ contatos: ehBasico(session) ? contatos.map(contatoBasico) : contatos })
     } catch (err) {
         console.error('Erro GET /api/contatos:', err)
         return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
@@ -46,8 +47,10 @@ export async function POST(request: NextRequest) {
         const clinicaId = await getClinicaId(session)
         if (!clinicaId) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
-        const r = await criarContato(prisma, clinicaId, await request.json())
-        return NextResponse.json(r.corpo, { status: r.status })
+        const corpo = await request.json()
+        const basico = ehBasico(session)
+        const r = await criarContato(prisma, clinicaId, basico ? contatoQueChega(corpo ?? {}) : corpo)
+        return NextResponse.json(basico ? respostaBasica(r.corpo) : r.corpo, { status: r.status })
     } catch (err) {
         console.error('Erro POST /api/contatos:', err)
         return NextResponse.json({ error: 'Erro interno' }, { status: 500 })

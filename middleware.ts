@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import type { NextRequest } from 'next/server'
 import { CABECALHO_DENTRO, CABECALHO_TRAVA, motivoDaTrava, quemPodeAbrir } from '@/lib/moldura'
+import { basicoPode, ehBasico, FRASE_BARRADO, telaTrancada } from '@/lib/basico'
 
 // Subdomínios do admin
 const ADMIN_HOSTS = ['adm.iara.click', 'admin.iara.click']
@@ -36,6 +37,8 @@ const PUBLICAS = [
     // A volta do Instagram cai no endereço principal, onde quem saiu do outro não tem sessão. Só ela: a rota confere
     // o state assinado e a sessão por conta própria (ver lib/enderecos.ts).
     '/api/instagram/callback',
+    // O servidor da Maison pede a conta só de agenda: sem sessão, com o pedido assinado (lib/conta-maison.ts).
+    '/api/maison/conta',
     '/api/setup-db'
 ]
 // Prefixo terminado em '/' abre a árvore inteira (é o caso de /a/ e
@@ -74,6 +77,29 @@ function travaDoQuadro(request: NextRequest, token: Sessao): NextResponse | null
     return null
 }
 
+/** Acesso básico: passa o que está na lista de lib/basico.ts; o resto, inclusive rota que ainda não existe, não. */
+function travaDoBasico(request: NextRequest, token: Sessao): NextResponse | null {
+    if (!ehBasico(token)) return null
+    const { pathname } = request.nextUrl
+    if (basicoPode(request.method, pathname)) return null
+    if (pathname === '/api' || pathname.startsWith('/api/') || !['GET', 'HEAD'].includes(request.method)) {
+        return NextResponse.json({ error: FRASE_BARRADO, motivo: 'basico' }, { status: 403 })
+    }
+    // O endereço do admin já recusa quem não é admin, com as regras dele (portas).
+    if (isAdminSubdomain(request.headers.get('host') || '')) return null
+    const para = new URL(telaTrancada(pathname), request.url)
+    // O link do e-mail de senha nova: a janela abre em qualquer tela, por este aviso no endereço.
+    if (request.nextUrl.searchParams.get('trocarSenha') === '1') para.searchParams.set('trocarSenha', '1')
+    return NextResponse.redirect(para)
+}
+
+// Estes endereços só passam por aqui por causa do acesso básico (ver o matcher). Para os outros é como se não passassem.
+const SO_PELO_BASICO = /^\/api\/auth(\/|$)|^\/api\/.*\.(svg|png|jpg|jpeg|gif|webp)$/
+const deCarona = (request: NextRequest) => {
+    const { pathname, searchParams } = request.nextUrl
+    return SO_PELO_BASICO.test(pathname) && !request.headers.has(CABECALHO_DENTRO) && !(pathname.startsWith('/api/auth') && searchParams.has('dentro'))
+}
+
 /** Só as telas da clínica (com sessão) e a porta de entrada abrem em quadro. O resto, nunca. */
 function abreEmQuadro(request: NextRequest, token: Sessao): boolean {
     const { pathname } = request.nextUrl
@@ -85,7 +111,8 @@ function abreEmQuadro(request: NextRequest, token: Sessao): boolean {
 
 export async function middleware(request: NextRequest) {
     const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
-    const resposta = travaDoQuadro(request, token) ?? portas(request, token)
+    if (deCarona(request) && !ehBasico(token)) return NextResponse.next()
+    const resposta = travaDoQuadro(request, token) ?? travaDoBasico(request, token) ?? (deCarona(request) ? NextResponse.next() : portas(request, token))
     const quem = abreEmQuadro(request, token) ? quemPodeAbrir() : "'none'"
     resposta.headers.set('Content-Security-Policy', `frame-ancestors ${quem}`)
     if (quem === "'none'") resposta.headers.set('X-Frame-Options', 'DENY')
@@ -106,7 +133,7 @@ function portas(request: NextRequest, token: Sessao): NextResponse {
     if (ehPublica || ehDoAplicativo) {
         if (pathname === '/login' && token) {
             // Admin logado no subdomain admin → vai pro /admin
-            const dest = isAdmin ? '/admin' : '/dashboard'
+            const dest = isAdmin ? '/admin' : ehBasico(token) ? '/agenda' : '/dashboard'
             return NextResponse.redirect(new URL(dest, request.url))
         }
         return NextResponse.next()
@@ -222,5 +249,9 @@ export const config = {
         // (/api/auth/foto-perfil, apagar /api/uploads/1/foto.jpg): é onde a clínica é conferida.
         { source: '/api/:path*', has: [{ type: 'header', key: 'x-iara-dentro' }] },
         { source: '/api/auth/:path*', has: [{ type: 'query', key: 'dentro' }] },
+        // O acesso básico é conferido em TODA rota de /api, também nas que a primeira regra pula por serem do login ou
+        // por terminarem como imagem. Quem não é básico sai na primeira linha do middleware, sem mudar nada.
+        '/api/auth/:path*',
+        '/api/(.*\\.(?:svg|png|jpg|jpeg|gif|webp))',
     ],
 }

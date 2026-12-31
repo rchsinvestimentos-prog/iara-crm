@@ -45,7 +45,8 @@ export async function GET() {
     // Métricas rápidas
     try {
         const [totalClinicas, clinicasAtivas] = await Promise.all([
-            prisma.clinica.count(),
+            // Sem as contas só de agenda da Maison (lib/basico.ts), que não são clientes da IARA.
+            prisma.clinica.count({ where: { OR: [{ status: null }, { status: { not: 'agenda' } }] } }),
             prisma.clinica.count({ where: { status: 'ativo' } }),
         ])
         checks.clinicas = { total: totalClinicas, ativas: clinicasAtivas }

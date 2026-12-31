@@ -10,10 +10,16 @@ import { avisarRespostaDaClinica, diaDo, espelharLaFora, trocarDeAgenda } from '
 import { anotar, quemE } from '@/lib/agenda/pendencias'
 import { impressao, marcar, remarcar, type Recusa } from '@/lib/agenda/reserva'
 import { numeroParaGravar } from '@/lib/telefone'
+import { ehBasico } from '@/lib/basico'
+import { contatoDoHorario } from '@/lib/contatos'
 
 const NAO_ESPELHOU = 'Salvei aqui, mas não consegui atualizar o Google/Apple Agenda. Confira por lá.'
 const FICOU_NA_ANTIGA = 'Salvei, mas o compromisso continua no Google/Apple Agenda da profissional anterior. Apague por lá.'
 const NAO_AVISOU = 'Salvei, mas não consegui avisar a paciente pelo WhatsApp. Avise você, por favor.'
+// No acesso básico (lib/basico.ts) a agenda não fala com o Google, a Apple nem o WhatsApp.
+const NAO_FOI_LA = 'Salvei aqui. O Google/Apple Agenda não acompanha neste plano: confira por lá.'
+const SEM_AVISO = 'Salvei. A paciente não foi avisada: avise você, por favor.'
+const SEM_FICHA = 'Marquei, mas não consegui abrir a ficha dela em Clientes. Cadastre por lá, por favor.'
 const BLOQUEADA = 'Salvei. Esta paciente está na sua lista de números bloqueados, então não mandei mensagem para ela.'
 const profissionalResumo = { select: { id: true, nome: true, especialidade: true } }
 const STATUS = ['pendente', 'confirmado', 'realizado', 'cancelado', 'reagendado', 'noshow']
@@ -104,9 +110,13 @@ export async function POST(request: Request) {
         const numero = numeroParaGravar(telefone)
         if (!numero) return NextResponse.json({ error: TELEFONE }, { status: 400 })
         if (duracaoErrada(duracao)) return NextResponse.json({ error: 'Confira a duração' }, { status: 400 })
-        const daqui = await prisma.profissional.findFirst({ where: { id: profissionalId, clinicaId }, select: { id: true } })
+        const daqui = await prisma.profissional.findFirst({
+            where: { id: profissionalId, clinicaId },
+            select: { id: true, googleCalendarToken: true, appleCalendarEmail: true, clinica: { select: { googleCalendarToken: true, appleCalendarEmail: true } } },
+        })
         if (!daqui) return NextResponse.json({ error: 'Profissional não encontrada' }, { status: 404 })
 
+        const basico = ehBasico(session)
         if (contatoId && !(await prisma.contato.findFirst({ where: { id: Number(contatoId), clinicaId }, select: { id: true } }))) {
             return NextResponse.json({ error: 'Contato não encontrado' }, { status: 404 })
         }
@@ -114,13 +124,17 @@ export async function POST(request: Request) {
         const r = await marcar({
             porta: 'painel', profissionalId, nomePaciente, telefone: numero, procedimento, data: String(data).slice(0, 10), horario,
             duracao: Number(duracao) || 30, valor: valor || null, observacao: observacao || null, contatoId: contatoId || null,
-            origem: 'painel', status: 'pendente', perguntar: confirmado !== true,
+            origem: 'painel', status: 'pendente', perguntar: confirmado !== true, soDaqui: basico,
         })
         if (!r.ok) return recusou(r)
-        const fora = r.repetido ? 'ok' : await espelharLaFora(r.agendamento)
+        // Sem a IARA ninguém cadastra a cliente sozinho: quem marca pela agenda já ganha a ficha em Clientes.
+        const ficha = !basico || r.agendamento.contatoId ? 'ok' : await contatoDoHorario(prisma, r.agendamento)
+        // Só quem já teve a IARA completa pode ter ligado o Google ou a Apple: sem o aviso, acharia que foi para lá.
+        const temOutraAgenda = [daqui, daqui.clinica].some(x => x.googleCalendarToken || x.appleCalendarEmail)
+        const fora = r.repetido || basico ? 'ok' : await espelharLaFora(r.agendamento)
         if (fora === 'falhou') await anotar(quemE(r.agendamento), ['naoGravei'])
         const agendamento = await prisma.agendamento.findUniqueOrThrow({ where: { id: r.agendamento.id }, include: { profissional: profissionalResumo } })
-        return NextResponse.json({ ...agendamento, ...(fora === 'falhou' ? { aviso: NAO_ESPELHOU } : {}) }, { status: 201 })
+        return NextResponse.json({ ...agendamento, ...(fora === 'falhou' ? { aviso: NAO_ESPELHOU } : ficha === 'falhou' ? { aviso: SEM_FICHA } : basico && temOutraAgenda ? { aviso: NAO_FOI_LA } : {}) }, { status: 201 })
     } catch (error) {
         console.error('Erro em POST /api/calendario:', error)
         return NextResponse.json({ error: 'Erro ao criar agendamento' }, { status: 500 })
@@ -136,6 +150,7 @@ export async function PATCH(request: Request) {
         if (!clinicaId) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
 
         const { id, status, data, horario, observacao, nomePaciente, telefone, procedimento, duracao, profissionalId, resposta, visto, confirmado } = await request.json()
+        const basico = ehBasico(session)
         if (!id) return NextResponse.json({ error: 'ID obrigatório' }, { status: 400 })
         if (status && !STATUS.includes(status)) return NextResponse.json({ error: 'Situação desconhecida' }, { status: 400 })
 
@@ -192,7 +207,7 @@ export async function PATCH(request: Request) {
         } else if (!NAO_OCUPA.includes(novoStatus) && (mudouHora || voltou)) {
             const r = await remarcar('painel', id, {
                 data: data ? String(data).slice(0, 10) : diaDo(existente), horario: horario || existente.horario, duracao: Number(duracao) || undefined,
-                profissionalId: outraProf ? profissionalId : undefined, perguntar: confirmado !== true,
+                profissionalId: outraProf ? profissionalId : undefined, perguntar: confirmado !== true, soDaqui: basico,
             }, outros, existente)
             if (!r.ok) return recusou(r)
             antes = r.antes || existente
@@ -205,7 +220,10 @@ export async function PATCH(request: Request) {
 
         const salvo = await prisma.agendamento.findUniqueOrThrow({ where: { id } })
         const avisos: string[] = []
-        if (mudouHora || voltou || nomePaciente || numero || procedimento || ['cancelado', 'reagendado'].includes(novoStatus)) {
+        const mudouLaFora = mudouHora || voltou || nomePaciente || numero || procedimento || ['cancelado', 'reagendado'].includes(novoStatus)
+        if (mudouLaFora && basico) {
+            if (antes.googleEventId) avisos.push(NAO_FOI_LA)
+        } else if (mudouLaFora) {
             // Já está gravado: erro no Google/Apple vira aviso, não "não consegui".
             const { fora, sobrou } = await (outraProf ? trocarDeAgenda(antes, salvo) : espelharLaFora(salvo).then(fora => ({ fora, sobrou: false })))
                 .catch(err => { console.error(`[Agenda] agendamento ${id} não chegou no Google/Apple:`, err); return { fora: 'falhou' as const, sobrou: false } })
@@ -214,7 +232,8 @@ export async function PATCH(request: Request) {
         }
         // Pedido que veio do aplicativo: a paciente está esperando a resposta da clínica.
         if (existente.origem === 'link_publico' && existente.status === 'pendente' && ['confirmado', 'cancelado'].includes(novoStatus)) {
-            const avisou = await avisarRespostaDaClinica(novoStatus === 'confirmado', salvo)
+            const avisou = basico ? 'nada' : await avisarRespostaDaClinica(novoStatus === 'confirmado', salvo)
+            if (basico) avisos.push(SEM_AVISO)
             if (avisou === 'bloqueada') avisos.push(BLOQUEADA)
             if (avisou === 'falhou') { avisos.push(NAO_AVISOU); await anotar(quemE(salvo), ['naoAvisei']) }
         }
@@ -239,7 +258,8 @@ export async function DELETE(request: Request) {
         const existente = await prisma.agendamento.findFirst({ where: { id, clinicaId } })
         if (!existente) return NextResponse.json({ error: 'Agendamento não encontrado' }, { status: 404 })
 
-        const fora = await espelharLaFora({ ...existente, status: 'cancelado' })
+        const basico = ehBasico(session)
+        const fora = basico ? (existente.googleEventId ? 'falhou' : 'ok') : await espelharLaFora({ ...existente, status: 'cancelado' })
         await prisma.agendamento.delete({ where: { id } })
         return NextResponse.json({ ok: true, ...(fora === 'falhou' ? { aviso: 'Apaguei daqui, mas o compromisso continua no Google/Apple Agenda. Apague por lá.' } : {}) })
     } catch (error) {

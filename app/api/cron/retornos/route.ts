@@ -16,6 +16,7 @@ import { prisma } from '@/lib/prisma'
 import { sendText } from '@/lib/engine/sender'
 import { idiomaDaPaciente } from '@/lib/engine/idioma'
 import { retornoCombinado } from '@/lib/mensagens-paciente'
+import { SO_AGENDA } from '@/lib/basico'
 
 const CRON_SECRET = process.env.CRON_SECRET || ''
 
@@ -39,6 +40,8 @@ export async function GET(req: NextRequest) {
             where: {
                 retornoData: { lte: agora },
                 retornoEnviado: false,
+                // Conta só de agenda não manda mensagem. Retorno sem clínica ou com status vazio segue como antes.
+                OR: [{ clinicaId: null }, { clinica: { status: null } }, { clinica: { status: { not: SO_AGENDA } } }],
             },
             select: {
                 id: true, nome: true, telefone: true, clinicaId: true, retornoMensagem: true,

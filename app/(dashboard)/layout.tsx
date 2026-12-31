@@ -6,7 +6,9 @@ import TermosModal from '@/components/TermosModal'
 import TrocarSenhaModal from '@/components/TrocarSenhaModal'
 import TesterPlanSwitcher from '@/components/TesterPlanSwitcher'
 import SimuladorFlutuante from '@/components/SimuladorFlutuante'
-import { AvisoDaAba, Janelinhas, TelaTravada } from '@/components/QuadroDoPainel'
+import { MenuBasico, useBasico } from '@/components/Basico'
+import { AvisoDaAba, Janelinhas, TelaTravada, TrocaDeTela } from '@/components/QuadroDoPainel'
+import { SO_AGENDA } from '@/lib/basico'
 import { avisarPainel, useConferirClinica, useDentro, useMotivoDaTrava } from '@/lib/dentro'
 import { SessionProvider, useSession } from 'next-auth/react'
 import { useState, useEffect, Suspense } from 'react'
@@ -16,11 +18,12 @@ import Link from 'next/link'
 // Fica dentro do IdiomaProvider; o layout em si está fora dele.
 function RodapePainel() {
     const { t } = useT()
+    const basico = useBasico()
     return (
         <footer className="mt-8 pt-4 text-center" style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.06))' }}>
-            <p className="text-[10px]" style={{ color: 'var(--text-muted, var(--text-secondary))' }}>
+            {!basico && <p className="text-[10px]" style={{ color: 'var(--text-muted, var(--text-secondary))' }}>
                 {t('A IARA é uma Inteligência Artificial. Ela pode cometer erros. Todas as conversas são armazenadas para fins de segurança e qualidade.')}
-            </p>
+            </p>}
             <p className="text-[9px] mt-1 space-x-2" style={{ color: 'var(--text-muted, var(--text-primary))' }}>
                 <Link href="/termos" className="hover:underline">{t('Termos de Uso')}</Link>
                 <span>·</span>
@@ -39,11 +42,51 @@ function TermosDaClinica({ onAceito }: { onAceito: () => void }) {
     return <TermosModal tipo="termos_uso" onAceito={onAceito} />
 }
 
+/** O menu e o miolo. No acesso básico o menu da IARA vira uma faixa curta no alto, também fora do quadro. */
+function Moldura({ children }: { children: React.ReactNode }) {
+    const dentro = useDentro()
+    const basico = useBasico()
+    const faixa = !!dentro || !!basico
+    return (
+        <div data-pele="maison" className={`flex min-h-screen${faixa ? ' flex-col' : ''}`}>
+            <div className="noise-overlay" />
+            {basico ? <MenuBasico /> : <Sidebar />}
+            <main className={`
+                    flex-1 
+                    ${faixa ? 'pt-4 px-4 pb-6 lg:pt-6 lg:px-8 lg:pb-8' : 'pt-[70px] px-4 pb-6 lg:pt-8 lg:px-8 lg:pb-8 lg:ml-[260px]'}
+                    transition-all duration-300 relative z-10
+                    w-full min-w-0
+                    flex flex-col
+                `}>
+                <div className="flex-1">{children}</div>
+                <RodapePainel />
+            </main>
+        </div>
+    )
+}
+
+/** Entrou completa, mas ninguém ligou a conta ainda (admin, "Ativar a IARA"): sem isto ela conecta o WhatsApp e nada responde. */
+function IaraDesligada() {
+    const { t } = useT()
+    if (useBasico()) return null
+    return (
+        <p data-iara-desligada role="status" className="mb-4 rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}>
+            {t('A IARA desta conta ainda não foi ligada: ela não responde as pacientes. Fale com quem cuida do seu painel.')}
+        </p>
+    )
+}
+
+/** O que só existe na IARA completa. */
+function SoCompleto({ children }: { children: React.ReactNode }) {
+    return useBasico() ? null : <>{children}</>
+}
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname()
     const [showTermos, setShowTermos] = useState(false)
     const [loading, setLoading] = useState(true)
     const [nomeClinica, setNomeClinica] = useState('')
+    const [semRobo, setSemRobo] = useState(false)
     const isLegalPage = ['/termos', '/privacidade'].includes(pathname || '')
     // Dentro do quadro de um painel (lib/dentro.ts); aberta direto, os três ficam vazios.
     const dentro = useDentro()
@@ -58,6 +101,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 if (data?.id && !data?.aceite_termos && !data?.aceiteTermos) {
                     setShowTermos(true)
                 }
+                setSemRobo(data?.status === SO_AGENDA)
                 setNomeClinica(data?.nome_clinica || data?.nomeClinica || '')
             })
             .catch(() => { })
@@ -71,21 +115,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return (
         <SessionProvider>
         <IdiomaProvider>
-            {dentro ? <Janelinhas /> : <AvisoDaAba />}
-            <div data-pele="maison" className={`flex min-h-screen${dentro ? ' flex-col' : ''}`}>
-                <div className="noise-overlay" />
-                <Sidebar />
-                <main className={`
-                    flex-1 
-                    ${dentro ? 'pt-4 px-4 pb-6 lg:pt-6 lg:px-8 lg:pb-8' : 'pt-[70px] px-4 pb-6 lg:pt-8 lg:px-8 lg:pb-8 lg:ml-[260px]'}
-                    transition-all duration-300 relative z-10
-                    w-full min-w-0
-                    flex flex-col
-                `}>
-                    <div className="flex-1">{children}</div>
-                    <RodapePainel />
-                </main>
-            </div>
+            {dentro ? <><Janelinhas /><Suspense fallback={null}><TrocaDeTela /></Suspense></> : <AvisoDaAba />}
+            <Moldura>{semRobo && <IaraDesligada />}{children}</Moldura>
 
             {/* Modal de aceite — NÃO aparece em /termos e /privacidade */}
             {!loading && showTermos && !isLegalPage && (
@@ -96,11 +127,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Suspense fallback={null}>
                 <TrocarSenhaModal />
             </Suspense>
+            <SoCompleto>
             <TesterPlanSwitcher />
 
             {/* Testar a IARA de qualquer tela — fora das páginas legais, que
                 são abertas e não têm clínica logada por trás. */}
             {!isLegalPage && <SimuladorFlutuante />}
+            </SoCompleto>
         </IdiomaProvider>
         </SessionProvider>
     )

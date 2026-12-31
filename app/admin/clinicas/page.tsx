@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
-import { Building2, Search, Plus, Loader2, X, Eye, Copy, Check, Mail, MoreHorizontal, KeyRound, Ban, Settings, Trash2, LogIn, CreditCard, ArrowUpDown, RefreshCw, Sparkles } from 'lucide-react'
+import { Bot, Building2, CalendarDays, Search, Plus, Loader2, X, Eye, Copy, Check, Mail, MoreHorizontal, KeyRound, Ban, Settings, Trash2, LogIn, CreditCard, ArrowUpDown, RefreshCw, Sparkles } from 'lucide-react'
 import { nomeDoNivel, nivelToPlano, PACOTES, PLANO_UNICO } from '@/lib/planos'
 
 interface Clinica {
@@ -46,6 +46,7 @@ const statusCor: Record<string, string> = {
     ativo: 'bg-green-500/15 text-green-400',
     inativo: 'bg-red-500/15 text-red-400',
     trial: 'bg-blue-500/15 text-blue-400',
+    agenda: 'bg-gray-500/15 text-gray-400',
 }
 
 export default function AdminClinicas() {
@@ -140,6 +141,8 @@ export default function AdminClinicas() {
 
     async function executarAcao(id: number, acao: string) {
         if (acao === 'bloquear' && !confirm('Deseja realmente alterar o status (Bloquear/Desbloquear) desta clínica?')) return
+        if (acao === 'ativar-iara' && !confirm('Ativar a IARA nesta conta? Ela passa a contar como cliente ativa, com os créditos do plano. Isto não cobra nada nem conecta o WhatsApp.')) return
+        if (acao === 'so-agenda' && !confirm('Deixar esta conta só com Agenda e Clientes? A IARA para de atender os pacientes dela na hora e os créditos vão a zero. Nada é apagado, e uma cobrança que exista em outro lugar NÃO é cancelada aqui.')) return
         if (acao === 'reenviar' && !confirm('Deseja gerar uma NOVA SENHA e reenviar por email+whatsapp para o cliente?')) return
         if (acao === 'excluir' && !confirm('⚠️ ATENÇÃO: Isso vai EXCLUIR permanentemente a clínica, todos os dados e a instância na Evolution API. Tem certeza?')) return
         if (acao === 'refresh' && !confirm('Deseja realmente limpar o cache de respostas e forçar o reload do prompt/configs desta clínica?')) return
@@ -343,7 +346,7 @@ export default function AdminClinicas() {
                                         </td>
                                         <td className="px-5 py-3.5">
                                             <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${statusCor[c.status] || 'bg-gray-500/15 text-gray-400'}`}>
-                                                {c.status}
+                                                {c.status === 'agenda' ? 'só agenda' : c.status}
                                             </span>
                                         </td>
                                         <td className="px-5 py-3.5">
@@ -401,6 +404,8 @@ export default function AdminClinicas() {
                                                     <div className="h-px bg-white/5 my-1" />
                                                     <button onClick={() => { setMenuAberto(null); executarAcao(c.id, 'reenviar') }} className="w-full text-left px-4 py-2.5 text-xs hover:bg-white/5 text-gray-300 flex items-center gap-2 transition-colors"><KeyRound size={14} className="text-[#D99773]" /> Reenviar Acesso</button>
                                                     <button onClick={() => { setMenuAberto(null); executarAcao(c.id, 'bloquear') }} className="w-full text-left px-4 py-2.5 text-xs hover:bg-white/5 text-gray-300 flex items-center gap-2 transition-colors"><Ban size={14} className="text-yellow-400" /> Bloquear/Desbloquear</button>
+                                                    {c.status === 'agenda' && <button onClick={() => { setMenuAberto(null); executarAcao(c.id, 'ativar-iara') }} className="w-full text-left px-4 py-2.5 text-xs hover:bg-white/5 text-gray-300 flex items-center gap-2 transition-colors"><Bot size={14} className="text-green-400" /> Ativar a IARA</button>}
+                                                    {c.status === 'ativo' && <button onClick={() => { setMenuAberto(null); executarAcao(c.id, 'so-agenda') }} className="w-full text-left px-4 py-2.5 text-xs hover:bg-white/5 text-gray-300 flex items-center gap-2 transition-colors"><CalendarDays size={14} className="text-gray-400" /> Deixar só a agenda</button>}
                                                     <button onClick={() => { setMenuAberto(null); executarAcao(c.id, 'testes') }} className="w-full text-left px-4 py-2.5 text-xs hover:bg-white/5 text-gray-300 flex items-center gap-2 transition-colors"><Settings size={14} className="text-blue-400" /> Rodar Testes API</button>
                                                     <button onClick={() => { setMenuAberto(null); executarAcao(c.id, 'refresh') }} className="w-full text-left px-4 py-2.5 text-xs hover:bg-white/5 text-gray-300 flex items-center gap-2 transition-colors"><RefreshCw size={14} className="text-cyan-400" /> Refresh Clínica</button>
                                                     <div className="h-px bg-white/5 my-1" />

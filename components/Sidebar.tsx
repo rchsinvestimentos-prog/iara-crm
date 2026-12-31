@@ -102,6 +102,8 @@ export default function Sidebar() {
 
   // Buscar lista de clínicas do usuário
   useEffect(() => {
+    // No quadro de quem só tem a agenda este menu existe por um instante, até a página saber disso.
+    if (window.__iaraDentro?.acesso === 'basico') return
     fetch('/api/clinicas')
       .then(r => r.json())
       .then(data => {

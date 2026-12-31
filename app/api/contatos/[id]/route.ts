@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { editarContato } from '@/lib/contatos'
+import { contatoQueChega, ehBasico, respostaBasica } from '@/lib/basico'
 
 // PATCH /api/contatos/[id] — Editar contato
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -12,8 +13,10 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         const clinicaId = await getClinicaId(session)
         if (!clinicaId) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
-        const r = await editarContato(prisma, clinicaId, parseInt(params.id), await request.json())
-        return NextResponse.json(r.corpo, { status: r.status })
+        const corpo = await request.json()
+        const basico = ehBasico(session)
+        const r = await editarContato(prisma, clinicaId, parseInt(params.id), basico ? contatoQueChega(corpo ?? {}) : corpo)
+        return NextResponse.json(basico ? respostaBasica(r.corpo) : r.corpo, { status: r.status })
     } catch (err) {
         console.error('Erro PATCH /api/contatos/[id]:', err)
         return NextResponse.json({ error: 'Erro interno' }, { status: 500 })

@@ -1,8 +1,23 @@
-// Traduções do que só aparece dentro do quadro de um painel: components/QuadroDoPainel.tsx, components/Sidebar.tsx e
-// app/entrar-maison/page.tsx.
+// Traduções do que só aparece dentro do quadro de um painel (components/QuadroDoPainel.tsx, components/Sidebar.tsx,
+// app/entrar-maison/page.tsx) e do acesso básico (components/Basico.tsx, app/(dashboard)/trancada e os avisos da agenda).
 import type { Dicionario } from '@/components/IdiomaProvider'
 
 export const es: Dicionario = {
+    'Menu': 'Menú',
+    'A IARA desta conta ainda não foi ligada: ela não responde as pacientes. Fale com quem cuida do seu painel.': 'IARA todavía no está activada en esta cuenta: no responde a las pacientes. Habla con quien cuida tu panel.',
+    'A Anamnese faz parte da IARA e do Plano Max.': 'La Anamnesis forma parte de IARA y del Plan Max.',
+    'Isto faz parte da IARA e do Plano Max.': 'Esto forma parte de IARA y del Plan Max.',
+    'Ir para a Agenda': 'Ir a la Agenda',
+    'Nova cliente': 'Nueva clienta',
+    'Corrigir cadastro': 'Corregir datos',
+    'WhatsApp com DDD': 'WhatsApp con prefijo',
+    'Data de nascimento': 'Fecha de nacimiento',
+    'Preencha o nome e o WhatsApp.': 'Completa el nombre y el WhatsApp.',
+    'Este número já é de {nome}. Procure por ela na lista.': 'Este número ya es de {nome}. Búscala en la lista.',
+    'Não consegui salvar agora. Tente de novo.': 'No pude guardar ahora. Inténtalo de nuevo.',
+    'Salvei aqui. O Google/Apple Agenda não acompanha neste plano: confira por lá.': 'Guardado aquí. Google/Apple Calendar no se actualiza en este plan: revísalo allí.',
+    'Salvei. A paciente não foi avisada: avise você, por favor.': 'Guardado. La paciente no fue avisada: avísale tú, por favor.',
+    'Marquei, mas não consegui abrir a ficha dela em Clientes. Cadastre por lá, por favor.': 'Cita creada, pero no pude crear su ficha en Clientes. Regístrala allí, por favor.',
     'Seções da IARA': 'Secciones de IARA',
     'Ver todas as seções': 'Ver todas las secciones',
     'Abra a IARA de novo': 'Abre IARA de nuevo',
@@ -35,6 +50,21 @@ export const es: Dicionario = {
 }
 
 export const en: Dicionario = {
+    'Menu': 'Menu',
+    'A IARA desta conta ainda não foi ligada: ela não responde as pacientes. Fale com quem cuida do seu painel.': 'IARA is not turned on for this account yet: it does not reply to patients. Talk to whoever manages your dashboard.',
+    'A Anamnese faz parte da IARA e do Plano Max.': 'The Medical History Form is part of IARA and the Max Plan.',
+    'Isto faz parte da IARA e do Plano Max.': 'This is part of IARA and the Max Plan.',
+    'Ir para a Agenda': 'Go to the Calendar',
+    'Nova cliente': 'New client',
+    'Corrigir cadastro': 'Edit details',
+    'WhatsApp com DDD': 'WhatsApp with area code',
+    'Data de nascimento': 'Date of birth',
+    'Preencha o nome e o WhatsApp.': 'Fill in the name and WhatsApp.',
+    'Este número já é de {nome}. Procure por ela na lista.': 'This number already belongs to {nome}. Look for her in the list.',
+    'Não consegui salvar agora. Tente de novo.': 'Could not save right now. Try again.',
+    'Salvei aqui. O Google/Apple Agenda não acompanha neste plano: confira por lá.': 'Saved here. Google/Apple Calendar does not update on this plan: check it there.',
+    'Salvei. A paciente não foi avisada: avise você, por favor.': 'Saved. The patient was not notified: please let her know yourself.',
+    'Marquei, mas não consegui abrir a ficha dela em Clientes. Cadastre por lá, por favor.': 'Booked, but I could not create her record in Clients. Please add her there.',
     'Seções da IARA': 'IARA sections',
     'Ver todas as seções': 'See all sections',
     'Abra a IARA de novo': 'Open IARA again',

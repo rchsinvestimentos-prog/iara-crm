@@ -7,6 +7,7 @@ import { horarioQueNaoEntendi } from '@/lib/agenda/calculo'
 import { notificarMudancaConfig } from '@/lib/notificacao'
 import { z } from 'zod'
 import { juntarTraducoes } from '@/lib/traducoes'
+import { clinicaBasica, ehBasico, horariosDaClinica } from '@/lib/basico'
 
 // Validation schema — aceita todos os campos editáveis
 const UpdateClinicaSchema = z.object({
@@ -98,7 +99,7 @@ export async function GET() {
 
         const { senha, ...safe } = clinica
         const userType = (session?.user as any)?.userType || 'clinica'
-        return NextResponse.json({ ...safe, userType })
+        return NextResponse.json({ ...(ehBasico(session) ? clinicaBasica(safe) : safe), userType })
     } catch (err) {
         console.error('[GET /api/clinica] Erro:', err)
         return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
@@ -115,7 +116,10 @@ export async function PUT(request: Request) {
             return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
         }
 
-        const body = await request.json()
+        const recebido = await request.json()
+        const basico = ehBasico(session)
+        // No acesso básico a tela Agenda grava o horário de atendimento, e só ele.
+        const body = basico ? horariosDaClinica(recebido ?? {}) : recebido
         const { traducoes, ...validated } = UpdateClinicaSchema.parse(body)
 
         // Buscar dados atuais para comparar depois
@@ -216,7 +220,7 @@ export async function PUT(request: Request) {
         }
 
         const { senha, ...safe } = updated
-        return NextResponse.json(safe)
+        return NextResponse.json(basico ? clinicaBasica(safe) : safe)
     } catch (err) {
         if (err instanceof z.ZodError) {
             return NextResponse.json({ error: 'Dados inválidos', details: err.issues }, { status: 400 })

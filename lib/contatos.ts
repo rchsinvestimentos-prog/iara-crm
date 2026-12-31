@@ -5,7 +5,7 @@
 // existia trocava o nome da ficha antiga sem avisar. Agora quem está na tela
 // decide: usar a ficha que já existe ou corrigir o nome dela.
 
-import type { Contato, Prisma, PrismaClient } from '@prisma/client'
+import type { Agendamento, Contato, Prisma, PrismaClient } from '@prisma/client'
 import { linguaEscolhida } from './lingua'
 import { mesmoNumero, variantesDoNumero } from './telefone'
 
@@ -82,6 +82,26 @@ export async function criarContato(db: Banco, clinicaId: number, body: Record<st
         const outra = repetido(err) ? await fichaDoTelefone(db, clinicaId, telefone) : null
         if (outra) return jaExiste(outra)
         throw err
+    }
+}
+
+/**
+ * Liga o horário à ficha da paciente, criando a ficha se o número ainda não tem uma. O horário já está gravado: se isto
+ * falhar, ele fica, e quem chamou avisa na tela.
+ */
+export async function contatoDoHorario(db: Pick<PrismaClient, 'contato' | 'agendamento'>, ag: Agendamento): Promise<'ok' | 'falhou'> {
+    try {
+        let ficha = await fichaDoTelefone(db, ag.clinicaId, ag.telefone)
+        if (!ficha) {
+            const r = await criarContato(db, ag.clinicaId, { nome: ag.nomePaciente, telefone: ag.telefone })
+            ficha = (r.corpo.contato ?? r.corpo.existente ?? null) as Contato | null
+        }
+        if (!ficha) throw new Error('a ficha não foi criada')
+        await db.agendamento.updateMany({ where: { id: ag.id, clinicaId: ag.clinicaId }, data: { contatoId: ficha.id } })
+        return 'ok'
+    } catch (err) {
+        console.error(`[Contatos] agendamento ${ag.id} ficou sem ficha:`, err)
+        return 'falhou'
     }
 }
 

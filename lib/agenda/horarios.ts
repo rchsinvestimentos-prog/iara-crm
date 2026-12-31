@@ -157,9 +157,12 @@ export async function tudoOcupado(a: AgendaDaProfissional, de: string, ate: stri
 /** Horários para a paciente escolher, dia por dia. */
 export async function livresNoPeriodo(
     a: AgendaDaProfissional, de: string, dias: number, duracao: number,
-    { ignorarIds, agora = Date.now() }: { ignorarIds?: string[]; agora?: number } = {},
+    { ignorarIds, agora = Date.now(), soDaqui }: { ignorarIds?: string[]; agora?: number; /** não lê o Google nem a Apple */ soDaqui?: boolean } = {},
 ): Promise<{ dias: { data: string; horarios: string[] }[]; agendaDeForaFalhou: boolean }> {
-    const { ocupacoes, falhou } = await tudoOcupado(a, de, somarDias(de, dias - 1), ignorarIds)
+    const ate = somarDias(de, dias - 1)
+    const { ocupacoes, falhou } = soDaqui
+        ? { ocupacoes: await ocupacoesInternas(prisma, a, de, ate, ignorarIds), falhou: false }
+        : await tudoOcupado(a, de, ate, ignorarIds)
     return {
         agendaDeForaFalhou: falhou,
         dias: Array.from({ length: dias }, (_, i) => {
