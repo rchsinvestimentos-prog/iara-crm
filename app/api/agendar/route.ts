@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { lerDiasFechados } from '@/lib/agenda/calculo'
 
 // GET /api/agendar?slug=dra-maria — Dados públicos do profissional
 export async function GET(request: Request) {
@@ -51,6 +52,7 @@ export async function GET(request: Request) {
             horarioDomingo: true,
             almocoDomingo: true,
             intervaloAtendimento: true,
+            configuracoes: true,
           }
         },
         procedimentos: {
@@ -102,6 +104,7 @@ export async function GET(request: Request) {
       atendeDomingo: profissional.atendeDomingo ?? clinica.atendeDomingo ?? false,
       horarioDomingo: profissional.horarioDomingo || clinica.horarioDomingo || '',
       almocoDomingo: profissional.almocoDomingo || clinica.almocoDomingo || '',
+      diasFechados: lerDiasFechados(clinica.configuracoes),
       intervalo: profissional.intervaloAtendimento || clinica.intervaloAtendimento || 15,
     }
 

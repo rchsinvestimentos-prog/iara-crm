@@ -1,12 +1,12 @@
 // Provas do idioma por paciente que não precisam de banco.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { limparTraducoes, marcaDoTexto, opcaoNaLingua, perguntaNaLingua, linguaEscolhida, linkNaLingua, naLingua } from '../../lib/lingua'
+import { limparTraducoes, marcaDoTexto, opcaoNaLingua, PERGUNTA_PRONTA, perguntaNaLingua, linguaEscolhida, linkNaLingua, naLingua } from '../../lib/lingua'
 import { idiomaDaMensagem } from '../../lib/engine/idioma'
 import { buildSystemPromptPartes } from '../../lib/engine/ai-engine'
 import { CONVITE, conviteAutomatico, conviteDaAnamnese, preencherConvite } from '../../lib/anamnese-convite'
 import { oQueSePerdeu } from '../../lib/traduzir'
-import { manterProtegidas } from '../../lib/chaves-protegidas'
+import { semProtegidas } from '../../lib/chaves-protegidas'
 import { criarContato, editarContato } from '../../lib/contatos'
 
 const CLINICA = {
@@ -51,7 +51,7 @@ test('traduções: só línguas, campos e textos conhecidos', () => {
     for (const x of [null, 'x', [], 3]) assert.deepEqual(limparTraducoes(x, ['nome']), {})
 })
 test('salvar a voz ou outra tela não apaga as traduções', () => {
-    const novo = manterProtegidas({ voz: 1 }, CLINICA.configuracoes) as any
+    const novo = { ...CLINICA.configuracoes, ...semProtegidas({ voz: 1, traducoes: {} }) } as any
     assert.equal(novo.traducoes.clinica.es.fraseDespedida, '¡Un beso, hasta pronto!'); assert.equal(novo.voz, 1)
 })
 test('link leva a língua uma vez só, e Automático não leva', () => {
@@ -118,4 +118,10 @@ test('anamnese: pergunta e opções trocadas depois da tradução aparecem no or
     assert.equal(perguntaNaLingua(mudou, 'es'), 'Tem alergia?'); assert.equal(opcaoNaLingua(mudou, 'es', 'Seca'), 'Seca')
     assert.equal(opcaoNaLingua({ ...ok, opcoes: ['Oleosa', 'Seca'] }, 'es', 'Seca'), 'Seca')
     assert.equal(opcaoNaLingua({ ...ok, traducoes: { es: { opcoes: ['Una'] } } }, 'es', 'Oleosa'), 'Oleosa')
+})
+test('pergunta pronta segue o idioma escolhido; a que a clínica escreveu, não', () => {
+    for (const label of Object.values(PERGUNTA_PRONTA)) for (const l of ['pt', 'es', 'en'] as const) assert.equal(perguntaNaLingua({ label }, l), PERGUNTA_PRONTA[l])
+    assert.equal(perguntaNaLingua({ label: PERGUNTA_PRONTA.pt }, null), PERGUNTA_PRONTA.pt)
+    assert.equal(perguntaNaLingua({ label: 'Você fuma?' }, 'es'), 'Você fuma?')
+    assert.equal(perguntaNaLingua({ label: PERGUNTA_PRONTA.pt, traducoes: { es: { label: '¿Alergias?' } } } as any, 'es'), '¿Alergias?', 'a tradução da clínica vale mais')
 })

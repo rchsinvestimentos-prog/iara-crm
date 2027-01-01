@@ -147,7 +147,7 @@ export default function ConexoesPage() {
         if (!ok && !erro) return;
         if (ok) {
             const usuario = p.get('ig_username');
-            setIgAviso({ ok: true, texto: usuario ? t('Instagram @{usuario} conectado! A IARA já responde as DMs.', { usuario }) : t('Instagram conectado! A IARA já responde as DMs.') });
+            setIgAviso({ ok: true, texto: usuario ? t('Instagram @{usuario} conectado! A IARA já responde as mensagens.', { usuario }) : t('Instagram conectado! A IARA já responde as mensagens.') });
         } else {
             const motivos: Record<string, string> = {
                 cancelled: 'A conexão foi cancelada no Facebook.',
@@ -509,7 +509,7 @@ export default function ConexoesPage() {
                     }}>💬</div>
                     <div style={{ flex: 1 }}>
                         <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--text-primary)' }}>WhatsApp</h2>
-                        <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
+                        <p style={{ margin: '2px 0 0', fontSize: 14, color: 'var(--text-muted)' }}>
                             {whatsappsConectados.length > 0
                                 ? t(whatsappsConectados.length > 1 ? '{n} números conectados' : '{n} número conectado', { n: whatsappsConectados.length })
                                 : temWhatsApp ? t('Nenhum número conectado') : t('Conecte seu número para a IARA atender')
@@ -552,7 +552,7 @@ export default function ConexoesPage() {
                                         {inst.status_conexao === 'conectado' ? getNomeAmigavel(inst) : inst.nome_instancia}
                                     </span>
                                 </div>
-                                <div style={{ fontSize: 12, color: status.color, fontWeight: 500, marginTop: 3, marginLeft: 22 }}>
+                                <div style={{ fontSize: 14, color: status.color, fontWeight: 500, marginTop: 3, marginLeft: 22 }}>
                                     {t(status.label)}
                                     {inst.status_conexao === 'conectado' && inst.numero_whatsapp && (
                                         <span style={{ color: 'var(--text-muted)', fontWeight: 400, marginLeft: 8 }}>
@@ -579,7 +579,7 @@ export default function ConexoesPage() {
                                         style={{
                                             background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)',
                                             borderRadius: 10, padding: '8px 14px', cursor: 'pointer',
-                                            fontSize: 12, color: 'var(--aviso-vermelho)', fontWeight: 500,
+                                            fontSize: 14, color: 'var(--aviso-vermelho)', fontWeight: 500,
                                             opacity: isDesconectando ? 0.5 : 1,
                                         }}
                                         title={t('Desconectar WhatsApp')}
@@ -593,7 +593,7 @@ export default function ConexoesPage() {
                                     style={{
                                         background: 'none', border: '1px solid rgba(220,50,50,0.15)',
                                         borderRadius: 10, padding: '8px 14px', cursor: 'pointer',
-                                        fontSize: 13, color: 'var(--text-muted)',
+                                        fontSize: 14, color: 'var(--text-muted)',
                                         opacity: isDesconectando ? 0.5 : 1,
                                     }}
                                     title={t('Desconectar canal')}
@@ -641,12 +641,12 @@ export default function ConexoesPage() {
                                 </h2>
                                 <span style={{
                                     background: 'var(--bg-subtle)', color: 'var(--text-secondary)',
-                                    fontSize: 11, fontWeight: 700, letterSpacing: '0.06em',
+                                    fontSize: 14, fontWeight: 700, letterSpacing: '0.06em',
                                     padding: '3px 9px', borderRadius: 999, textTransform: 'uppercase' as const,
                                     whiteSpace: 'nowrap' as const
                                 }}>{t('Em breve')}</span>
                             </div>
-                            <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
+                            <p style={{ margin: '2px 0 0', fontSize: 14, color: 'var(--text-muted)' }}>
                                 {t('Conexão direta com a Meta, com selo de empresa verificada')}
                             </p>
                         </div>
@@ -663,15 +663,17 @@ export default function ConexoesPage() {
                         ].map(([icone, texto]) => (
                             <div key={texto} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                                 <span style={{ fontSize: 15, flexShrink: 0 }}>{icone}</span>
-                                <span style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>{t(texto)}</span>
+                                <span style={{ fontSize: 14, color: 'var(--text-secondary)' }}>{t(texto)}</span>
                             </div>
                         ))}
                     </div>
 
                     <p style={{
-                        margin: '16px 0 0', fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5
+                        margin: '16px 0 0', fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.5
                     }}>
-                        {t('Estamos em processo de aprovação junto à Meta. Você não precisa fazer nada agora — sua conexão atual continua funcionando normalmente, e avisaremos assim que puder migrar.')}
+                        {t(whatsappsConectados.length
+                            ? 'Estamos em processo de aprovação junto à Meta. Você não precisa fazer nada agora — sua conexão atual continua funcionando normalmente, e avisaremos assim que puder migrar.'
+                            : 'Estamos em processo de aprovação junto à Meta. Avisaremos assim que abrir. Para a IARA atender agora, conecte o seu número no WhatsApp aqui em cima.')}
                     </p>
                 </div>
             } />
@@ -680,12 +682,12 @@ export default function ConexoesPage() {
             <UpgradeOverlay
                 planoAtual={plano}
                 planoMinimo={2}
-                nomeFeature={t('Instagram DM com IA')}
-                descricao={t('A IARA responde DMs do Instagram automaticamente, 24/7. Faça upgrade para o plano Pro!')}
+                nomeFeature={t('Mensagens do Instagram com IA')}
+                descricao={t('A IARA responde as mensagens do Instagram automaticamente, 24/7. Faça upgrade para o plano Pro!')}
                 beneficios={[
-                    t('Respostas automáticas no Instagram DM'),
+                    t('Respostas automáticas nas mensagens do Instagram'),
                     t('Atendimento 24/7 também pelo Instagram'),
-                    t('A IARA agenda consultas pelo DM'),
+                    t('A IARA agenda consultas pelas mensagens'),
                     t('Até 3 profissionais na equipe'),
                     t('12 vozes ultra realistas'),
                 ]}
@@ -708,18 +710,18 @@ export default function ConexoesPage() {
                             {!instagramLiberado && (
                                 <span style={{
                                     background: 'var(--bg-subtle)', color: 'var(--text-secondary)',
-                                    fontSize: 11, fontWeight: 700, letterSpacing: '0.06em',
+                                    fontSize: 14, fontWeight: 700, letterSpacing: '0.06em',
                                     padding: '3px 9px', borderRadius: 999,
                                     textTransform: 'uppercase' as const, whiteSpace: 'nowrap' as const
                                 }}>{t('Em breve')}</span>
                             )}
                         </div>
-                        <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
+                        <p style={{ margin: '2px 0 0', fontSize: 14, color: 'var(--text-muted)' }}>
                             {!instagramLiberado
-                                ? t('A IARA vai responder as DMs automaticamente')
+                                ? t('A IARA vai responder as mensagens automaticamente')
                                 : temInstagram
                                     ? t(instagrams.length > 1 ? '{n} contas conectadas' : '{n} conta conectada', { n: instagrams.length })
-                                    : t('Conecte para a IARA responder DMs')
+                                    : t('Conecte para a IARA responder as mensagens')
                             }
                         </p>
                     </div>
@@ -741,7 +743,7 @@ export default function ConexoesPage() {
 
                 {igAviso && (
                     <div style={{
-                        margin: '0 0 12px', padding: '10px 14px', borderRadius: 12, fontSize: 13,
+                        margin: '0 0 12px', padding: '10px 14px', borderRadius: 12, fontSize: 14,
                         background: igAviso.ok ? '#f0fdf4' : '#fef2f2',
                         border: `1px solid ${igAviso.ok ? '#bbf7d0' : '#fecaca'}`,
                         color: igAviso.ok ? '#166534' : '#b91c1c'
@@ -764,7 +766,7 @@ export default function ConexoesPage() {
                                     <span style={{ fontSize: 14 }}>{status.icon}</span>
                                     <span style={{ fontWeight: 600, fontSize: 15, color: 'var(--text-primary)' }}>{getNomeAmigavel(inst)}</span>
                                 </div>
-                                <div style={{ fontSize: 12, color: status.color, fontWeight: 500, marginTop: 3, marginLeft: 22 }}>
+                                <div style={{ fontSize: 14, color: status.color, fontWeight: 500, marginTop: 3, marginLeft: 22 }}>
                                     {t(status.label)}
                                 </div>
                             </div>
@@ -790,7 +792,7 @@ export default function ConexoesPage() {
                                     style={{
                                         background: 'linear-gradient(135deg, #E1306C, #833AB4)',
                                         color: '#fff', border: 'none', borderRadius: 12,
-                                        padding: '10px 20px', cursor: 'pointer', fontWeight: 600, fontSize: 13,
+                                        padding: '10px 20px', cursor: 'pointer', fontWeight: 600, fontSize: 14,
                                         whiteSpace: 'nowrap' as const
                                     }}
                                 >📲 {t('Conectar')}</button>
@@ -800,7 +802,7 @@ export default function ConexoesPage() {
                                 style={{
                                     background: 'none', border: '1px solid rgba(220,50,50,0.15)',
                                     borderRadius: 10, padding: '8px 14px', cursor: 'pointer',
-                                    fontSize: 13, color: 'var(--text-muted)'
+                                    fontSize: 14, color: 'var(--text-muted)'
                                 }}
                                 title={t('Desconectar canal')}
                             >🔌</button>
@@ -818,7 +820,7 @@ export default function ConexoesPage() {
             }}>
                 {agendaAviso && (
                     <div role="status" style={{
-                        margin: '0 0 14px', padding: '10px 14px', borderRadius: 12, fontSize: 13,
+                        margin: '0 0 14px', padding: '10px 14px', borderRadius: 12, fontSize: 14,
                         background: agendaAviso.ok ? '#f0fdf4' : '#fef2f2',
                         border: `1px solid ${agendaAviso.ok ? '#bbf7d0' : '#fecaca'}`,
                         color: agendaAviso.ok ? '#166534' : '#b91c1c'
@@ -838,7 +840,7 @@ export default function ConexoesPage() {
                             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Google Agenda')}</h2>
                             {calendarConnected && <span style={{ fontSize: 14 }}>{agenda?.funcionando === false ? '🟠' : '🟢'}</span>}
                         </div>
-                        <p style={{ margin: '2px 0 0', fontSize: 13, color: agenda && !agenda.funcionando && calendarConnected ? '#b45309' : 'var(--text-muted)' }}>
+                        <p style={{ margin: '2px 0 0', fontSize: 14, color: agenda && !agenda.funcionando && calendarConnected ? '#b45309' : 'var(--text-muted)' }}>
                             {!calendarConnected
                                 ? t('Conecte para a IARA agendar consultas na sua agenda')
                                 : agenda === null
@@ -849,7 +851,7 @@ export default function ConexoesPage() {
                             }
                         </p>
                         {agenda && !agenda.funcionando && agenda.problemas.length > 1 && (
-                            <ul style={{ margin: '6px 0 0 16px', padding: 0, fontSize: 12.5, color: '#b45309' }}>
+                            <ul style={{ margin: '6px 0 0 16px', padding: 0, fontSize: 14, color: '#b45309' }}>
                                 {agenda.problemas.slice(1).map(p => <li key={p}>{p}</li>)}
                             </ul>
                         )}
@@ -926,7 +928,7 @@ export default function ConexoesPage() {
                             <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--text-primary)' }}>Apple Calendar</h2>
                             {appleCalendarConnected && <span style={{ fontSize: 14 }}>🟢</span>}
                         </div>
-                        <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
+                        <p style={{ margin: '2px 0 0', fontSize: 14, color: 'var(--text-muted)' }}>
                             {appleCalendarConnected
                                 ? t('Conectada — IARA agenda no Apple Calendar automaticamente')
                                 : t('Alternativa ao Google Agenda para quem usa iPhone/Mac')
@@ -979,7 +981,7 @@ export default function ConexoesPage() {
                     }}>👥</div>
                     <div style={{ flex: 1 }}>
                         <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--text-primary)' }}>{t('Google Contatos')}</h2>
-                        <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
+                        <p style={{ margin: '2px 0 0', fontSize: 14, color: 'var(--text-muted)' }}>
                             {t('Importe contatos do Google para o CRM')}
                         </p>
                     </div>
@@ -1003,7 +1005,7 @@ export default function ConexoesPage() {
                 <p style={{ margin: 0, fontSize: 14, color: 'var(--text-primary)', fontWeight: 600, marginBottom: 6 }}>
                     💡 {t('Dica')}
                 </p>
-                <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                     {t('Para conectar o WhatsApp, basta escanear o QR Code com seu celular — como no WhatsApp Web. A IARA vai começar a atender automaticamente assim que conectar!')}
                 </p>
             </div>
@@ -1037,10 +1039,10 @@ export default function ConexoesPage() {
                             background: 'rgba(255,149,0,0.06)', borderRadius: 14, padding: '14px 18px',
                             marginBottom: 20, border: '1px solid rgba(255,149,0,0.15)',
                         }}>
-                            <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--aviso-amarelo)', marginBottom: 8 }}>
+                            <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--aviso-amarelo)', marginBottom: 8 }}>
                                 📋 {t('Como gerar a Senha de App:')}
                             </p>
-                            <ol style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.8 }}>
+                            <ol style={{ margin: 0, paddingLeft: 18, fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.8 }}>
                                 <li>{t('Acesse')} <a href="https://appleid.apple.com/account/manage" target="_blank" rel="noopener" style={{ color: '#0066CC', fontWeight: 600 }}>appleid.apple.com</a></li>
                                 <li>{t('Faça login com seu Apple ID')}</li>
                                 <li>{t('Vá em')} <strong>{t('Segurança')}</strong> → <strong>{t('Senhas de App')}</strong></li>
@@ -1058,7 +1060,7 @@ export default function ConexoesPage() {
                                 <p style={{ fontSize: 16, fontWeight: 600, color: 'var(--aviso-verde)', margin: '0 0 8px' }}>
                                     {t('Apple Calendar conectado!')}
                                 </p>
-                                <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>
+                                <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: 0 }}>
                                     {t('A IARA agora vai sincronizar agendamentos com o seu Apple Calendar.')}
                                 </p>
                                 <button
@@ -1074,7 +1076,7 @@ export default function ConexoesPage() {
                             <>
                                 {/* Form */}
                                 <div style={{ marginBottom: 14 }}>
-                                    <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
+                                    <label style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
                                         {t('Apple ID (email)')}
                                     </label>
                                     <input
@@ -1090,7 +1092,7 @@ export default function ConexoesPage() {
                                     />
                                 </div>
                                 <div style={{ marginBottom: 20 }}>
-                                    <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
+                                    <label style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
                                         {t('Senha de App (gerada acima)')}
                                     </label>
                                     <input
@@ -1112,7 +1114,7 @@ export default function ConexoesPage() {
                                         borderRadius: 10, marginBottom: 16,
                                         border: '1px solid rgba(239,68,68,0.15)',
                                     }}>
-                                        <p style={{ margin: 0, fontSize: 13, color: 'var(--aviso-vermelho)', fontWeight: 500 }}>
+                                        <p style={{ margin: 0, fontSize: 14, color: 'var(--aviso-vermelho)', fontWeight: 500 }}>
                                             ❌ {t(appleModal.error)}
                                         </p>
                                     </div>
@@ -1253,7 +1255,7 @@ export default function ConexoesPage() {
                                 marginBottom: 16,
                                 border: '1px solid rgba(37,211,102,0.15)',
                             }}>
-                                <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>{t('Código de pareamento:')}</p>
+                                <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>{t('Código de pareamento:')}</p>
                                 <p style={{ margin: '4px 0 0', fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: 4 }}>
                                     {qrModal.pairingCode}
                                 </p>
@@ -1271,7 +1273,7 @@ export default function ConexoesPage() {
                                     background: '#25D366',
                                     animation: 'pulse 1.5s ease-in-out infinite',
                                 }} />
-                                <p style={{ margin: 0, fontSize: 13, color: '#25D366', fontWeight: 500 }}>
+                                <p style={{ margin: 0, fontSize: 14, color: '#25D366', fontWeight: 500 }}>
                                     {t('Aguardando leitura do QR Code... ({s}s)', { s: qrModal.elapsed })}
                                 </p>
                                 <style>{`@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }`}</style>
@@ -1286,7 +1288,7 @@ export default function ConexoesPage() {
                                 marginBottom: 16,
                                 border: '1px solid rgba(234,179,8,0.2)',
                             }}>
-                                <p style={{ margin: 0, fontSize: 13, color: 'var(--aviso-amarelo)', fontWeight: 500 }}>
+                                <p style={{ margin: 0, fontSize: 14, color: 'var(--aviso-amarelo)', fontWeight: 500 }}>
                                     ⚠️ {t('QR Code pode ter expirado.')}
                                 </p>
                             </div>

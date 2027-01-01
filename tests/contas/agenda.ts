@@ -121,16 +121,39 @@ test('a busca do mês traz as semanas das pontas inteiras', () => {
     assert.deepEqual(c.periodoDoMes('2026-12-28'), { de: '2026-11-29', ate: '2027-01-02' })
     assert.deepEqual(c.periodoDoMes('2026-02-10'), { de: '2026-02-01', ate: '2026-02-28' }) // começa no domingo e acaba no sábado
 })
-test('dia fechado, folga e passado pedem confirmação; fora do expediente não', () => {
-    const p = (data: string, hora: string, r: any = {}) => c.pedeConfirmacao({ ...base, ...r }, data, hora, antes)
-    assert.equal(p(SEG, '10:00'), null); assert.equal(p(SEG, '20:00'), null)
-    assert.equal(p('2027-01-17', '10:00'), 'fechado') // domingo
-    assert.equal(p('2027-01-04', '10:00'), 'passado')
-    assert.equal(p(SEG, '10:00', { antecedencia: 10080 }), null)
+test('o que pede confirmação da clínica: passado, dia fechado, folga, fora do expediente e almoço, com a duração contada', () => {
+    const p = (data: string, hora: string, min = 60, r: any = {}) => c.pedeConfirmacao({ ...base, ...r }, data, hora, min, antes)
+    assert.deepEqual(p(SEG, '10:00'), []); assert.deepEqual(p(SEG, '20:00'), ['fora_expediente'])
+    const h = '17:00' // fecha às 18:00
+    assert.deepEqual(p(SEG, h, 60), [], 'acaba na hora de fechar'); assert.deepEqual(p(SEG, h, 120), ['fora_expediente'], 'passa da hora de fechar')
+    assert.deepEqual(p(SEG, '11:00', 120), ['almoco']); assert.deepEqual(p(SEG, '11:00', 60), [])
+    assert.deepEqual(p('2027-01-17', '10:00'), ['fechado']) // domingo
+    assert.ok(p('2027-01-04', '10:00').includes('passado'))
+    assert.deepEqual(p(SEG, '10:00', 60, { antecedencia: 10080 }), [])
+    assert.equal(c.duracaoCurta(90), '1 h 30 min')
 })
 test('telefone: grava com o código do país e recusa o que não existe', () => {
     assert.equal(numeroParaGravar('(41) 99999-1234'), '5541999991234')
     assert.equal(numeroParaGravar('+55 41 99999-1234'), '5541999991234')
     assert.equal(numeroParaGravar('+34 612 345 678'), '34612345678')
     for (const t of ['', null, '123', '99999-1234', '00 99999-1234', 'maria', '+55 123', '612345678', '41 99999-1234 x']) assert.equal(numeroParaGravar(t), null, String(t))
+})
+
+test('dia de semana fechado (terça a sábado): todos os que calculam horário respeitam; quem nunca mexeu abre de segunda a sexta', async () => {
+    const { proximaAbertura, checkBusinessHours } = await import('../../lib/engine/pipeline'), { horarioDeHoje, momentoDoPonto } = await import('../../lib/engine/horarios'), { montarHorarios } = await import('../../lib/engine/calendar')
+    const casa: any = { timezone: SP, horarioSemana: '09:00 às 18:00', atendeSabado: true, horarioSabado: '09:00 às 14:00', atendeDomingo: false, horarioDomingo: null, configuracoes: { diasFechados: [1] } }, todos = { ...casa, configuracoes: {} }
+    const regras = (c2: any): c.RegrasDaAgenda => ({ ...base, ...c.comoAtende({} as any, c2), intervalo: 0 }), TER = '2027-01-12', SAB = '2027-01-16'
+    // A conta única: link da cliente, aplicativo, agenda e a IARA quando oferece ou marca.
+    assert.deepEqual(livres({ regras: regras(casa) }), []); assert.ok(livres({ regras: regras(casa), data: TER }).length); assert.equal(livres({ regras: regras(casa), data: SAB }).at(-1), '13:00'); assert.ok(livres({ regras: regras(todos) }).length)
+    assert.equal(motivo('10:00', { regras: regras(casa) }), 'fechado'); assert.deepEqual(c.pedeConfirmacao(regras(casa), SEG, '10:00', 60, antes), ['fechado']); assert.deepEqual(c.janelasLivres({ regras: regras(casa), ocupacoes: [], data: SEG, agora: antes }), [])
+    assert.deepEqual(c.comoAtende({ horarioSemana: '10:00 às 12:00' } as any, casa).diasFechados, [1], 'a profissional com horário próprio também não atende com a casa fechada')
+    // Os que não passam por ela: o turno da IARA, o "estamos fechados" e o texto que ela lê.
+    test.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-11T13:00:00Z') }) // segunda, 10h em São Paulo
+    try {
+        assert.equal(horarioDeHoje(casa).atende, false); assert.equal(horarioDeHoje(todos).atende, true); assert.equal(momentoDoPonto(casa), null)
+        assert.equal(checkBusinessHours(casa).aberto, false); assert.equal(checkBusinessHours(todos).aberto, true); assert.deepEqual(proximaAbertura(casa, new Date('2027-01-11T10:00:00')), { texto: '09:00', horas: 23 }, 'volta na terça'); assert.match(proximaAbertura({ ...casa, configuracoes: { diasFechados: [1, 2] } }, new Date('2027-01-11T10:00:00')).texto, /quarta/)
+        assert.match(montarHorarios(casa), /^Ter, Qua, Qui, Sex: 09:00 às 18:00 \| Seg: Não atende \| Sáb: 09:00/); assert.match(montarHorarios(todos), /^Seg-Sex: /)
+    } finally { test.mock.timers.reset() }
+    for (const lixo of [null, [], 'x', { diasFechados: 'x' }, { diasFechados: [0, 6, 9, '1', null] }]) assert.deepEqual(c.lerDiasFechados(lixo), [], JSON.stringify(lixo))
+    assert.equal(c.faltaNoHorario(c.comoAtende({} as any, { ...casa, horarioSemana: null, configuracoes: { diasFechados: [1, 2, 3, 4, 5] } })), null, 'só sábado: a semana vazia não é falta')
 })

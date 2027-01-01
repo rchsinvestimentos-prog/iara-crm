@@ -93,6 +93,10 @@ const TEXTOS: [string, string, string][] = [
     ['A câmera parou. Toque em tentar de novo.', 'La cámara se ha parado. Pulsa intentar de nuevo.', 'The camera stopped. Tap try again.'],
     ['Não conseguimos abrir essa foto. Tire outra.', 'No hemos podido abrir esa foto. Haz otra.', 'We could not open that photo. Please take another one.'],
 
+    // Prévia da clínica
+    ['Prévia: é assim que a cliente vê. Nada do que você preencher aqui é gravado.', 'Vista previa: así la ve la clienta. Nada de lo que rellenes aquí se guarda.', 'Preview: this is what the client sees. Nothing you fill in here is saved.'],
+    ['Esta é só a prévia: nada foi enviado.', 'Esto es solo la vista previa: no se ha enviado nada.', 'This is only the preview: nothing was sent.'],
+
     // Respostas das rotas
     ['Sua ficha já foi assinada e a clínica já recebeu. Se precisar mudar algo, peça um link novo.', 'Tu ficha ya está firmada y la clínica ya la tiene. Si necesitas cambiar algo, pide un enlace nuevo.', 'Your form is already signed and the clinic has it. If you need to change something, ask for a new link.'],
     ['Este link não é válido.', 'Este enlace no es válido.', 'This link is not valid.'],

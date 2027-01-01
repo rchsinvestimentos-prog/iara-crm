@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { depoisDaPaciente, diaDo, detalhesDoAgendamento } from '@/lib/agenda/depois'
+import { duracaoParaMudar } from '@/lib/aplicativo'
 import { remarcar } from '@/lib/agenda/reserva'
 import { dataExiste } from '@/lib/agenda/calculo'
 import { idiomaDaLingua, linguaEscolhida } from '@/lib/lingua'
@@ -27,7 +28,7 @@ export async function PUT(req: Request) {
         // Pendente sem sinal a pagar é pedido antigo que ela ainda não respondeu: também não está confirmado.
         const emAnalise = c.cfg.aprovar || (c.ag.status === 'pendente' && !(await detalhesDoAgendamento(c.ag)).sinal)
         const status = emAnalise ? 'pendente' : c.ag.status
-        const r = await remarcar('pagina', c.ag.id, { data, horario }, { status, updatedAt: new Date() }, c.ag)
+        const r = await remarcar('pagina', c.ag.id, { data, horario, duracao: await duracaoParaMudar(c.ag.clinicaId, c.ag) }, { status, updatedAt: new Date() }, c.ag)
         if (!r.ok) return recusaHttp(r, idioma)
 
         depoisDaResposta('Alterar', () => depoisDaPaciente(emAnalise ? 'mudou_pedido' : 'mudou', r.agendamento, { antes, lingua, naoLeuAgendaDeFora: r.agendaDeForaFalhou }))

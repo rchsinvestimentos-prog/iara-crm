@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { linkDe } from '@/lib/aplicativo-painel'
 
 // GET /api/onboarding — Retorna status real de cada etapa do onboarding
 export async function GET() {
@@ -25,6 +26,7 @@ export async function GET() {
                 tomAtendimento: true,
                 humor: true,
                 horarioSemana: true,
+                configuracoes: true,
             },
         })
 
@@ -93,8 +95,18 @@ export async function GET() {
             // tabela pode não existir
         }
 
+        // O link em que a cliente marca. Falhou a leitura: vale como falta, e o botão abre a janela que lê de novo.
+        const comLink = await prisma.profissional.findMany({ where: { clinicaId, ativo: true, noAplicativo: true }, select: { linkConfig: true, linkAgendamento: true } })
+            .then(l => l.some(p => !!linkDe(p)), err => { console.error(`[Início] link da clínica ${clinicaId} não lido:`, err); return false })
+
+        const feitoPorEla = (clinica.configuracoes as Record<string, unknown> | null)?.dadosPelaClinica === true
         return NextResponse.json({
+            // Já veio preenchido de outro lugar: a tela pede para conferir, e não risca como se ela tivesse feito.
             dados: etapa1,
+            horarios: !!clinica.horarioSemana,
+            servicos: temProcedimentos,
+            link: comLink,
+            conferir: etapa1 && !feitoPorEla,
             secretaria: etapa2,
             conexoes: etapa3,
             contatos: etapa4contatos,

@@ -1,23 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { paisProvavel } from '@/lib/fuso-do-pais'
 import { prisma } from '@/lib/prisma'
-import { configDoAplicativo, corDoAplicativo, fazEsteProcedimento, guardarConfigAplicativo, lerConfigAplicativo } from '@/lib/aplicativo'
+import { configDoAplicativo, corDoAplicativo, fazEsteProcedimento, guardarConfigAplicativo, lerConfigAplicativo, lerFuncionalidades, valorDoSinal } from '@/lib/aplicativo'
 import { MAX_LEGENDA, normalizarTrabalhos } from '@/lib/aplicativo-trabalhos'
-import { comoLink, donaDaClinica, linkDe } from '@/lib/aplicativo-painel'
+import { comoLink, donaDaClinica, euMesmaAtendo, linkDe, nomeDeQuemAtende } from '@/lib/aplicativo-painel'
 import { traducoesDe } from '@/lib/lingua'
 import { juntarTraducoes } from '@/lib/traducoes'
-import { diaNoFuso, fusoValido } from '@/lib/agenda/calculo'
+import { ficaVazio } from '@/lib/acompanhamento'
+import { comoAtende, diaNoFuso, faltaNoHorario, fusoValido } from '@/lib/agenda/calculo'
 
 // Controle do aplicativo da paciente. Única rota que grava os campos
 // noAplicativo, experiencia, atendimento, cuidadosAntes e trabalhos.
-
-/** null = o texto guardado não abre: melhor recusar do que gravar por cima. */
-function lerFuncionalidades(bruto: string | null): Record<string, unknown> | null {
-    if (!bruto) return {}
-    try {
-        const f = JSON.parse(bruto)
-        return f && typeof f === 'object' && !Array.isArray(f) ? f : null
-    } catch { return null }
-}
 
 export async function GET() {
     try {
@@ -26,12 +19,12 @@ export async function GET() {
         const { clinicaId } = quem
         const c = await prisma.clinica.findUnique({
             where: { id: clinicaId },
-            select: { nomeClinica: true, idioma: true, moeda: true, endereco: true, whatsappClinica: true, configuracoes: true, funcionalidades: true, timezone: true, antecedenciaMinima: true, evolutionInstance: true },
+            select: { nome: true, nomeClinica: true, idioma: true, moeda: true, endereco: true, pais: true, linkMaps: true, whatsappClinica: true, configuracoes: true, funcionalidades: true, nivel: true, timezone: true, antecedenciaMinima: true, cobrarParaAgendar: true, valorSinalPadrao: true, evolutionInstance: true, horarioSemana: true, atendeSabado: true, horarioSabado: true, atendeDomingo: true, horarioDomingo: true },
         })
         if (!c) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
         const hoje = new Date(`${diaNoFuso(Date.now(), fusoValido(c.timezone))}T00:00:00Z`)
         const daquiAFrente = { clinicaId, origem: 'link_publico', data: { gte: hoje } }
-        const [profs, procs, pedidos, marcados] = await Promise.all([
+        const [profs, procs, pedidos, marcados, doAcompanhamento] = await Promise.all([
             prisma.profissional.findMany({ where: { clinicaId, ativo: true }, orderBy: [{ isDono: 'desc' }, { ordem: 'asc' }, { createdAt: 'asc' }] }),
             prisma.procedimento.findMany({ where: { clinicaId, OR: [{ ativo: true }, { ativo: null }] }, orderBy: { createdAt: 'asc' } }),
             prisma.agendamento.findMany({
@@ -39,19 +32,26 @@ export async function GET() {
                 select: { id: true, nomePaciente: true, procedimento: true, data: true, horario: true, profissional: { select: { nome: true } } },
             }),
             prisma.agendamento.count({ where: { ...daquiAFrente, status: 'confirmado' } }),
+            prisma.followUpConfig.findFirst({ where: { clinicaId, tipo: 'lembrete_dia' }, select: { tipo: true, ativo: true, diasDelay: true, horasDelay: true, mensagem: true } }),
         ])
         const f = lerFuncionalidades(c.funcionalidades)
+        const { mensagem: textoDele = '', ...lembreteDele } = doAcompanhamento ?? {}
         return NextResponse.json({
-            config: configDoAplicativo(c.configuracoes), idiomaClinica: c.idioma, moeda: c.moeda, temEndereco: !!c.endereco, whatsappClinica: c.whatsappClinica || '',
+            quemAtende: nomeDeQuemAtende(c), config: configDoAplicativo(c.configuracoes), idiomaClinica: c.idioma, pais: paisProvavel(c), moeda: c.moeda, temEndereco: !!c.endereco, whatsappClinica: c.whatsappClinica || '',
             whatsappLigado: !!c.evolutionInstance, antecedencia: c.antecedenciaMinima || '',
             lembretes: { vespera: f?.lembrete_24h !== false, duasHoras: f?.lembrete_2h !== false },
+            lembreteDoAcompanhamento: (c.nivel || 1) >= 2 && doAcompanhamento ? { ...lembreteDele, ativo: doAcompanhamento.ativo && !ficaVazio(textoDele, c) } : null, // o outro lembrete que a cliente recebe (lib/acompanhamento.ts, lembretesQueSaem)
             marcados, pedidos: pedidos.map(a => ({ id: a.id, nome: a.nomePaciente, procedimento: a.procedimento, data: a.data.toISOString().slice(0, 10), horario: a.horario, profissional: a.profissional?.nome || '' })),
+            // Sem um horário que a agenda leia, a paciente vê os dias como indisponíveis. O da clínica se corrige na tela
+            // Agenda; o que a profissional escreveu para si, só ela corrige, em Meu Perfil.
+            faltaHorario: faltaNoHorario(comoAtende({}, c)),
             profissionais: profs.map(p => ({
+                faltaHorario: faltaNoHorario(comoAtende(p, c)),
                 id: p.id, nome: [p.tratamento, p.nome].filter(Boolean).join(' '), foto: p.fotoUrl || '', especialidade: p.especialidade || '', experiencia: p.experiencia || '', bio: p.bio || '', atendimento: p.atendimento || '',
                 noAplicativo: p.noAplicativo, link: linkDe(p), linkSugerido: comoLink(p.isDono ? c.nomeClinica || p.nome : p.nome), cor: corDoAplicativo(p.linkConfig),
             })),
             procedimentos: procs.map(p => ({
-                id: p.id, nome: p.nome, duracao: p.duracao, noAplicativo: p.noAplicativo, descricao: p.descricao || '', cuidadosAntes: p.cuidadosAntes || '', posProcedimento: p.posProcedimento || '',
+                id: p.id, nome: p.nome, sinal: valorDoSinal(p, c), duracao: p.duracao, noAplicativo: p.noAplicativo, descricao: p.descricao || '', cuidadosAntes: p.cuidadosAntes || '', posProcedimento: p.posProcedimento || '',
                 traducoes: traducoesDe(c.configuracoes, `procedimento:${p.id}`),
                 trabalhos: normalizarTrabalhos(p.trabalhos), profissionais: profs.filter(e => fazEsteProcedimento(p, e.id)).map(e => e.id),
             })),
@@ -65,7 +65,7 @@ export async function GET() {
 const texto = (v: unknown, max: number) => typeof v === 'string' ? v.trim().slice(0, max) || null : undefined
 const ligado = (v: unknown) => typeof v === 'boolean' ? v : undefined
 
-/** Uma parte por vez: { config } | { lembretes } | { profissional } | { procedimento } | { link } */
+/** Uma parte por vez: { config } | { lembretes } | { profissional } | { procedimento } | { link } | { euAtendo } */
 export async function PUT(request: NextRequest) {
     try {
         const quem = await donaDaClinica()
@@ -122,6 +122,11 @@ export async function PUT(request: NextRequest) {
                 })
             }
             return NextResponse.json({ ok: true })
+        }
+
+        if (b.euAtendo) {
+            const r = await euMesmaAtendo(clinicaId, typeof b.euAtendo.nome === 'string' ? b.euAtendo.nome : '')
+            return 'erro' in r ? NextResponse.json({ error: r.erro }, { status: 400 }) : NextResponse.json({ ok: true, slug: r.slug })
         }
 
         if (b.link) {

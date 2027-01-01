@@ -11,7 +11,7 @@ const DEFAULT_COLUMNS = [
     { nome: 'Agendada', slug: 'agendada', cor: '#8B5CF6', ordem: 4 },
     { nome: 'Atendida', slug: 'atendida', cor: '#10B981', ordem: 5 },
     { nome: 'Retorno', slug: 'retorno', cor: '#EC4899', ordem: 6 },
-    { nome: 'Stand By', slug: 'stand_by', cor: '#9CA3AF', ordem: 7 },
+    { nome: 'Em espera', slug: 'stand_by', cor: '#9CA3AF', ordem: 7 },
     { nome: 'Fidelizada', slug: 'fidelizada', cor: '#D99773', ordem: 8 },
 ]
 
@@ -38,7 +38,8 @@ export async function GET() {
             })
         }
 
-        return NextResponse.json({ colunas })
+        // Quem começou antes tem "Stand By" gravado: aparece em português, sem mexer no banco.
+        return NextResponse.json({ colunas: colunas.map(c => (c.nome === 'Stand By' ? { ...c, nome: 'Em espera' } : c)) })
     } catch (err) {
         console.error('Erro GET /api/crm-colunas:', err)
         return NextResponse.json({ error: 'Erro interno' }, { status: 500 })

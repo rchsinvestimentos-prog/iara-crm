@@ -10,11 +10,13 @@ import { parseFuncionalidades } from './types'
 import { prisma } from '@/lib/prisma'
 import { idiomaDaPaciente } from './idioma'
 import { acharProcedimento, fazEsteProcedimento, mesmoNome, mesmoProcedimento } from '@/lib/aplicativo'
-import { dataExiste, diaNoFuso, fusoValido, instante, minutosDaHora } from '@/lib/agenda/calculo'
+import { abreNoDia, dataExiste, diaNoFuso, fusoValido, instante, minutosDaHora } from '@/lib/agenda/calculo'
 import { carregarAgenda, janelasNoPeriodo, tudoOcupado } from '@/lib/agenda/horarios'
 import { marcar, type Porta, type Recusa } from '@/lib/agenda/reserva'
 import { acharContato, avisarPedidoPerdido, depoisDaConversa, diaDo, textoDoPedido } from '@/lib/agenda/depois'
+import { anotarSemSinal, confirmadosSemSinal } from '@/lib/agenda/pendencias'
 import { paraPaciente, recusaNaConversa } from '@/lib/agenda/mensagens'
+import { feriadoDoDia } from '@/lib/feriados'
 import { variantesDoNumero } from '@/lib/telefone'
 
 // ============================================
@@ -40,7 +42,8 @@ async function agendaEmTexto(profissionalId: string, dias: number): Promise<stri
     const { dias: lista, agendaDeForaFalhou } = await janelasNoPeriodo(a, dias)
     const linhas = lista.map(d => {
         const semana = DIA_CURTO.format(new Date(`${d.data}T12:00:00Z`))
-        return `  ${d.data} (${semana}): ${d.janelas.length ? d.janelas.map(j => `${j.de} às ${j.ate}`).join(', ') : 'sem horário'}`
+        const doDia = feriadoDoDia(a.regras.feriados, d.data), feriado = doDia?.pergunta ? null : doDia // sem decisão da clínica, é um dia como os outros
+        return `  ${d.data} (${semana}${feriado ? `, ${feriado.nacional ? 'feriado' : 'fechado pela clínica'}${feriado.nome ? `: ${feriado.nome}` : ''}` : ''}): ${d.janelas.length ? d.janelas.map(j => `${j.de} às ${j.ate}`).join(', ') : 'sem horário'}`
     })
     return `${linhas.join('\n')}\n${agendaDeForaFalhou ? AVISO_FORA : ''}`
 }
@@ -238,6 +241,9 @@ export async function marcarDaResposta(
                 continue
             }
             saida.criados.push(r.agendamento)
+            // Trocar a hora não paga o sinal: o que a clínica confirmou sem receber continua lembrando no horário novo.
+            if (!r.agendamento.pixPago && saem.length) await confirmadosSemSinal(clinicaId, saem.map(a => a.id)).then(s => s.size ? anotarSemSinal(r.agendamento) : undefined)
+                .catch(err => console.error(`[Calendar] o agendamento ${r.agendamento.id} ficou sem o lembrete do sinal:`, err))
             if (origem !== 'simulador') {
                 await depoisDaConversa(r.agendamento, saem, { comAgendaDeFora, naoLeuAgendaDeFora: r.agendaDeForaFalhou, outras, deduzi })
                     .catch(err => console.error(`[Calendar] agendamento ${r.agendamento.id} gravado, mas o que vem depois falhou (pendência no painel):`, err))
@@ -299,12 +305,16 @@ export async function processarAgendamentos(
 // HELPERS
 // ============================================
 
-function montarHorarios(clinica: DadosClinica): string {
+/** Os horários que a IARA lê no aviso dela. Exportada para a prova. */
+export function montarHorarios(clinica: DadosClinica): string {
     const parts: string[] = []
 
-    if (clinica.horarioSemana) {
-        parts.push(`Seg-Sex: ${clinica.horarioSemana}`)
+    const abertos = [1, 2, 3, 4, 5].filter(d => abreNoDia(clinica, d)), fechados = [1, 2, 3, 4, 5].filter(d => !abreNoDia(clinica, d))
+    const nomes = (dias: number[]) => dias.map(d => ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'][d - 1]).join(', ')
+    if (clinica.horarioSemana && abertos.length) {
+        parts.push(`${fechados.length ? nomes(abertos) : 'Seg-Sex'}: ${clinica.horarioSemana}`)
     }
+    if (fechados.length) parts.push(`${nomes(fechados)}: Não atende`)
     if (clinica.atendeSabado && clinica.horarioSabado) {
         parts.push(`Sáb: ${clinica.horarioSabado}`)
     } else {

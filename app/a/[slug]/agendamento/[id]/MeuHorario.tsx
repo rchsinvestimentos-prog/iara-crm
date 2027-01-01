@@ -1,13 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { FormaDoSinal } from '@/lib/formas-pagamento'
+import type { ContaDoSinal } from '@/lib/aplicativo'
 import { linkNaLingua, type Lingua } from '@/lib/lingua'
 import { tradutor } from '../../../textos'
-import { Bilhete, CampoTelefone, coresDaMarca, diaPorExtenso, duracaoCurta, EscolherHora, linkDoWhatsapp, pedir, Sugestoes, telefoneCompleto, Voltar, type Dia, type Escolha } from '../../../pecas'
+import { Bilhete, CampoTelefone, ComoPagar, Conta, coresDaMarca, diaPorExtenso, duracaoCurta, EscolherHora, linkDoWhatsapp, pedir, Sugestoes, telefoneCompleto, Voltar, type Dia, type Escolha } from '../../../pecas'
 
 type Horario = {
     id: string; procedimento: string; procedimentoId: number | null; data: string; horario: string; status: string; duracao: number; profissionalId: string; nomeProfissional: string
-    naoPodeMexer: string | null; cuidadosAntes: string; cuidadosDepois: string; whatsapp: string; endereco: string; hoje: string | null; ultimoDia: string | null
+    sinal: string; conta: ContaDoSinal | null; formas: FormaDoSinal[]; naoPodeMexer: string | null; cuidadosAntes: string; cuidadosDepois: string; whatsapp: string; endereco: string; hoje: string | null; ultimoDia: string | null
 }
 
 const SITUACAO: Record<string, string> = { confirmado: 'Confirmado', pendente: 'Esperando confirmação ou sinal', cancelado: 'Desmarcado', realizado: 'Realizado', faltou: 'Faltou', no_show: 'Faltou' }
@@ -77,6 +79,7 @@ export default function MeuHorario({ id, slug, idioma, lingua, pais, cor }: { id
         {bom && <p className="apl-aviso bom" role="status">{t(bom)}</p>}
         <Bilhete marca={vivo || h.status === 'realizado' ? h.status === 'pendente' ? '…' : '✓' : '×'} titulo={t(SITUACAO[h.status] || 'O seu horário')} data={h.data} horario={h.horario} idioma={idioma}
             linhas={[[t('Procedimento'), h.procedimento], [t('Com'), h.nomeProfissional], [t('Duração'), duracaoCurta(h.duracao)], [t('Onde'), h.endereco]]} />
+        {h.sinal && <><p className="apl-fraco">{t('Falta o sinal de {v}.', { v: h.sinal })} {t('O horário está guardado para você, mas só fica confirmado depois do sinal.')}</p>{h.conta && <Conta conta={h.conta} t={t} />}<ComoPagar formas={h.formas} zap={zap} t={t} /></>}
         {vivo && h.cuidadosAntes && <section className="apl-caixa"><span className="apl-etq">{t('Antes de vir')}</span><p className="apl-texto">{h.cuidadosAntes}</p></section>}
         {h.status === 'realizado' && h.cuidadosDepois && <section className="apl-caixa"><span className="apl-etq">{t('Depois do procedimento')}</span><p className="apl-texto">{h.cuidadosDepois}</p></section>}
         {vivo && h.naoPodeMexer && <p className="apl-fraco">{t(h.naoPodeMexer)}</p>}

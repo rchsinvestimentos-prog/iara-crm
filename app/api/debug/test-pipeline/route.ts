@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import * as catraca from '@/lib/engine/catraca'
+import { abreNoDia } from '@/lib/agenda/calculo'
 
 const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL || ''
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || ''
@@ -51,6 +52,8 @@ export async function GET(request: NextRequest) {
         
         if (cfg.atendimento_24h === true) {
             statusHorario = '24h - sempre aberto'
+        } else if (diaSemana > 0 && diaSemana < 6 && !abreNoDia(clinica, diaSemana)) {
+            statusHorario = '❌ Dia fechado pela clínica'
         } else if (diaSemana === 6) {
             if (!clinica.atendeSabado) {
                 statusHorario = '❌ Sábado desabilitado'

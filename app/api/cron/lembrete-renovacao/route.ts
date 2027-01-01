@@ -1,12 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { sendText } from '@/lib/engine/sender'
+import { sendTextComDestino } from '@/lib/engine/sender'
+import { dinheiro } from '@/lib/aplicativo'
+import { localeDoIdioma } from '@/lib/engine/idioma'
+import { faturamentoDosHorarios } from '@/lib/faturamento'
+import { JSON_DA_CLINICA } from '@/lib/listas-de-envio'
 
 const CRON_SECRET = process.env.CRON_SECRET || ''
 
+// Marcado antes de enviar, pelo dia da renovação: a varredura passa todo dia, e cada renovação tem um lembrete só.
+const avisada = (id: number, dia: string) => prisma.$executeRaw`
+    UPDATE users SET configuracoes = jsonb_set(${JSON_DA_CLINICA}, '{lembreteRenovacao}', to_jsonb(${dia}::text), true)
+    WHERE id = ${id} AND (${JSON_DA_CLINICA} ->> 'lembreteRenovacao') IS DISTINCT FROM ${dia}::text`
+const naoAvisada = (id: number, dia: string) => prisma.$executeRaw`
+    UPDATE users SET configuracoes = ${JSON_DA_CLINICA} - 'lembreteRenovacao' WHERE id = ${id} AND ${JSON_DA_CLINICA} ->> 'lembreteRenovacao' = ${dia}::text`
+
 /**
  * Lembrete de renovação inteligente.
- * Roda 1x por dia — envia lembrete 3 dias antes do vencimento.
+ * Roda 1x por dia — envia um lembrete, a partir de 3 dias antes do vencimento.
  * 
  * GET /api/cron/lembrete-renovacao?secret=XXX
  * 
@@ -48,6 +59,8 @@ export async function GET(request: NextRequest) {
                 creditosDisponiveis: true,
                 totalAtendimentos: true,
                 proximaRenovacao: true,
+                moeda: true,
+                idioma: true,
             },
         })
 
@@ -79,12 +92,11 @@ export async function GET(request: NextRequest) {
                         status: { in: ['confirmado', 'realizado', 'pendente'] },
                     },
                     select: {
-                        valor: true,
                         procedimento: true,
                     }
                 })
 
-                const faturamentoReal = agendamentos.reduce((acc, a) => acc + Number(a.valor || 0), 0)
+                const { soma: faturamentoReal } = await faturamentoDosHorarios(clinica.id, { data: { gte: trintaDiasAtras } })
                 const agendamentosRealizados = agendamentos.length
 
                 // Créditos usados = mensais - disponíveis
@@ -92,7 +104,8 @@ export async function GET(request: NextRequest) {
 
                 // Estimativas inteligentes para dados vazios
                 const agendamentosEstimados = agendamentosRealizados || Math.max(1, Math.round(creditosUsados * 0.08))
-                const faturamentoEstimado = faturamentoReal || (agendamentosEstimados * 150)
+                // Na moeda da clínica. Sem preço conhecido, a linha não sai: antes eram R$ 150 por horário.
+                const faturamento = faturamentoReal > 0 ? `\n💰 *${dinheiro(faturamentoReal, clinica.moeda, localeDoIdioma(clinica.idioma))}* em faturamento previsto/gerado` : ''
 
                 // Tempo economizado: ~4.5 min por atendimento (incluindo triagem e tirar dúvidas)
                 const tempoHoras = Math.max(2, Math.round((creditosUsados * 4.5) / 60))
@@ -140,8 +153,7 @@ export async function GET(request: NextRequest) {
 💬 *${creditosUsados}* atendimentos realizados no piloto automático
 👥 *${contatosNovos}* novos contatos qualificados e salvos no CRM
 ⏱️ *${tempoHoras} horas* de atendimento economizadas para sua equipe
-📅 *${agendamentosEstimados}* agendamentos marcados/iniciados
-💰 *R$ ${faturamentoEstimado.toLocaleString('pt-BR')}* em faturamento previsto/gerado
+📅 *${agendamentosEstimados}* agendamentos marcados/iniciados${faturamento}
 
 🌟 *Procedimento mais desejado do mês:*
 👉 *${procedimentoMaisDesejado}*
@@ -153,7 +165,9 @@ A ${nomeIA} trabalhou 24h por dia, 7 dias por semana pra você, sem folga, sem r
 
                 // Enviar via WhatsApp
                 if (clinica.whatsappDoutora && clinica.evolutionInstance) {
-                    await sendText(
+                    const dia = clinica.proximaRenovacao!.toISOString().slice(0, 10)
+                    if (!(await avisada(clinica.id, dia))) { resultados.push({ clinicaId: clinica.id, status: 'ja_avisada' }); continue }
+                    const r = await sendTextComDestino(
                         {
                             instancia: clinica.evolutionInstance,
                             telefone: clinica.whatsappDoutora,
@@ -161,6 +175,11 @@ A ${nomeIA} trabalhou 24h por dia, 7 dias por semana pra você, sem folga, sem r
                         },
                         msg
                     )
+                    // Não sei se saiu: fica marcada, para não repetir. Recusou: não saiu, e a próxima varredura tenta de novo.
+                    if (!r.ok) {
+                        if (!r.incerto) await naoAvisada(clinica.id, dia)
+                        throw new Error(r.incerto ? 'o WhatsApp não respondeu, e não sei se o lembrete saiu' : 'o WhatsApp recusou o lembrete')
+                    }
 
                     resultados.push({
                         clinicaId: clinica.id,
@@ -181,9 +200,11 @@ A ${nomeIA} trabalhou 24h por dia, 7 dias por semana pra você, sem folga, sem r
             }
         }
 
+        const erros = resultados.filter(r => r.status === 'erro').length
         return NextResponse.json({
-            ok: true,
-            message: `${resultados.filter(r => r.status === 'enviado').length} lembretes enviados.`,
+            ok: erros === 0,
+            message: `${resultados.filter(r => r.status === 'enviado').length} lembretes enviados.${erros ? ` ${erros} com erro.` : ''}`,
+            erros,
             detalhes: resultados,
         })
 

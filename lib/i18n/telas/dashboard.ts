@@ -36,13 +36,15 @@ export const es: Dicionario = {
     'Resultados em tempo real': 'Resultados en tiempo real',
     'Tempo economizado': 'Tiempo ahorrado',
     'Faturamento estimado': 'Facturación estimada',
+    '1 horário sem preço ficou de fora.': '1 cita sin precio quedó fuera.',
+    '{n} horários sem preço ficaram de fora.': '{n} citas sin precio quedaron fuera.',
     'Contatos captados': 'Contactos captados',
     'Agendamentos no mês': 'Citas del mes',
     'Créditos usados': 'Créditos usados',
 
     // Dashboard — números
     'Mensagens': 'Mensajes',
-    'Leads': 'Leads',
+    'Contatos': 'Contactos',
     'Agendamentos': 'Citas',
     'Créditos': 'Créditos',
     'hoje': 'hoy',
@@ -157,13 +159,15 @@ export const en: Dicionario = {
     'Resultados em tempo real': 'Real-time results',
     'Tempo economizado': 'Time saved',
     'Faturamento estimado': 'Estimated revenue',
+    '1 horário sem preço ficou de fora.': '1 appointment without a price was left out.',
+    '{n} horários sem preço ficaram de fora.': '{n} appointments without a price were left out.',
     'Contatos captados': 'New contacts',
     'Agendamentos no mês': 'Appointments this month',
     'Créditos usados': 'Credits used',
 
     // Dashboard — números
     'Mensagens': 'Messages',
-    'Leads': 'Leads',
+    'Contatos': 'Contacts',
     'Agendamentos': 'Appointments',
     'Créditos': 'Credits',
     'hoje': 'today',

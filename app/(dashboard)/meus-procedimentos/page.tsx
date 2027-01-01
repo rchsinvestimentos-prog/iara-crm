@@ -64,7 +64,7 @@ export default function MeusProcedimentosPage() {
         tipoValor: 'fixo' as TipoValor, valorAte: '', traducoes: {} as Traducoes,
     })
     // Moeda da clínica (Espanha = €). Antes a tela mostrava R$ para todas.
-    const [moeda, setMoeda] = useState('R$')
+    const [moeda, setMoeda] = useState('')
     const [idiomaClinica, setIdiomaClinica] = useState<string | null>(null)
     const emIdiomas = (campo: 'nome' | 'descricao' | 'posProcedimento') => ({
         idiomaClinica, original: form[campo], className: 'input-field', traducoes: doCampo(form.traducoes, campo), velhas: velhasDoCampo(form.traducoes, campo, form[campo]),
@@ -496,7 +496,7 @@ export default function MeusProcedimentosPage() {
                                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                     flexShrink: 0, transition: 'all 0.2s',
                                                 }}>
-                                                    {selected && <span style={{ color: '#fff', fontSize: 12, fontWeight: 700 }}>✓</span>}
+                                                    {selected && <span style={{ color: '#fff', fontSize: 14, fontWeight: 700 }}>✓</span>}
                                                 </div>
                                                 <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
                                                     style={{ background: 'linear-gradient(135deg, var(--forte), var(--forte-claro))' }}>

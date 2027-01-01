@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { juntarConfiguracoes } from '@/lib/juntar-configuracoes'
 import { PACOTES } from '@/lib/planos'
 
 /**
@@ -97,22 +98,13 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Resposta inesperada do serviço de voz.' }, { status: 502 })
         }
 
-        // Um update só, pelo id da clínica. O anterior casava pelo NOME
-        // ("WHERE nome_clinica ILIKE '%nome%'"), o que podia gravar a voz de
-        // uma clínica na ficha de outra com nome parecido.
-        await prisma.clinica.update({
-            where: { id: clinicaId },
-            data: {
-                vozClonada: voiceId,
-                configuracoes: {
-                    ...cfgAtual,
-                    voice_id_clonada: voiceId,
-                    voice_provider: 'fish',
-                    tipo_voz_ativa: 'clone',
-                    usar_voz_clonada: true,
-                },
-            },
-        })
+        // Pelo id da clínica. O anterior casava pelo NOME ("WHERE nome_clinica ILIKE '%nome%'"), o que podia gravar a voz de
+        // uma clínica na ficha de outra com nome parecido. O Fish demora: só as chaves da voz são gravadas, e o que mudou
+        // nesse meio (quem já recebeu cada mensagem, um pacote pago) fica.
+        await prisma.$transaction([
+            juntarConfiguracoes(clinicaId, { voice_id_clonada: voiceId, voice_provider: 'fish', tipo_voz_ativa: 'clone', usar_voz_clonada: true }),
+            prisma.clinica.update({ where: { id: clinicaId }, data: { vozClonada: voiceId } }),
+        ])
 
         console.log(`[Clonagem] ✅ Voz criada no Fish para clínica ${clinicaId}: ${voiceId}`)
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
 import { Search, MessageSquare, Loader2, Sparkles, User, Bot, ArrowLeft, Instagram, Send, AlertCircle } from 'lucide-react'
 import MidiaNaConversa, { type MidiaNaConversaProps } from '@/components/MidiaNaConversa'
 import { useT } from '@/components/IdiomaProvider'
@@ -278,7 +279,7 @@ export default function ConversasPage() {
                                 <EmptyState
                                     icon="📷"
                                     msg={t('Nenhuma mensagem do Instagram ainda.')}
-                                    sub={t('Quando alguém enviar uma DM para o perfil conectado, a conversa aparecerá aqui.')}
+                                    sub={t('Quando alguém enviar uma mensagem para o perfil conectado, a conversa aparecerá aqui.')}
                                 />
                             ) : filtIG.map(th => (
                                 <ThreadItem
@@ -342,7 +343,7 @@ export default function ConversasPage() {
                                 <div className="flex-1 min-w-0">
                                     <p className="text-[13px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{nomeSelecionado}</p>
                                     <p className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
-                                        {tab === 'instagram' ? t('Instagram DM · ID {id}', { id: selecionado }) : selecionado}
+                                        {tab === 'instagram' ? t('Mensagem do Instagram · ID {id}', { id: selecionado }) : selecionado}
                                     </p>
                                 </div>
                                 {tab === 'instagram' && (
@@ -350,7 +351,7 @@ export default function ConversasPage() {
                                         className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-medium"
                                         style={{ backgroundColor: 'rgba(225,48,108,0.1)', color: '#E1306C', border: '1px solid rgba(225,48,108,0.2)' }}
                                     >
-                                        <span style={{ fontSize: 10 }}>📷</span>
+                                        <span style={{ fontSize: 14 }}>📷</span>
                                         Instagram
                                     </div>
                                 )}
@@ -448,7 +449,7 @@ export default function ConversasPage() {
                                             value={textoEnvio}
                                             onChange={e => setTextoEnvio(e.target.value)}
                                             onKeyDown={e => e.key === 'Enter' && !e.shiftKey && enviarIG()}
-                                            placeholder={t('Responder via Instagram DM...')}
+                                            placeholder={t('Responder pelo Instagram...')}
                                             className="flex-1 px-4 py-2.5 text-sm rounded-xl focus:outline-none"
                                             style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}
                                         />
@@ -489,11 +490,13 @@ export default function ConversasPage() {
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function EmptyState({ icon, msg, sub }: { icon: string; msg: string; sub?: string }) {
+    const { t } = useT()
     return (
         <div className="text-center py-12 px-4">
             <span style={{ fontSize: 36, opacity: 0.25 }}>{icon}</span>
             <p className="text-xs mt-3 font-medium" style={{ color: 'var(--text-primary)' }}>{msg}</p>
-            {sub && <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>{sub}</p>}
+            {sub && <p className="text-xs mt-1 leading-relaxed min-h-[60px]" style={{ color: 'var(--text-muted)' }}>{sub}</p>}
+            <Link href="/instancias" className="inline-flex items-center px-4 min-h-[44px] mt-3 rounded-xl text-sm font-semibold" style={{ border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}>{t('Ver se está conectado')}</Link>
         </div>
     )
 }

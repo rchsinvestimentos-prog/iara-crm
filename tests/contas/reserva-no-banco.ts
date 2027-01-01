@@ -1,7 +1,7 @@
 // Provas da reserva num Postgres de teste, com gente inventada. Só roda no banco iara_prova.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-if (!/\/iara_prova$/.test(process.env.DATABASE_URL || '')) throw new Error('Só no banco de teste iara_prova')
+if (!/\/iara_prova(_testes)?$/.test(process.env.DATABASE_URL || '')) throw new Error('Só nos bancos de teste iara_prova e iara_prova_testes')
 import { prisma } from '../../lib/prisma'
 import { marcar, remarcar } from '../../lib/agenda/reserva'
 import { getAgendaContext, lerMarcador, marcarDaResposta } from '../../lib/engine/calendar'
@@ -208,10 +208,10 @@ test('mudou o dia: os lembretes saem de novo; mudou só a duração: não', asyn
 })
 test('dia fechado e passado: pergunta antes, e grava depois do sim', async () => {
     const domingo = '2027-01-17'
-    const r = await marcar(novo({ porta: 'painel', data: domingo, perguntar: true })) as any
-    assert.equal(r.precisaConfirmar, true); assert.equal(r.motivo, 'fechado'); assert.equal(await prisma.agendamento.count({ where: { clinicaId } }), 0)
+    const r = await marcar(novo({ porta: 'painel', data: domingo, aceitas: [] })) as any
+    assert.deepEqual(r.perguntas.map((p: any) => p.chave), ['fechado']); assert.equal(r.motivo, 'fechado'); assert.equal(await prisma.agendamento.count({ where: { clinicaId } }), 0)
     const a = (await marcar(novo({ porta: 'painel', data: domingo })) as any).agendamento
-    assert.equal((await remarcar('painel', a.id, { data: domingo, horario: '10:00', duracao: 30, perguntar: true })).ok, true, 'só a duração não pergunta')
-    assert.equal((await remarcar('painel', a.id, { data: '2020-01-06', horario: '10:00', perguntar: true }) as any).motivo, 'passado')
+    assert.equal((await remarcar('painel', a.id, { data: domingo, horario: '10:00', duracao: 30, aceitas: [] })).ok, true, 'só a duração não pergunta')
+    assert.equal((await remarcar('painel', a.id, { data: '2020-01-06', horario: '10:00', aceitas: [] }) as any).motivo, 'passado')
     assert.equal((await remarcar('painel', a.id, { data: '2020-01-06', horario: '10:00' })).ok, true)
 })

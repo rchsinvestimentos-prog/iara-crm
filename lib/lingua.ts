@@ -1,3 +1,4 @@
+import { sugerirNome } from '@/lib/nome-do-procedimento'
 // ============================================
 // LÍNGUA — códigos e traduções que a clínica escreve (serve na tela e no servidor)
 // ============================================
@@ -154,9 +155,13 @@ export function traducaoEmDia(textos: unknown, campo: string, original: string |
 export type PerguntaTraduzida = { label?: string; de?: string; opcoes?: string[]; opcoesDe?: string[] }
 type PerguntaDaFicha = { label: string; opcoes?: string[]; traducoes?: Partial<Record<Lingua, PerguntaTraduzida>> }
 
+/** A pergunta que toda ficha nova já traz. Esta é nossa e segue o idioma escolhido; a que a clínica escreve, só ela traduz. */
+export const PERGUNTA_PRONTA: Record<Lingua, string> = { pt: 'Você possui alguma alergia?', es: '¿Tienes alguna alergia?', en: 'Do you have any allergies?' }
+
 export function perguntaNaLingua(q: PerguntaDaFicha, lingua: Lingua | null | undefined): string {
     const tr = lingua ? q.traducoes?.[lingua] : undefined
-    return tr?.label?.trim() && (!tr.de || tr.de === marcaDoTexto(q.label)) ? tr.label : q.label
+    if (tr?.label?.trim() && (!tr.de || tr.de === marcaDoTexto(q.label))) return tr.label
+    return lingua && Object.values(PERGUNTA_PRONTA).includes(q.label.trim()) ? PERGUNTA_PRONTA[lingua] : q.label
 }
 
 /**
@@ -195,6 +200,7 @@ export type TextoDaClinica = { idioma?: string | null; configuracoes?: unknown }
 /** O texto da clínica na língua da paciente. Sem tradução (ou com ela desatualizada), devolve o texto original. */
 export function naLingua<T extends string | null | undefined>(clinica: TextoDaClinica, idiomaPaciente: string | null | undefined, alvo: string, campo: string, original: T): T | string {
     const lingua = linguaDoIdioma(idiomaPaciente)
-    if (!original || lingua === linguaDoIdioma(clinica.idioma)) return original
-    return traducaoEmDia(traducoesDe(clinica.configuracoes, alvo)[lingua], campo, original) ?? original
+    // O nome do procedimento pode estar em português numa clínica que atende em espanhol: vale o que ela confirmou e, até lá, a sugestão da lista (lib/nome-do-procedimento.ts).
+    if (!original || (campo !== 'nome' && lingua === linguaDoIdioma(clinica.idioma))) return original
+    return traducaoEmDia(traducoesDe(clinica.configuracoes, alvo)[lingua], campo, original) ?? (campo === 'nome' && alvo.startsWith('procedimento:') ? sugerirNome(original, lingua) : null) ?? original
 }

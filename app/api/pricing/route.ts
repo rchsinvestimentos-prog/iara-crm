@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
                         ? ['WhatsApp AI 24/7', 'Auto scheduling', 'Smart follow-ups', 'Promotions & combos', '1,000 credits/month']
                         : pricing.idioma === 'es'
                             ? ['WhatsApp IA 24/7', 'Agenda automática', 'Follow-ups inteligentes', 'Promociones y combos', '1.000 créditos/mes']
-                            : ['WhatsApp IA 24/7', 'Agendamento automático', 'Follow-ups inteligentes', 'Promoções e combos', '1.000 créditos/mês'],
+                            : ['WhatsApp IA 24/7', 'Agendamento automático', 'Acompanhamento depois do atendimento', 'Promoções e combos', '1.000 créditos/mês'],
                 },
                 2: {
                     label: 'Pro',

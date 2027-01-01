@@ -217,9 +217,9 @@ export default function WhatsAppOficialConexao({ emBreve }: { emBreve: ReactNode
             <>
                 {emBreve}
                 {falhouCarregar && (
-                    <p style={{ margin: '-8px 0 16px', fontSize: 12, color: 'var(--text-muted)' }}>
+                    <p style={{ margin: '-8px 0 16px', fontSize: 14, color: 'var(--text-muted)' }}>
                         {t('Não consegui verificar o WhatsApp oficial agora.')}{' '}
-                        <button onClick={carregar} style={{ border: 'none', background: 'none', color: '#128C7E', cursor: 'pointer', padding: 0, fontSize: 12 }}>{t('Tentar de novo')}</button>
+                        <button onClick={carregar} style={{ border: 'none', background: 'none', color: '#128C7E', cursor: 'pointer', padding: 0, fontSize: 14 }}>{t('Tentar de novo')}</button>
                     </p>
                 )}
             </>
@@ -236,7 +236,7 @@ export default function WhatsAppOficialConexao({ emBreve }: { emBreve: ReactNode
                 <div style={{ width: 44, height: 44, borderRadius: 12, background: 'linear-gradient(135deg, #128C7E, #075E54)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>✅</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                     <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--text-primary)' }}>{t('WhatsApp Oficial')}</h2>
-                    <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>{t('Conexão direta com a Meta, com selo de empresa verificada')}</p>
+                    <p style={{ margin: '2px 0 0', fontSize: 14, color: 'var(--text-muted)' }}>{t('Conexão direta com a Meta, com selo de empresa verificada')}</p>
                 </div>
             </div>
 
@@ -247,7 +247,7 @@ export default function WhatsAppOficialConexao({ emBreve }: { emBreve: ReactNode
                             <span style={{ fontSize: 14 }}>🟢</span>
                             <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontSize: 14, fontWeight: 600, color: '#166534' }}>{c.numero || t('Número conectado')}</div>
-                                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                                <div style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
                                     {c.nomeVerificado ? `${c.nomeVerificado} · ` : ''}
                                     {c.coexistencia ? t('continua no WhatsApp Business do celular') : t('número só da API oficial')}
                                 </div>
@@ -255,7 +255,7 @@ export default function WhatsAppOficialConexao({ emBreve }: { emBreve: ReactNode
                             <button
                                 onClick={() => desconectar(c)}
                                 disabled={removendo === c.id}
-                                style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid #fecaca', background: 'var(--bg-secondary)', color: '#dc2626', cursor: 'pointer', opacity: removendo === c.id ? 0.6 : 1 }}
+                                style={{ fontSize: 14, padding: '6px 12px', borderRadius: 8, border: '1px solid #fecaca', background: 'var(--bg-secondary)', color: '#dc2626', cursor: 'pointer', opacity: removendo === c.id ? 0.6 : 1 }}
                             >
                                 {removendo === c.id ? t('Desligando...') : t('Desligar')}
                             </button>
@@ -270,12 +270,12 @@ export default function WhatsAppOficialConexao({ emBreve }: { emBreve: ReactNode
                         <span style={{ fontSize: 14 }}>🔴</span>
                         <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 14, fontWeight: 600, color: '#b91c1c' }}>{c.numero || t('Número conectado')} — {t('parou de funcionar')}</div>
-                            <div style={{ fontSize: 12, color: '#7f1d1d' }}>{t('A IARA não está respondendo por este número. Conecte de novo.')}{c.ultimoErro ? ` (${c.ultimoErro})` : ''}</div>
+                            <div style={{ fontSize: 14, color: '#7f1d1d' }}>{t('A IARA não está respondendo por este número. Conecte de novo.')}{c.ultimoErro ? ` (${c.ultimoErro})` : ''}</div>
                         </div>
                         <button
                             onClick={() => desconectar(c)}
                             disabled={removendo === c.id}
-                            style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid #fecaca', background: 'var(--bg-secondary)', color: '#dc2626', cursor: 'pointer' }}
+                            style={{ fontSize: 14, padding: '6px 12px', borderRadius: 8, border: '1px solid #fecaca', background: 'var(--bg-secondary)', color: '#dc2626', cursor: 'pointer' }}
                         >
                             {removendo === c.id ? t('Desligando...') : t('Remover')}
                         </button>
@@ -294,17 +294,17 @@ export default function WhatsAppOficialConexao({ emBreve }: { emBreve: ReactNode
                 <button
                     onClick={() => conectar(false)}
                     disabled={conectando || !sdkPronto}
-                    style={{ padding: '11px 14px', borderRadius: 12, border: '1px solid var(--border-hover)', background: 'var(--bg-secondary)', color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer', opacity: conectando ? 0.6 : 1 }}
+                    style={{ padding: '11px 14px', borderRadius: 12, border: '1px solid var(--border-hover)', background: 'var(--bg-secondary)', color: 'var(--text-secondary)', fontSize: 14, cursor: 'pointer', opacity: conectando ? 0.6 : 1 }}
                 >
                     {t('Usar um número novo')}
                 </button>
             </div>
-            <p style={{ margin: '10px 0 0', fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+            <p style={{ margin: '10px 0 0', fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.5 }}>
                 {t('Com o WhatsApp Business você continua usando o aplicativo no celular normalmente; a IARA responde pela conexão oficial. O número novo não pode estar em nenhum WhatsApp.')}
             </p>
 
-            {erro && <p style={{ margin: '12px 0 0', fontSize: 13, color: '#dc2626' }}>{erro}</p>}
-            {sucesso && <p style={{ margin: '12px 0 0', fontSize: 13, color: 'var(--aviso-verde)' }}>{sucesso}</p>}
+            {erro && <p style={{ margin: '12px 0 0', fontSize: 14, color: '#dc2626' }}>{erro}</p>}
+            {sucesso && <p style={{ margin: '12px 0 0', fontSize: 14, color: 'var(--aviso-verde)' }}>{sucesso}</p>}
         </div>
     )
 }

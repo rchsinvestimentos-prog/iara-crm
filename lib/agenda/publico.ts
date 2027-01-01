@@ -51,7 +51,7 @@ export async function profissionalAberta(id: string) {
         where: { id, ativo: true, noAplicativo: true },
         select: {
             id: true, clinicaId: true,
-            clinica: { select: { id: true, idioma: true, timezone: true, configuracoes: true, blacklist: true, cobrarParaAgendar: true, valorSinalPadrao: true, plano: true } },
+            clinica: { select: { id: true, idioma: true, timezone: true, configuracoes: true, blacklist: true, cobrarParaAgendar: true, valorSinalPadrao: true, plano: true, linkPagamentoSinal: true, formasPagamento: true, pais: true } },
         },
     })
     if (!p) return null

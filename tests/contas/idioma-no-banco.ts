@@ -1,7 +1,7 @@
 // Provas do idioma por paciente num Postgres de teste. Só roda no banco iara_prova; o WhatsApp é de mentira.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-if (!/\/iara_prova$/.test(process.env.DATABASE_URL || '')) throw new Error('Só no banco de teste iara_prova')
+if (!/\/iara_prova(_testes)?$/.test(process.env.DATABASE_URL || '')) throw new Error('Só nos bancos de teste iara_prova e iara_prova_testes')
 import { prisma } from '../../lib/prisma'
 import { idiomaDaPaciente, linguaDaFicha } from '../../lib/engine/idioma'
 import { juntarTraducoes } from '../../lib/traducoes'

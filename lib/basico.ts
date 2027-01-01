@@ -27,7 +27,7 @@ export const acessoDaConta = (status: string | null | undefined, creditosMensais
     (status === SO_AGENDA || (status === 'inativo' && creditosMensais === 0) ? 'basico' : null)
 
 /** Só no acesso básico: na conta completa quem cadastra é o CRM, que já manda o número limpo. */
-export const TELEFONE_RUIM = 'Confira o WhatsApp: falta algum número ou o DDD não existe. Fora do Brasil, comece com + e o código do país.'
+export const TELEFONE_RUIM = 'Confira o WhatsApp: falta ou sobra algum número. De outro país, comece com + e o código do país.'
 
 const N = String.raw`\d{1,15}`
 const ARQUIVO = String.raw`[A-Za-z0-9][A-Za-z0-9._-]*`
@@ -42,6 +42,8 @@ const PODE: [metodos: string, caminho: RegExp][] = [
     // Agenda
     ['GET POST PATCH DELETE', /^\/api\/calendario$/],
     ['GET POST', /^\/api\/calendario\/pendencias$/],
+    ['GET', /^\/api\/calendario\/pendencias\/respondidas$/],
+    ['GET PUT', /^\/api\/calendario\/feriados$/],
     // Clientes: cadastro, histórico, fotos, marcações e procedimentos feitos
     ['GET POST', /^\/api\/contatos$/],
     ['PATCH DELETE', new RegExp(`^/api/contatos/${N}$`)],
@@ -86,7 +88,7 @@ const HORARIOS = [
 ] as const
 /** Da linha da clínica: nada de token, senha, conexão, configuração da IARA ou pagamento. */
 export const clinicaBasica = (c: object) => soDaLista(c, ['id', 'nome', 'nomeClinica', 'nivel', 'aceiteTermos', 'idioma', 'pais', 'moeda', 'timezone', ...HORARIOS])
-export const horariosDaClinica = (corpo: object) => soDaLista(corpo, HORARIOS)
+export const horariosDaClinica = (corpo: object) => soDaLista(corpo, [...HORARIOS, 'diasFechados', 'feriadosAVista'])
 
 /** Sem o que a IA guardou dela (memoriaIA, resumoClinico) nem o que é das conversas. Sem `origem`: 'painel_anamnese' contaria que há anamnese. */
 export const contatoBasico = (c: object) => soDaLista(c, [

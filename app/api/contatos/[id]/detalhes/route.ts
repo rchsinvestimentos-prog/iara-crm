@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { soAnotado } from '@/lib/agenda/horarios'
+import { anotacoesDosHorarios } from '@/lib/agenda/anotacoes'
+import { comSinal } from '@/lib/agenda/sinal'
 import { midiasPendentesDoContato } from '@/lib/triagem'
 import { contatoBasico, ehBasico } from '@/lib/basico'
 
@@ -39,8 +42,13 @@ export async function GET(
         // 2. Buscar agendamentos do paciente
         const agendamentos = await prisma.agendamento.findMany({
             where: { contatoId, clinicaId: cid },
-            orderBy: { data: 'desc' }
+            orderBy: [{ data: 'desc' }, { horario: 'desc' }],
+            include: { profissional: { select: { nome: true } } }
         })
+
+        // O que foi anotado para ela enquanto só estava na agenda. null = não deu para ler: a ficha diz, por causa da alergia.
+        const [comConta, daAgenda] = await Promise.all([comSinal(cid, agendamentos), anotacoesDosHorarios(cid, agendamentos)
+            .catch(err => { console.error(`[Ficha] contato ${contatoId}: não li o que foi anotado na agenda:`, err); return null })])
 
         // 3. Buscar fichas de anamnese respondidas. No acesso básico a Anamnese é trancada: nem se há ficha a tela fica sabendo.
         const basico = ehBasico(session)
@@ -65,13 +73,16 @@ export async function GET(
         // Unir agendamentos e fichas assinadas em ordem cronológica
         const timeline: any[] = []
 
-        agendamentos.forEach(a => {
+        comConta.forEach(a => {
             timeline.push({
                 id: `agendamento_${a.id}`,
                 tipo: 'procedimento',
                 titulo: a.procedimento,
                 data: a.data.toISOString(),
+                hora: a.horario,
+                semHora: soAnotado(a),
                 valor: a.valor ? Number(a.valor) : null,
+                conta: a.conta, semLer: a.semLer,
                 status: a.status,
                 detalhes: a.observacao || 'Procedimento agendado',
                 icone: 'Calendar'
@@ -119,7 +130,8 @@ export async function GET(
             midiasTriagemIncompleta,
             timeline,
             ...(basico ? { anamneseTrancada: true } : { fichas }),
-            agendamentos,
+            agendamentos: comConta,
+            daAgenda,
             midias,
             marcacoes
         })

@@ -2,6 +2,14 @@
 import type { Dicionario } from '@/components/IdiomaProvider'
 
 export const es: Dicionario = {
+    // Telefone, setas e nome das etapas
+    'Etapas': 'Etapas',
+    'Há mais etapas para o lado: deslize ou use as setas.': 'Hay más etapas hacia el lado: desliza o usa las flechas.',
+    'Etapas anteriores': 'Etapas anteriores',
+    'Próximas etapas': 'Etapas siguientes',
+    '{n} próximos horários passaram para o número novo.': '{n} próximas citas pasaron al número nuevo.',
+    'O número antigo continua nos horários de {nomes}.': 'El número antiguo sigue en las citas de {nomes}.',
+    'Salvei. O Google/Apple Agenda não atualizou: troque o telefone por lá.': 'Guardado. Google/Apple Calendar no se actualizó: cambia el teléfono allí.',
     // Telefone que já tem ficha e resultado da importação
     'Já existe {nome} com este telefone': 'Ya existe {nome} con este teléfono',
     'Usar a ficha que já existe': 'Usar la ficha que ya existe',
@@ -32,7 +40,7 @@ export const es: Dicionario = {
     'Agendada': 'Con cita',
     'Atendida': 'Atendida',
     'Retorno': 'Seguimiento',
-    'Stand By': 'En espera',
+    'Em espera': 'En espera',
     'Fidelizada': 'Fidelizada',
 
     // Cartões
@@ -104,6 +112,14 @@ export const es: Dicionario = {
 }
 
 export const en: Dicionario = {
+    // Telefone, setas e nome das etapas
+    'Etapas': 'Stages',
+    'Há mais etapas para o lado: deslize ou use as setas.': 'There are more stages to the side: swipe or use the arrows.',
+    'Etapas anteriores': 'Previous stages',
+    'Próximas etapas': 'Next stages',
+    '{n} próximos horários passaram para o número novo.': '{n} upcoming appointments moved to the new number.',
+    'O número antigo continua nos horários de {nomes}.': 'The old number stays on the appointments of {nomes}.',
+    'Salvei. O Google/Apple Agenda não atualizou: troque o telefone por lá.': 'Saved. Google/Apple Calendar did not update: change the phone there.',
     // Telefone que já tem ficha e resultado da importação
     'Já existe {nome} com este telefone': '{nome} already has this phone number',
     'Usar a ficha que já existe': 'Use the existing record',
@@ -134,7 +150,7 @@ export const en: Dicionario = {
     'Agendada': 'Booked',
     'Atendida': 'Treated',
     'Retorno': 'Follow-up',
-    'Stand By': 'On hold',
+    'Em espera': 'On hold',
     'Fidelizada': 'Loyal',
 
     // Cartões

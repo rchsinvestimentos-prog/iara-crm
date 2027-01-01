@@ -75,6 +75,28 @@ export function formasParaIARA(fp: FormasPagamento | null | undefined, pais: str
     return linha
 }
 
+/** As formas que a clínica marcou, para o que se paga no dia. Vazio = ela não informou, e a página não inventa. */
+export function formasNoDia(c: { formasPagamento?: unknown; pais?: string | null }): string[] {
+    const fp = (c.formasPagamento || {}) as FormasPagamento
+    return formasDoPais(c.pais).filter(f => !!fp[f.chave] || (f.chave === 'cartao' && (fp.credito || fp.debito))).map(f => f.nome)
+}
+
+export type FormaDoSinal = { nome: string; dado: string }
+
+/** Tudo o que a clínica cadastrou e que serve para pagar o sinal de longe, na ordem da tela. Vazio = marcou cobrar e não disse como. */
+export function formasDoSinal(c: { linkPagamentoSinal: string | null | undefined; formasPagamento: unknown; pais: string | null | undefined; configuracoes?: unknown }): FormaDoSinal[] {
+    const fp = (c.formasPagamento || {}) as FormasPagamento, lista = formasDoPais(c.pais), saida: FormaDoSinal[] = []
+    const por = (nome: string, dado: unknown) => { const d = String(dado ?? '').trim(); if (d && !saida.some(s => s.dado === d)) saida.push({ nome, dado: d }) }
+    por('Link de pagamento', c.linkPagamentoSinal)
+    // Brasil: como em dadoParaSinal, a chave antiga manda e a da lista vale mesmo sem a marca.
+    const antiga = (c.configuracoes as { chave_pix?: string } | null)?.chave_pix
+    if (lista.includes(PIX)) por(PIX.nome, antiga?.trim() || fp.chavePix)
+    for (const f of [...lista.filter(f => f.chave !== 'pix' && f.chave !== 'transferencia'), ...lista.filter(f => f.chave === 'transferencia')]) {
+        if (f.campoDado && fp[f.chave]) por(f.nome, fp[f.campoDado])
+    }
+    return saida
+}
+
 /**
  * Dado para a cliente pagar o sinal na hora (sem link): o primeiro meio
  * instantâneo do país que tiver o dado preenchido, senão a transferência.

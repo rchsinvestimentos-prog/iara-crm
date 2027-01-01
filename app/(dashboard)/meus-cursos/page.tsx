@@ -7,6 +7,7 @@ import {
     ChevronDown, ChevronUp, Monitor, MapPin
 } from 'lucide-react'
 import { confirmar } from '@/lib/dentro'
+import { useMoedaClinica } from '@/lib/moeda-clinica'
 
 interface Curso {
     id: string
@@ -22,6 +23,7 @@ interface Curso {
 }
 
 export default function MeusCursosPage() {
+    const { simbolo, dinheiro } = useMoedaClinica()
     const [cursos, setCursos] = useState<Curso[]>([])
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
@@ -159,7 +161,7 @@ export default function MeusCursosPage() {
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <div>
-                                <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Valor (R$)</label>
+                                <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Valor ({simbolo})</label>
                                 <input type="number" value={form.valor} onChange={e => setForm({ ...form, valor: e.target.value })} className="input-field" />
                             </div>
                             <div>
@@ -218,7 +220,7 @@ export default function MeusCursosPage() {
                                     <div className="min-w-0">
                                         <h3 className="font-medium text-sm truncate" style={{ color: 'var(--text-primary)' }}>{c.nome}</h3>
                                         <div className="flex items-center gap-3 text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                                            {c.valor > 0 && <span className="flex items-center gap-1"><DollarSign size={12} /> R$ {c.valor.toFixed(2)}</span>}
+                                            {c.valor > 0 && <span className="flex items-center gap-1"><DollarSign size={12} /> {dinheiro(c.valor)}</span>}
                                             {c.vagas && <span className="flex items-center gap-1"><UsersIcon size={12} /> {c.vagas} vagas</span>}
                                             {c.duracao && <span>{c.duracao}</span>}
                                         </div>

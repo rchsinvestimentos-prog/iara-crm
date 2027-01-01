@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { Plus, Tag, Trash2, Edit3, Loader2, Calendar, Percent, DollarSign, Sparkles, ChevronDown, X, Save } from 'lucide-react'
 import { confirmar } from '@/lib/dentro'
+import { useMoedaClinica } from '@/lib/moeda-clinica'
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -53,6 +54,7 @@ function isExpired(p: Promocao) {
 // ─── Main Component ────────────────────────────────────────────────────────────
 
 export default function PromocoesPage() {
+    const { simbolo } = useMoedaClinica()
     const [promocoes, setPromocoes] = useState<Promocao[]>([])
     const [procedimentos, setProcedimentos] = useState<Procedimento[]>([])
     const [loading, setLoading] = useState(true)
@@ -256,7 +258,7 @@ export default function PromocoesPage() {
                                         color: tipoDesconto === 'valor_fixo' ? 'var(--destaque-texto)' : 'var(--text-muted)',
                                     }}
                                 >
-                                    <DollarSign size={14} /> R$
+                                    <DollarSign size={14} /> {simbolo}
                                 </button>
                             </div>
                         </div>
@@ -264,7 +266,7 @@ export default function PromocoesPage() {
                         {/* Valor desconto */}
                         <div>
                             <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--text-muted)' }}>
-                                Valor do Desconto {tipoDesconto === 'percentual' ? '(%)' : '(R$)'}
+                                Valor do Desconto {tipoDesconto === 'percentual' ? '(%)' : `(${simbolo})`}
                             </label>
                             <input
                                 type="number"
@@ -441,6 +443,7 @@ export default function PromocoesPage() {
 // ─── PromoCard ─────────────────────────────────────────────────────────────────
 
 function PromoCard({ promo, onEdit, onDelete }: { promo: Promocao; onEdit: () => void; onDelete: () => void }) {
+    const { dinheiro } = useMoedaClinica()
     const active = isActive(promo)
     const expired = isExpired(promo)
 
@@ -484,7 +487,7 @@ function PromoCard({ promo, onEdit, onDelete }: { promo: Promocao; onEdit: () =>
                         {promo.valor_desconto > 0 && (
                             <span className="text-[11px] font-medium flex items-center gap-1" style={{ color: 'var(--destaque-texto)' }}>
                                 {promo.tipo_desconto === 'percentual' ? <Percent size={11} /> : <DollarSign size={11} />}
-                                {promo.valor_desconto}{promo.tipo_desconto === 'percentual' ? '%' : ' R$'} de desconto
+                                {promo.tipo_desconto === 'percentual' ? `${promo.valor_desconto}%` : dinheiro(Number(promo.valor_desconto))} de desconto
                             </span>
                         )}
                         <span className="text-[11px] flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>

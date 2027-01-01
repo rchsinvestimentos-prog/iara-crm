@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { ddiDaClinica } from '@/lib/paises-endereco'
 import { z } from 'zod'
+import { criarLinkDePrevia } from '@/lib/anamnese-prova'
 import { traducoesDe } from '@/lib/lingua'
 import { juntarTraducoes } from '@/lib/traducoes'
 
@@ -21,12 +23,42 @@ const AnamneseSchema = z.object({
             de: z.string().max(20).optional(), opcoesDe: z.array(z.string().max(20)).optional(),
         })).optional(),
     })),
-    procedimentoIds: z.array(z.number()).optional().default([]),
+    // Número = procedimento do cadastro. Texto = nome usado na agenda, que ainda não está no cadastro.
+    procedimentoIds: z.array(z.union([z.number(), z.string().trim().min(1).max(255)])).optional().default([]),
     mensagemEnvio: z.string().max(5000).optional().nullable(),
     horasAntecedencia: z.number().int().min(1).max(720).optional().default(24),
     ativo: z.boolean().optional().default(true),
     traducoes: z.record(z.string(), z.record(z.string(), z.string().max(5000))).optional(),
 })
+
+type Envio = { modeloId: string; contatoId: number; quando: string | Date; modo: 'iara' | 'copiado' | 'aberto' }
+
+/** O que a clínica fez à mão (copiou o link, abriu o WhatsApp): PATCH /api/anamnese/enviar guarda. */
+const feitasAMao = (configuracoes: unknown): Envio[] => {
+    const lista = (configuracoes as { fichasEnviadas?: unknown } | null)?.fichasEnviadas
+    const desde = new Date(Date.now() - 60 * 864e5).toISOString()
+    return Array.isArray(lista) ? lista.filter(e => e && typeof e === 'object' && typeof e.quando === 'string' && e.quando > desde && Number.isInteger(e.contatoId)) : []
+}
+
+/**
+ * As fichas que a IARA mandou nos últimos 60 dias, sozinha ou pela tela. Não há tabela de envios: sai das conversas, onde
+ * cada mensagem dela fica guardada. O link diz de qual ficha e de qual paciente é.
+ */
+async function fichasEnviadas(cid: number): Promise<Envio[] | null> {
+    try {
+        const linhas = await prisma.$queryRaw<{ content: string; created_at: Date }[]>`
+            SELECT content, created_at FROM historico_conversas
+            WHERE user_id = ${cid} AND role = 'assistant' AND created_at > NOW() - INTERVAL '60 days' AND content LIKE '%/anamnese/%?c=%'
+            ORDER BY created_at DESC LIMIT 40`
+        return linhas.flatMap(l => {
+            const m = l.content.match(/\/anamnese\/([\w-]+)\?c=(\d+)\./)
+            return m ? [{ modeloId: m[1], contatoId: Number(m[2]), quando: l.created_at, modo: 'iara' as const }] : []
+        })
+    } catch (err) {
+        console.error('[GET /api/anamnese] Não consegui ler as fichas enviadas:', err)
+        return null
+    }
+}
 
 // GET /api/anamnese
 // Retorna os modelos de anamnese e as fichas preenchidas da clínica
@@ -53,10 +85,14 @@ export async function GET() {
             orderBy: { dataAssinatura: 'desc' }
         })
 
+        const clinica = await prisma.clinica.findUnique({ where: { id: cid }, select: { configuracoes: true, idioma: true, pais: true, timezone: true, whatsappClinica: true } })
+        const pelaIara = await fichasEnviadas(cid)
+        const envios = [...feitasAMao(clinica?.configuracoes), ...(pelaIara || [])]
+
         // Buscar contatos associados para pegar nomes rápidos
-        const contatoIds = preenchidas.map(f => f.contatoId).filter(Boolean) as number[]
+        const contatoIds = [...preenchidas, ...envios].map(f => f.contatoId).filter(Boolean) as number[]
         const contatos = await prisma.contato.findMany({
-            where: { id: { in: contatoIds } },
+            where: { id: { in: contatoIds }, clinicaId: cid },
             select: { id: true, nome: true, telefone: true }
         })
         const contatoMap = new Map(contatos.map(c => [c.id, c]))
@@ -66,11 +102,22 @@ export async function GET() {
             contato: contatoMap.get(f.contatoId) || { nome: 'Paciente', telefone: '' }
         }))
 
-        const clinica = await prisma.clinica.findUnique({ where: { id: cid }, select: { configuracoes: true, idioma: true, pais: true } })
+        // O que a clínica escreve à mão na agenda não entra no cadastro de procedimentos.
+        const naAgenda = await prisma.agendamento.groupBy({
+            by: ['procedimento'], where: { clinicaId: cid, origem: { not: 'simulador' } }, orderBy: { _count: { procedimento: 'desc' } }, take: 60,
+        })
 
         return NextResponse.json({
-            idiomaClinica: clinica?.idioma || null, paisClinica: clinica?.pais || null,
-            modelos: modelos.map(m => ({ ...m, traducoes: traducoesDe(clinica?.configuracoes, `anamnese:${m.id}`) })),
+            naAgenda: naAgenda.map(a => a.procedimento?.trim()).filter(Boolean),
+            // A tela diz que não deu para ler, em vez de mostrar que ninguém recebeu.
+            semConversas: pelaIara === null,
+            // Cliente apagada sai da lista: ficava uma linha sem nome e sem número.
+            enviadas: envios.filter(e => contatoMap.has(e.contatoId)).map(e => ({
+                quando: e.quando, modo: e.modo, titulo: modelos.find(m => m.id === e.modeloId)?.titulo || '',
+                nome: contatoMap.get(e.contatoId)?.nome || '', telefone: contatoMap.get(e.contatoId)?.telefone || '',
+            })),
+            idiomaClinica: clinica?.idioma || null, ddiClinica: clinica && `+${ddiDaClinica(clinica)}`,
+            modelos: modelos.map(m => ({ ...m, previa: criarLinkDePrevia(m.id), traducoes: traducoesDe(clinica?.configuracoes, `anamnese:${m.id}`) })),
             fichas: fichasFormatadas,
         })
     } catch (err) {

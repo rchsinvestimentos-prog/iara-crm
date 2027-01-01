@@ -5,6 +5,10 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { traducoesDe } from '@/lib/lingua'
 import { juntarTraducoes } from '@/lib/traducoes'
+import { juntarConfiguracoes } from '@/lib/juntar-configuracoes'
+
+/** Nos primeiros passos só fica riscado o que a própria clínica salvou. O procedimento já está gravado: falhar aqui não pode dizer que ele não foi. */
+const marcarPasso = (clinicaId: number) => juntarConfiguracoes(clinicaId, { dadosPelaClinica: true }).catch(err => console.error(`[Procedimentos] clínica ${clinicaId}: primeiro passo não marcado:`, err))
 
 /** Textos do procedimento que a paciente lê e a clínica pode escrever nas outras línguas. */
 const TRADUZIVEIS = ['nome', 'descricao', 'cuidadosAntes', 'posProcedimento']
@@ -154,6 +158,7 @@ export async function POST(request: NextRequest) {
             return linhas
         })
 
+        await marcarPasso(Number(clinicaId))
         return NextResponse.json({
             ...result[0],
             valor: Number(result[0].valor),
@@ -241,6 +246,7 @@ export async function PUT(request: NextRequest) {
 
         if (validated.traducoes) await juntarTraducoes(Number(clinicaId), `procedimento:${validated.id}`, validated.traducoes, TRADUZIVEIS)
 
+        await marcarPasso(Number(clinicaId))
         return NextResponse.json({ ok: true, id: validated.id })
     } catch (err) {
         if (err instanceof z.ZodError) {

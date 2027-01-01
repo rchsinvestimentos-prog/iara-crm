@@ -395,12 +395,22 @@
   flex: 1; min-width: 0;
   display: flex; gap: 2px; overflow-x: auto;
 }
+/* há mais seções daquele lado: a ponta esmaece e ganha uma seta (lib/faixa.ts diz qual) */
+.faixa-dentro nav::before, .faixa-dentro nav::after {
+  flex: none; position: sticky; z-index: 1; width: 26px;
+  display: grid; align-items: center; pointer-events: none; visibility: hidden;
+  color: var(--text-primary); font-size: 20px; line-height: 1;
+}
+.faixa-dentro nav::before { content: '‹' / ''; left: 0; margin-right: -28px; justify-items: start; background: linear-gradient(to left, transparent, var(--bg-secondary) 55%); }
+.faixa-dentro nav::after { content: '›' / ''; right: 0; margin-left: -28px; margin-right: var(--folga, 0); justify-items: end; background: linear-gradient(to right, transparent, var(--bg-secondary) 55%); }
+.faixa-dentro nav[data-mais~="antes"]::before, .faixa-dentro nav[data-mais~="depois"]::after { visibility: visible; }
+.faixa-aberta nav::before, .faixa-aberta nav::after { display: none; }
 /* os grupos do menu se desfazem em itens soltos; os títulos dos grupos somem */
 .faixa-dentro nav div { display: contents; }
 .faixa-dentro nav div:has(> span.uppercase) { display: none; }
 [data-pele="maison"] .faixa-dentro .item-menu {
-  flex: none; gap: 6px; padding: 9px; min-height: 40px; margin: 0;
-  color: var(--text-primary); white-space: nowrap; font-size: 13px;
+  flex: none; gap: 6px; padding: 9px; min-height: 44px; margin: 0;
+  color: var(--text-primary); white-space: nowrap; font-size: 14px;
 }
 .faixa-dentro .item-menu svg { width: 16px; height: 16px; }
 [data-pele="maison"] .faixa-dentro .item-menu:hover { background: var(--link-hover-bg); }
@@ -409,13 +419,13 @@
   background: var(--active-bg); color: var(--active-text); box-shadow: none;
 }
 .faixa-todas {
-  flex: none; width: 40px; height: 40px; border-radius: 12px;
+  flex: none; width: 44px; height: 44px; border-radius: 12px;
   display: grid; place-items: center;
   border: 1px solid var(--border-default); background: var(--bg-subtle); cursor: pointer;
 }
 .faixa-conta { flex: none; display: flex; align-items: center; gap: 2px; }
 .faixa-conta > div { margin: 0; }
-.faixa-conta button { min-height: 40px; }
+.faixa-conta button { min-height: 44px; min-width: 44px; }
 /* idioma: só o globo; o nome fica para o leitor de tela */
 .faixa-conta > .relative:first-child > button { width: auto; padding: 0 10px; }
 .faixa-conta > .relative:first-child > button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -427,14 +437,23 @@
 
 @media (max-width: 1023px) {
   .faixa-conta #user-menu-btn > div:nth-child(2), .faixa-conta #user-menu-btn > svg { display: none; }
+}
+@media (max-width: 699px) {
   .faixa-aberta { flex-wrap: wrap; box-shadow: var(--shadow-glass); }
   .faixa-aberta nav { flex: 1 0 100%; order: 3; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-height: calc(100vh - 80px); overflow-y: auto; padding-top: 6px; }
   .faixa-aberta .faixa-conta { margin-left: auto; }
 }
-@media (min-width: 1024px) {
+/* de tablet para cima cabem todas as seções à vista, em mais de uma linha se precisar: nada cortado nem escondido */
+@media (min-width: 700px) {
   .faixa-dentro nav { flex-wrap: wrap; overflow: visible; }
   .faixa-todas { display: none; }
 }
+
+/* =========== JANELAS POR CIMA DE TUDO ===========
+   O <main> tem camada própria (z-10): a janela aberta dentro dele ficava atrás da barra de cima (z-50), por maior que
+   fosse o z-index dela. Com uma janela aberta, o <main> deixa de ter camada: a janela passa por cima da barra, o resto
+   da página continua por baixo. */
+main:has(.fixed.inset-0), main:has([style*="position: fixed"]) { z-index: auto; }
 
 /* =========== BASE =========== */
 body {
@@ -521,7 +540,7 @@ body {
   gap: 6px;
   padding: 4px 12px;
   border-radius: 8px;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -581,15 +600,14 @@ body {
 }
 
 /* =========== ANIMATIONS =========== */
+/* Só aparece, sem subir: o botão que sobe enquanto a pessoa toca é o botão errado. */
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(12px);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -685,28 +703,59 @@ body {
   height: 120px;
 }
 
+/* =========== LETRA DE 14 PX NO MÍNIMO ===========
+   As telas foram escritas com 8 a 13 px, e a dona da clínica não lia (01/01/2027). A medida fica aqui, num lugar só: as
+   classes continuam nas telas, e valem 14. O painel da equipe (/admin) fica como estava. */
+:is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\], .text-\[13px\], .text-xs):not(.bg-\[\#0A0A1B\] *) {
+  font-size: 14px;
+  letter-spacing: normal;
+}
+.text-xs:not(.bg-\[\#0A0A1B\] *) { line-height: 1.25rem; }
+
 /* =========== MOBILE FIXES =========== */
 @media (max-width: 767px) {
-
-  /* Minimum readable font size on mobile */
-  .text-\[9px\],
-  .text-\[10px\] {
-    font-size: 11px !important;
-  }
 
   /* Agenda: na semana, um dia embaixo do outro. O mês continua com 7 por linha. */
   .semana-empilhada {
     grid-template-columns: 1fr !important;
   }
 
-  /* Better touch targets */
-  button,
-  a {
-    min-height: 36px;
+  /* Better touch targets. Quem pede a própria altura (min-h-...) fica com ela: esta regra não tem @layer e ganharia dos 44 px. */
+  button:not(:where([class*="min-h-"])),
+  a:not(:where([class*="min-h-"])),
+  label:has(> :is([type="checkbox"], [type="radio"])),
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"]), select {
+    min-height: 44px;
   }
+  button, select { min-width: 44px; }
+  /* Os 44 px deixam o botão encolher mais do que a palavra dele: numa fila que rola (as abas da ficha), uma ficava por cima da outra. */
+  button.whitespace-nowrap, .overflow-x-auto > button { flex-shrink: 0; }
+  /* Quem pediu menos de 44 px de altura no computador não fica com menos no celular. */
+  :is(button, a, input, select, label):is(.min-h-\[32px\], .min-h-\[34px\], .min-h-\[36px\], .min-h-\[38px\], .min-h-\[40px\], .min-h-\[42px\]) { min-height: 44px; }
+  /* as chaves de liga e desliga: com a altura do toque viravam uma bola. O desenho fica, e a área do toque cresce em volta. */
+  button:is(.h-5, .h-6).rounded-full {
+    min-height: 0; min-width: 0; position: relative;
+  }
+  button:is(.h-5, .h-6).rounded-full::after { content: ''; position: absolute; inset: -12px -4px; }
 
   /* Prevent horizontal overflow */
   main {
     overflow-x: hidden;
+    overflow-x: clip; /* hidden transforma o main em área de rolagem, e o que é sticky dentro dele não gruda */
   }
+}
+
+/* Quadro de etapas: a barra de rolar para o lado fica sempre à vista. */
+.quadro-etapas { scrollbar-width: auto; scrollbar-color: var(--destaque) var(--bg-subtle); }
+.quadro-etapas::-webkit-scrollbar { height: 12px; }
+.quadro-etapas::-webkit-scrollbar-track { background: var(--bg-subtle); border-radius: 6px; }
+.quadro-etapas::-webkit-scrollbar-thumb { background: var(--destaque); border-radius: 6px; }
+
+/* Com a janela de marcar aberta, a faixa de um aviso anterior ficava por cima de "Criar Agendamento". Volta quando a janela fecha. */
+body:has([data-marcando-horario]) #faixas { visibility: hidden; }
+
+/* "transition: all" também animava tamanho e espaço: quando o estilo chegava um instante depois do texto, os cartões
+   cresciam por meio segundo e empurravam os botões. Cor, sombra e giro continuam suaves; lugar e tamanho mudam na hora. */
+.glass-card, .btn-primary, .btn-secondary, .input-field, .transition-all {
+  transition-property: color, background-color, border-color, box-shadow, opacity, filter, transform, translate, scale, rotate, left;
 }

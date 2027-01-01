@@ -2,7 +2,7 @@
 // A sessão é de mentira: `quem` diz de qual clínica é a pessoa logada.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-if (!/\/iara_prova$/.test(process.env.DATABASE_URL || '')) throw new Error('Só no banco de teste iara_prova')
+if (!/\/iara_prova(_testes)?$/.test(process.env.DATABASE_URL || '')) throw new Error('Só nos bancos de teste iara_prova e iara_prova_testes')
 let quem = 0
 const modulo = require.resolve('next-auth')
 require.cache[modulo] = { id: modulo, filename: modulo, loaded: true, children: [], paths: [], exports: { getServerSession: async () => quem ? { user: { userType: 'cliente', clinicaIdReal: quem, id: String(quem), email: `c${quem}@exemplo.test` } } : null } } as any

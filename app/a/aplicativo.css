@@ -25,7 +25,7 @@
 .apl .apl-h4 { font-size: 21px; margin-top: 8px; }
 .apl-fraco { color: var(--fraca); }
 .apl-texto { white-space: pre-line; }
-.apl-etq { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--clara); }
+.apl-etq { font-size: 14px; letter-spacing: .16em; text-transform: uppercase; color: var(--clara); }
 .apl-semfoto { display: grid; place-items: center; width: 100%; height: 100%; background: radial-gradient(120% 90% at 20% 0, color-mix(in srgb, var(--cor) 38%, var(--sup2)), var(--sup) 72%); color: var(--clara); font: 400 34px/1 var(--serifa); }
 
 /* capa */
@@ -73,7 +73,7 @@
 .apl-proximo b { display: block; font-weight: 400; font-size: 18px; line-height: 1.25; }
 .apl-proximo small { color: var(--fraca); font-size: 15px; }
 .apl-data { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 74px; border-radius: 16px; background: linear-gradient(150deg, var(--clara), var(--cor)); color: var(--sobre); line-height: 1.1; }
-.apl .apl-data small { font-size: 13px; color: inherit; margin: 0; }
+.apl .apl-data small { font-size: 14px; color: inherit; margin: 0; }
 .apl .apl-data b { font: 400 27px/1 var(--serifa); }
 .apl-data.grande { width: 88px; min-height: 104px; border-radius: 20px; }
 .apl .apl-data.grande b { font-size: 40px; }
@@ -102,12 +102,13 @@
 .apl-rodape { position: sticky; bottom: 0; z-index: 20; background: color-mix(in srgb, var(--pagina) 94%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--linha); padding-bottom: env(safe-area-inset-bottom); }
 .apl-barra { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 20px; }
 .apl-barra > div { min-width: 0; }
+.apl-barra[data-pe-da-escolha] { min-height: 74px; }
 .apl-barra small { display: block; font-size: 14px; color: var(--fraca); }
 .apl-barra b { font-weight: 400; font-size: 19px; line-height: 1.2; display: block; }
 .apl .apl-barra .apl-cta { width: auto; flex: 0 1 220px; }
 .apl .apl-barra .apl-cta:only-child { flex: 1; }
 .apl-nav { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 6px 8px 8px; }
-.apl .apl-nav button { display: grid; justify-items: center; gap: 3px; min-height: 50px; align-content: center; font-size: 13.5px; color: var(--fraca); position: relative; }
+.apl .apl-nav button { display: grid; justify-items: center; gap: 3px; min-height: 50px; align-content: center; font-size: 14px; color: var(--fraca); position: relative; }
 .apl .apl-nav button[aria-current=page] { color: var(--clara); }
 .apl-nav button[aria-current=page]::before { content: ''; position: absolute; top: -7px; width: 28px; height: 2px; border-radius: 2px; background: var(--acento); }
 
@@ -121,6 +122,9 @@
 .apl-dias { display: flex; gap: 9px; overflow-x: auto; scrollbar-width: none; margin: -8px -20px 0; padding: 4px 20px; }
 .apl .apl-dias button { flex: 0 0 62px; min-height: 74px; border-radius: 16px; background: var(--sup); border: 1px solid var(--linha); display: grid; justify-items: center; align-content: center; gap: 4px; line-height: 1.1; }
 .apl .apl-dias button.mais { flex-basis: 92px; text-align: center; font-size: 15px; color: var(--clara); padding: 0 8px; }
+.apl .apl-dias button:disabled:not(.mais) { background: transparent; border-style: dashed; color: var(--fraca); cursor: default; }
+.apl .apl-dias button:disabled:not(.mais) b { opacity: .6; }
+.apl-dias em { font-size: 14px; font-style: normal; text-align: center; }
 .apl-dias small { font-size: 14px; } .apl-dias b { font: 400 23px/1 var(--serifa); }
 .apl-parte { display: grid; gap: 12px; }
 .apl-horas { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 9px; }
@@ -128,9 +132,14 @@
 .apl .apl-dias button[aria-pressed=true], .apl .apl-horas button[aria-pressed=true] { background: linear-gradient(135deg, var(--clara), var(--cor)); color: var(--sobre); border-color: transparent; }
 .apl-aviso { padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, #E8A13A 14%, var(--sup)); border: 1px solid color-mix(in srgb, #E8A13A 45%, transparent); display: grid; gap: 6px; }
 .apl-aviso.bom { background: color-mix(in srgb, #5FB98A 14%, var(--sup)); border-color: color-mix(in srgb, #5FB98A 45%, transparent); }
+.apl-forma { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.apl-forma > div { flex: 1 1 160px; min-width: 0; } .apl-forma small { display: block; font-size: 14px; color: var(--fraca); }
+.apl-forma b, .apl-forma a { font-weight: 400; font-size: 18px; overflow-wrap: anywhere; white-space: pre-line; user-select: all; }
+.apl-forma a { color: var(--clara); text-decoration: underline; } .apl-forma p { flex-basis: 100%; font-size: 15px; }
+.apl .apl-forma button { min-height: 44px; padding: 0 18px; border-radius: 99px; border: 1px solid var(--clara); color: var(--clara); font-size: 16px; }
 .apl-sugestoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .apl-sugestoes span { flex-basis: 100%; font-size: 15px; color: var(--fraca); }
-.apl .apl-sugestoes button { min-height: 42px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--clara); color: var(--clara); font-size: 16px; }
+.apl .apl-sugestoes button { min-height: 44px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--clara); color: var(--clara); font-size: 16px; }
 
 /* dados */
 .apl-campo { display: grid; gap: 7px; }

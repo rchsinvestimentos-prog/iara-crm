@@ -7,9 +7,13 @@ import {
     ChevronDown, Check, Sparkles, AlertCircle
 } from 'lucide-react'
 import { useT } from '@/components/IdiomaProvider'
+import CampoWhatsapp from '@/components/CampoWhatsapp'
+import { ddiDaClinica } from '@/lib/paises-endereco'
+import { numeroParaGravar, numeroParaWhatsapp } from '@/lib/telefone'
 import { BotaoTraduzir, EscolhaDeIdioma } from '@/components/IdiomaDaPaciente'
 import { linguaDoIdioma, linguaEscolhida, type Lingua } from '@/lib/lingua'
 import { confirmar } from '@/lib/dentro'
+import ListaQueCabe from '@/components/ListaQueCabe'
 
 // ============================================
 // TYPES
@@ -158,8 +162,8 @@ function TagInput({
 
             {/* Sugestões dropdown */}
             {showSugestoes && (input || filtered.length > 0) && (
-                <div
-                    className="absolute top-full left-0 right-0 mt-1 rounded-xl overflow-hidden shadow-lg z-20"
+                <ListaQueCabe
+                    className="left-0 right-0 rounded-xl shadow-lg"
                     style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}
                 >
                     {filtered.map(s => {
@@ -194,7 +198,7 @@ function TagInput({
                             {t('Criar tag')} "<strong>{input.trim().toLowerCase()}</strong>"
                         </button>
                     )}
-                </div>
+                </ListaQueCabe>
             )}
             <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>
                 {t('Pressione Enter ou vírgula para adicionar')}
@@ -228,6 +232,9 @@ export default function CrmPage() {
     // Form states
     const [formNome, setFormNome] = useState('')
     const [formTel, setFormTel] = useState('')
+    const [ddi, setDdi] = useState('55')
+    const [aviso, setAviso] = useState('')
+    const quadro = useRef<HTMLDivElement>(null)
     const [formEmail, setFormEmail] = useState('')
     const [formNotas, setFormNotas] = useState('')
     const [formTags, setFormTags] = useState<string[]>([])
@@ -266,13 +273,14 @@ export default function CrmPage() {
     useEffect(() => {
         fetch('/api/clinica')
             .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
-            .then(c => setLinguaClinica(linguaDoIdioma(c?.idioma)))
+            .then(c => { setLinguaClinica(linguaDoIdioma(c?.idioma)); setDdi(ddiDaClinica(c)) })
             .catch(err => console.error('[CRM] Não consegui ler o idioma da clínica, mensagens prontas em português:', err))
     }, [])
 
     // ── Contato — Add ──────────────────────
     const addContact = async (corrigirId?: string) => {
         if (!formNome || !formTel) { setFormError('Nome e Telefone são obrigatórios.'); return }
+        if (!numeroParaGravar(formTel)) { setFormError('Confira o WhatsApp: falta ou sobra algum número. De outro país, comece com + e o código do país.'); return }
         setFormError('')
         setRepetida(null)
         setSaving(true)
@@ -280,7 +288,7 @@ export default function CrmPage() {
             const res = await fetch('/api/contatos', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ nome: formNome, telefone: formTel.replace(/\D/g, ''), email: formEmail, notas: formNotas, tags: formTags, idioma: formIdioma, corrigirId }),
+                body: JSON.stringify({ nome: formNome, telefone: numeroParaGravar(formTel), email: formEmail, notas: formNotas, tags: formTags, idioma: formIdioma, corrigirId }),
             })
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}))
@@ -306,14 +314,15 @@ export default function CrmPage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ nome: formNome, telefone: formTel, email: formEmail, notas: formNotas, tags: formTags, idioma: formIdioma }),
             })
+            const data = await res.json().catch(() => ({}))
             if (!res.ok) {
-                const data = await res.json().catch(() => ({}))
                 setFormError(data.existente
                     ? t('Já existe {nome} com este telefone', { nome: data.existente.nome || data.existente.telefone })
                     : data.error || t('Erro {status}', { status: res.status }))
                 return
             }
             setShowEditModal(null)
+            setAviso([data.horarios && t('{n} próximos horários passaram para o número novo.', { n: data.horarios }), data.ficam?.length && t('O número antigo continua nos horários de {nomes}.', { nomes: data.ficam.join(', ') }), data.calendarioFicou && t('Salvei. O Google/Apple Agenda não atualizou: troque o telefone por lá.'), data.anotacaoFicou && t('Salvei o número, mas as anotações da agenda não acompanharam. Confira a alergia dela.')].filter(Boolean).join(' '))
             fetchData()
         } catch { setFormError('Erro de conexão.') }
         finally { setSaving(false) }
@@ -426,7 +435,7 @@ export default function CrmPage() {
     // ── Helpers ────────────────────────────
     const openEdit = (c: Contato) => {
         setFormNome(c.nome)
-        setFormTel(c.telefone)
+        setFormTel(numeroParaWhatsapp(c.telefone) ? `+${numeroParaWhatsapp(c.telefone)}` : c.telefone)
         setFormEmail(c.email || '')
         setFormNotas(c.notas || '')
         setFormTags(c.tags || [])
@@ -494,7 +503,8 @@ export default function CrmPage() {
             {/* ── Header ── */}
             <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>CRM</h1>
+                    <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>{t('Andamento das clientes')}</h1>
+                    <p className="text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t('Em que ponto cada uma está, de quem acabou de chegar a quem já voltou.')}</p>
                     <p className="text-sm mt-0.5" style={{ color: 'var(--text-muted)' }}>
                         {t('{n} de {total} contatos', { n: filteredContatos.length, total: contatos.length })}
                         {tagFiltro && <span className="ml-1">• {t('filtrando por')} <strong>{tagFiltro}</strong></span>}
@@ -561,7 +571,7 @@ export default function CrmPage() {
 
             {/* ── Pipeline Stats ── */}
             {colunas.length > 0 && (
-                <div className="grid gap-2 mb-4" style={{ gridTemplateColumns: `repeat(${Math.min(colunas.length, 6)}, 1fr)` }}>
+                <div className="grid grid-cols-3 sm:[grid-template-columns:var(--colunas)] gap-2 mb-4" style={{ '--colunas': `repeat(${Math.min(colunas.length, 6)}, minmax(0, 1fr))` } as React.CSSProperties}>
                     {colunas.map((col, i) => {
                         const count = filteredContatos.filter(c => c.etapa === col.slug).length
                         const prevCount = i > 0 ? filteredContatos.filter(c => c.etapa === colunas[i - 1].slug).length : null
@@ -588,8 +598,18 @@ export default function CrmPage() {
                 </div>
             )}
 
+            {aviso && <p role="status" data-aviso-crm className="mb-4 rounded-xl px-3 py-2.5 text-[13px]" style={{ border: '1px solid #4FA77B', color: 'var(--text-primary)' }}>{aviso}</p>}
             {/* ── Kanban Board ── */}
-            <div className="flex gap-3 overflow-x-auto pb-4" style={{ minHeight: 'calc(100vh - 280px)' }}>
+            {colunas.length > 1 && (
+                <div className="flex items-center justify-end gap-2 mb-2 text-[12px]" style={{ color: 'var(--text-secondary)' }}>
+                    <span className="mr-auto">{t('Há mais colunas para o lado: deslize ou use as setas.')}</span>
+                    {([[-1, '‹', 'Colunas anteriores'], [1, '›', 'Próximas colunas']] as const).map(([lado, seta, nome]) => (
+                        <button key={seta} type="button" aria-label={t(nome)} title={t(nome)} onClick={() => quadro.current?.scrollBy({ left: lado * 292, behavior: 'smooth' })}
+                            className="w-11 h-11 rounded-xl text-[20px] cursor-pointer" style={{ border: '1px solid var(--border-default)', background: 'var(--bg-card)', color: 'var(--text-primary)' }}>{seta}</button>
+                    ))}
+                </div>
+            )}
+            <div ref={quadro} className="quadro-etapas flex gap-3 overflow-x-auto pb-4" style={{ minHeight: 'calc(100vh - 280px)' }}>
                 {colunas.map(col => {
                     const colContatos = filteredContatos.filter(c => c.etapa === col.slug)
                     return (
@@ -635,20 +655,20 @@ export default function CrmPage() {
                                                     <GripVertical size={12} className="opacity-30 flex-shrink-0" style={{ color: 'var(--text-muted)' }} />
                                                     <span className="text-[12px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>{contato.nome}</span>
                                                 </div>
-                                                {/* Action buttons — aparecem no hover */}
-                                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 ml-1">
+                                                {/* Sempre à vista: no celular não há mouse para passar por cima. */}
+                                                <div className="flex flex-shrink-0 ml-1 -mt-1.5 -mr-1.5">
                                                     <button
                                                         onClick={() => openMsgModal(contato)}
                                                         title={t('Programar mensagem')}
-                                                        className="p-0.5 rounded-md hover:bg-[#EC4899]/10 transition-colors"
+                                                        aria-label={t('Programar mensagem')} className="w-9 h-9 grid place-items-center rounded-md hover:bg-[#EC4899]/10 transition-colors"
                                                     >
-                                                        <MessageSquare size={11} className="text-[#EC4899]" />
+                                                        <MessageSquare size={15} className="text-[#EC4899]" />
                                                     </button>
-                                                    <button onClick={() => openEdit(contato)} title={t('Editar')} className="p-0.5 rounded-md hover:bg-black/5 transition-colors">
-                                                        <Edit3 size={11} style={{ color: 'var(--text-muted)' }} />
+                                                    <button onClick={() => openEdit(contato)} title={t('Editar')} aria-label={t('Editar')} data-lapis className="w-9 h-9 grid place-items-center rounded-md hover:bg-black/5 transition-colors">
+                                                        <Edit3 size={15} style={{ color: 'var(--text-primary)' }} />
                                                     </button>
-                                                    <button onClick={() => deleteContact(contato.id)} title={t('Excluir')} className="p-0.5 rounded-md hover:bg-red-500/10 transition-colors">
-                                                        <Trash2 size={11} className="text-red-400" />
+                                                    <button onClick={() => deleteContact(contato.id)} title={t('Excluir')} aria-label={t('Excluir')} className="w-9 h-9 grid place-items-center rounded-md hover:bg-red-500/10 transition-colors">
+                                                        <Trash2 size={15} className="text-red-400" />
                                                     </button>
                                                 </div>
                                             </div>
@@ -745,7 +765,7 @@ export default function CrmPage() {
             {showAddModal && (
                 <Modal title={t('Novo Contato')} onClose={() => setShowAddModal(false)}>
                     <MInput label={t('Nome *')} value={formNome} onChange={setFormNome} />
-                    <MInput label={t('Telefone *')} value={formTel} onChange={v => { setFormTel(v); setRepetida(null) }} placeholder="5511999998888" />
+                    <CampoTelefone label={t('Telefone *')} ddi={ddi} value={formTel} onChange={v => { setFormTel(v); setRepetida(null) }} />
                     <MInput label={t('Email')} value={formEmail} onChange={setFormEmail} />
                     <MInput label={t('Notas')} value={formNotas} onChange={setFormNotas} textarea />
                     <div className="mb-3">
@@ -774,7 +794,7 @@ export default function CrmPage() {
             {showEditModal && (
                 <Modal title={`${t('Editar')} — ${showEditModal.nome}`} onClose={() => setShowEditModal(null)}>
                     <MInput label={t('Nome')} value={formNome} onChange={setFormNome} />
-                    <MInput label={t('Telefone')} value={formTel} onChange={setFormTel} />
+                    <CampoTelefone label={t('Telefone')} ddi={ddi} value={formTel} onChange={setFormTel} />
                     <MInput label={t('Email')} value={formEmail} onChange={setFormEmail} />
                     <MInput label={t('Notas')} value={formNotas} onChange={setFormNotas} textarea />
                     <div className="mb-3">
@@ -928,6 +948,16 @@ function Modal({ title, children, onClose }: { title: string; children: React.Re
                 </div>
                 {children}
             </div>
+        </div>
+    )
+}
+
+function CampoTelefone({ label, ddi, value, onChange }: { label: string; ddi: string; value: string; onChange: (v: string) => void }) {
+    return (
+        <div className="mb-3">
+            <label htmlFor="crm-telefone" className="block text-[11px] font-medium mb-1" style={{ color: 'var(--text-muted)' }}>{label}</label>
+            <CampoWhatsapp id="crm-telefone" value={value} ddiInicial={ddi} onChange={onChange} inputClassName="min-w-0 rounded-xl px-3 py-2.5 text-[13px] focus:outline-none"
+                style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }} />
         </div>
     )
 }

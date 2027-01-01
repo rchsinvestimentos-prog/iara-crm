@@ -1,7 +1,11 @@
 'use client'
 
 import CampoFaixa from '@/components/CampoFaixa'
-import { useState, useEffect } from 'react'
+import DiasDaSemana from '@/components/DiasDaSemana'
+import { diasParaGravar } from '@/lib/agenda/calculo'
+import { calaNoDiaFechado } from '@/lib/engine/horarios'
+import { useMoedaClinica } from '@/lib/moeda-clinica'
+import { useState, useEffect, useRef } from 'react'
 import {
     Building2, MessageCircle, Clock, Scissors, Wifi,
     ChevronRight, ChevronLeft, Check, Loader2, Sparkles,
@@ -22,6 +26,8 @@ interface ClinicaData {
     atendeSabado: boolean
     horarioSabado: string
     atendeDomingo: boolean
+    horarioDomingo: string
+    diasFechados: number[]
     sempreLigada: boolean
 }
 
@@ -40,6 +46,9 @@ export default function SetupPage() {
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [erro, setErro] = useState('')
+    // Sem ler o que está gravado não se salva: os valores de fábrica iriam por cima do horário que ela já escolheu na Agenda.
+    const [carregou, setCarregou] = useState(false)
+    const gravada = useRef<Parameters<typeof calaNoDiaFechado>[0] & { diasFechados?: number[] }>({})
     const [data, setData] = useState<ClinicaData>({
         nomeClinica: '',
         nomeDoutora: '',
@@ -52,6 +61,8 @@ export default function SetupPage() {
         atendeSabado: false,
         horarioSabado: '08:00 às 12:00',
         atendeDomingo: false,
+        horarioDomingo: '',
+        diasFechados: [],
         sempreLigada: true,
     })
     const [procs, setProcs] = useState<{ nome: string; valor: string; duracao: string }[]>([
@@ -63,7 +74,9 @@ export default function SetupPage() {
         fetch('/api/clinica')
             .then(r => r.json())
             .then(d => {
-                if (d.nomeClinica) {
+                if (d?.id) {
+                    setCarregou(true)
+                    gravada.current = { ...d, diasFechados: d.diasFechados || [] }
                     setData(prev => ({
                         ...prev,
                         nomeClinica: d.nomeClinica || '',
@@ -77,10 +90,13 @@ export default function SetupPage() {
                         atendeSabado: d.atendeSabado ?? false,
                         horarioSabado: d.horarioSabado || '08:00 às 12:00',
                         atendeDomingo: d.atendeDomingo ?? false,
+                        horarioDomingo: d.horarioDomingo || '',
+                        diasFechados: d.diasFechados || [],
                         sempreLigada: d.sempreLigada ?? true,
                     }))
-                }
+                } else setErro('Não consegui carregar o que já está gravado. Atualize a página.')
             })
+            .catch(err => { console.error('[Setup] clínica:', err); setErro('Não consegui carregar o que já está gravado. Atualize a página.') })
             .finally(() => setLoading(false))
     }, [])
 
@@ -90,15 +106,20 @@ export default function SetupPage() {
 
     /** Só passa de passo o que foi mesmo gravado. */
     const salvarStep = async (): Promise<boolean> => {
+        if (!carregou) { setErro('Não consegui carregar o que já está gravado. Atualize a página.'); return false }
+        if (data.atendeSabado && !data.horarioSabado) { setErro('Falta o horário do sábado.'); return false }
+        if (data.atendeDomingo && !data.horarioDomingo) { setErro('Falta o horário do domingo.'); return false }
         setSaving(true)
         setErro('')
         try {
             const res = await fetch('/api/clinica', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data),
+                body: JSON.stringify({ ...data, diasFechados: undefined, ...diasParaGravar(data.diasFechados, gravada.current.diasFechados) }),
             })
-            if (!res.ok) setErro((await res.json().catch(() => null))?.error || 'Não consegui salvar. Tente de novo.')
+            const volta = await res.json().catch(() => null)
+            if (!res.ok) setErro(volta?.error || 'Não consegui salvar. Tente de novo.')
+            else if (volta?.diasFechados) { gravada.current.diasFechados = volta.diasFechados; update('diasFechados', volta.diasFechados) }
             return res.ok
         } catch {
             setErro('Erro de conexão')
@@ -184,7 +205,7 @@ export default function SetupPage() {
             >
                 {step === 0 && <StepClinica data={data} update={update} />}
                 {step === 1 && <StepEstilo data={data} update={update} />}
-                {step === 2 && <StepHorarios data={data} update={update} />}
+                {step === 2 && <StepHorarios data={data} update={update} iaraCala={calaNoDiaFechado({ ...gravada.current, sempreLigada: data.sempreLigada })} />}
                 {step === 3 && <StepProcedimentos procs={procs} setProcs={setProcs} />}
                 {step === 4 && <StepConexao />}
             </div>
@@ -386,7 +407,7 @@ function StepEstilo({ data, update }: { data: ClinicaData; update: (k: keyof Cli
 
 // ─── Step 3: Horários ─────────────────────────────────────────────────────────
 
-function StepHorarios({ data, update }: { data: ClinicaData; update: (k: keyof ClinicaData, v: any) => void }) {
+function StepHorarios({ data, update, iaraCala }: { data: ClinicaData; update: (k: keyof ClinicaData, v: any) => void; iaraCala: boolean }) {
     return (
         <div className="space-y-5">
             <div>
@@ -400,6 +421,7 @@ function StepHorarios({ data, update }: { data: ClinicaData; update: (k: keyof C
             </div>
 
             <div className="space-y-4">
+                <DiasDaSemana fechados={data.diasFechados} onChange={v => update('diasFechados', v)} iaraCala={iaraCala} />
                 <Faixa label="Horário de Semana" value={data.horarioSemana} onChange={v => update('horarioSemana', v)} />
                 <Faixa label="Horário de Almoço (opcional)" value={data.almocoSemana} onChange={v => update('almocoSemana', v)} />
 
@@ -412,9 +434,12 @@ function StepHorarios({ data, update }: { data: ClinicaData; update: (k: keyof C
                 )}
 
                 <div className="flex items-center gap-3 py-2">
-                    <Toggle checked={data.atendeDomingo} onChange={v => update('atendeDomingo', v)} />
+                    <Toggle checked={data.atendeDomingo} onChange={v => { update('atendeDomingo', v); if (v && !data.horarioDomingo) update('horarioDomingo', data.horarioSemana) }} />
                     <span className="text-sm" style={{ color: 'var(--text-primary)' }}>Atende aos domingos</span>
                 </div>
+                {data.atendeDomingo && (
+                    <Faixa label="Horário de Domingo" value={data.horarioDomingo} onChange={v => update('horarioDomingo', v)} />
+                )}
 
                 <div className="pt-3 mt-3" style={{ borderTop: '1px solid var(--border-subtle)' }}>
                     <div className="flex items-center gap-3">
@@ -438,6 +463,7 @@ function StepProcedimentos({ procs, setProcs }: {
     procs: { nome: string; valor: string; duracao: string }[]
     setProcs: (p: any) => void
 }) {
+    const { simbolo } = useMoedaClinica()
     const addProc = () => setProcs([...procs, { nome: '', valor: '', duracao: '60' }])
     const updateProc = (i: number, field: string, value: string) => {
         const nova = [...procs]
@@ -476,7 +502,7 @@ function StepProcedimentos({ procs, setProcs }: {
                             />
                         </div>
                         <div className="col-span-5 sm:col-span-3">
-                            <label className="text-[10px] font-medium mb-1 block" style={{ color: 'var(--text-muted)' }}>Valor (R$)</label>
+                            <label className="text-[10px] font-medium mb-1 block" style={{ color: 'var(--text-muted)' }}>Valor ({simbolo})</label>
                             <input
                                 type="number"
                                 value={p.valor}

@@ -1,13 +1,15 @@
-import { manterProtegidas } from '@/lib/chaves-protegidas'
+import { semProtegidas } from '@/lib/chaves-protegidas'
+import { juntarConfiguracoes } from '@/lib/juntar-configuracoes'
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { horarioQueNaoEntendi } from '@/lib/agenda/calculo'
+import { horarioQueNaoEntendi, lerDiasFechados } from '@/lib/agenda/calculo'
 import { notificarMudancaConfig } from '@/lib/notificacao'
 import { z } from 'zod'
 import { juntarTraducoes } from '@/lib/traducoes'
 import { clinicaBasica, ehBasico, horariosDaClinica } from '@/lib/basico'
+import { lerFeriados, regrasDeFeriado } from '@/lib/feriados'
 
 // Validation schema — aceita todos os campos editáveis
 const UpdateClinicaSchema = z.object({
@@ -22,6 +24,8 @@ const UpdateClinicaSchema = z.object({
     // Horários detalhados
     horarioSemana: z.string().max(50).optional().nullable(),
     almocoSemana: z.string().max(50).optional().nullable(),
+    /** Dias de semana em que a clínica não abre (1 = segunda … 5 = sexta). Mora em configuracoes. */
+    diasFechados: z.array(z.number().int().min(1).max(5)).max(5).optional(),
     atendeSabado: z.boolean().optional().nullable(),
     horarioSabado: z.string().max(50).optional().nullable(),
     almocoSabado: z.string().max(50).optional().nullable(),
@@ -31,6 +35,8 @@ const UpdateClinicaSchema = z.object({
     atendeFeriado: z.boolean().optional().nullable(),
     horarioFeriado: z.string().max(50).optional().nullable(),
     almocoFeriado: z.string().max(50).optional().nullable(),
+    /** A tela mostrava "Atende feriados" ao salvar: o que foi junto é decisão dela (lib/feriados.ts). */
+    feriadosAVista: z.boolean().optional(),
     intervaloAtendimento: z.number().min(0).max(120).optional().nullable(),
     antecedenciaMinima: z.string().max(200).optional().nullable(),
     daCursos: z.boolean().optional().nullable(),
@@ -99,7 +105,7 @@ export async function GET() {
 
         const { senha, ...safe } = clinica
         const userType = (session?.user as any)?.userType || 'clinica'
-        return NextResponse.json({ ...(ehBasico(session) ? clinicaBasica(safe) : safe), userType })
+        return NextResponse.json({ ...(ehBasico(session) ? clinicaBasica(safe) : safe), diasFechados: lerDiasFechados(safe.configuracoes), userType })
     } catch (err) {
         console.error('[GET /api/clinica] Erro:', err)
         return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
@@ -120,7 +126,7 @@ export async function PUT(request: Request) {
         const basico = ehBasico(session)
         // No acesso básico a tela Agenda grava o horário de atendimento, e só ele.
         const body = basico ? horariosDaClinica(recebido ?? {}) : recebido
-        const { traducoes, ...validated } = UpdateClinicaSchema.parse(body)
+        const { traducoes, diasFechados, feriadosAVista, ...validated } = UpdateClinicaSchema.parse(body)
 
         // Buscar dados atuais para comparar depois
         const dadosAntigos = await prisma.clinica.findUnique({
@@ -175,15 +181,25 @@ export async function PUT(request: Request) {
         }
         if (ignorados.length) console.warn('[api/clinica] PUT ignorou campos que esta rota não grava', clinicaId, ignorados.join(','))
 
-        // Pacotes pagos e o "só o painel" moram dentro de configuracoes. A tela de voz grava o JSON inteiro de volta,
-        // então para essas chaves vale SEMPRE o que está no banco (lib/chaves-protegidas.ts).
+        // Pacotes pagos e o "só o painel" moram dentro de configuracoes. A tela de voz devolve o JSON inteiro: grava só as
+        // chaves que mudaram, e as protegidas nunca (lib/chaves-protegidas.ts).
+        const novas: Record<string, unknown> = {}
         if (dataToUpdate.configuracoes && typeof dataToUpdate.configuracoes === 'object' && !Array.isArray(dataToUpdate.configuracoes)) {
-            const nova = manterProtegidas(dataToUpdate.configuracoes as Record<string, unknown>, dadosAntigos?.configuracoes)
-            dataToUpdate.configuracoes = nova
+            const antes = (dadosAntigos?.configuracoes ?? {}) as Record<string, unknown>
+            for (const [chave, valor] of Object.entries(semProtegidas(dataToUpdate.configuracoes as Record<string, unknown>))) {
+                if (JSON.stringify(valor) !== JSON.stringify(antes[chave])) novas[chave] = valor
+            }
         } else if ('configuracoes' in dataToUpdate) {
-            delete dataToUpdate.configuracoes
             console.warn('[api/clinica] PUT ignorou configuracoes que não é objeto', clinicaId)
         }
+        delete dataToUpdate.configuracoes
+        if (diasFechados) novas.diasFechados = diasFechados
+        if (body.nomeClinica !== undefined || body.horarioSemana !== undefined) novas.dadosPelaClinica = true // os primeiros passos só riscam o que ela mesma salvou
+
+        // Sem saber o país, a tela não mostra feriado nenhum: não é decisão, e a pergunta vem quando ela disser qual é.
+        const decideFeriados = feriadosAVista === true && typeof validated.atendeFeriado === 'boolean' && !!dadosAntigos && !!regrasDeFeriado(dadosAntigos).pais
+        // Passou a fechar agora: a tela diz, para ninguém descobrir pela cliente.
+        const feriadosFecham = decideFeriados && !validated.atendeFeriado && !lerFeriados(dadosAntigos?.configuracoes).decidiu
 
         // Forçar atualização do updatedAt para invalidar cache de IA
         dataToUpdate.updatedAt = new Date()
@@ -196,10 +212,14 @@ export async function PUT(request: Request) {
             dataToUpdate.autorizouCuidadosPos = new Date(dataToUpdate.autorizouCuidadosPos as string)
         }
 
-        const updated = await prisma.clinica.update({
+        const gravar = prisma.clinica.update({
             where: { id: clinicaId },
             data: dataToUpdate,
         })
+        // Junto com o horário, ou nada. Antes do update, que devolve a clínica como ficou.
+        const updated = Object.keys(novas).length || decideFeriados
+            ? (await prisma.$transaction([juntarConfiguracoes(clinicaId, novas, decideFeriados ? { decidiu: true } : undefined, 'feriados'), gravar]))[1]
+            : await gravar
 
         // Aviso por WhatsApp para a doutora a cada alteração salva.
         // DESLIGADO: nunca funcionou (o id ia como texto e a busca falhava em
@@ -220,7 +240,7 @@ export async function PUT(request: Request) {
         }
 
         const { senha, ...safe } = updated
-        return NextResponse.json(basico ? clinicaBasica(safe) : safe)
+        return NextResponse.json({ ...(basico ? clinicaBasica(safe) : safe), diasFechados: diasFechados ?? lerDiasFechados(safe.configuracoes), ...(feriadosFecham && { feriadosFecham }) })
     } catch (err) {
         if (err instanceof z.ZodError) {
             return NextResponse.json({ error: 'Dados inválidos', details: err.issues }, { status: 400 })

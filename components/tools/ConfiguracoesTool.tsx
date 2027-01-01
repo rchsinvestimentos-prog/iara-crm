@@ -1,17 +1,24 @@
 'use client'
 
-import { dadoParaSinal, formasDoPais, type FormasPagamento as FormasPagamentoPais } from '@/lib/formas-pagamento'
+import { dadoParaSinal, formasDoPais, formasDoSinal, type FormasPagamento as FormasPagamentoPais } from '@/lib/formas-pagamento'
 import { lerOrientacoes, type CuidadoItem, type OrientacaoPos } from '@/lib/cuidados-pos'
 import CampoWhatsapp, { separarNumero } from '@/components/CampoWhatsapp'
 import { erroNoPreco, precoParaSalvar, textoDoPreco, tipoDoValor, valorInicialDoForm, type TipoValor } from '@/lib/preco-procedimento'
-import { MOEDAS, PAISES_ENDERECO, simboloMoeda, buscarCidadePorCodigoPostal, codigoPostalCompleto, localDoPais, montarEndereco, paisPorDdi, separarPaisDoEndereco, trocarPaisDoEndereco, type CodigoPais } from '@/lib/paises-endereco'
+import { MOEDAS, PAISES_ENDERECO, simboloMoeda, buscarCidadePorCodigoPostal, codigoPostalCompleto, ddiDaClinica, localDoPais, montarEndereco, paisPorDdi, separarPaisDoEndereco, trocarPaisDoEndereco, type CodigoPais } from '@/lib/paises-endereco'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import AnexosProcedimento from './AnexosProcedimento'
 import { useT } from '@/components/IdiomaProvider'
+import DiasDaSemana, { diasQueAbrem } from '@/components/DiasDaSemana'
+import FeriadosDaClinica from '@/components/FeriadosDaClinica'
+import { abrirLink } from '@/components/LinkDaCliente'
+import { confirmar } from '@/lib/dentro'
+import NomeParaCliente from '@/components/NomeParaCliente'
+import { AvisoDoSinal } from '@/components/SinalSemPagamento'
 import { comCampo, doCampo, TextoEmIdiomas, soOCampo, velhasDoCampo } from '@/components/IdiomaDaPaciente'
 import { traducoesDe, type Traducoes } from '@/lib/lingua'
-import { pontasDaFaixa } from '@/lib/agenda/calculo'
+import { calaNoDiaFechado } from '@/lib/engine/horarios'
+import { diasParaGravar, pontasDaFaixa } from '@/lib/agenda/calculo'
 import { Building2, Phone, Award, Save, Plus, Trash2, Edit3, QrCode, RefreshCw, Wifi, WifiOff, Loader2, Check, Clock, GraduationCap, Calendar, Tag, Package, MapPin, CreditCard, MessageSquare, Instagram, ShieldCheck, Heart, MessageSquareText, Bot } from 'lucide-react'
 
 // ==================== Interfaces ====================
@@ -98,7 +105,13 @@ interface RedesSociais {
     site: string
 }
 
+const NAO_CARREGOU = 'Não consegui carregar o que já está gravado. Atualize a página.'
+
 interface ClinicaData {
+    configuracoes?: unknown
+    sempreLigada?: boolean | null
+    timezone?: string | null
+    idioma?: string | null
     nome: string
     nomeClinica: string | null
     nomeAssistente: string | null
@@ -112,6 +125,7 @@ interface ClinicaData {
     // Horários
     horarioSemana: string | null
     almocoSemana: string | null
+    diasFechados?: number[]
     atendeSabado: boolean | null
     horarioSabado: string | null
     almocoSabado: string | null
@@ -156,14 +170,17 @@ function joinTime(start: string, end: string): string {
 
 // ==================== Componente ====================
 
-export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clinica' | 'servicos' | 'avancado' | 'all' }) {
+export default function ConfiguracoesTool({ section = 'all', irParaPagamento }: { section?: 'clinica' | 'horarios' | 'servicos' | 'avancado' | 'all'; /** abre a aba das formas de pagamento */ irParaPagamento?: () => void }) {
     const { t, locale } = useT()
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [saved, setSaved] = useState(false)
     const [erroSalvar, setErroSalvar] = useState('')
+    // Sem ler o que está gravado não se salva: os campos vazios da tela iriam por cima.
+    const [carregou, setCarregou] = useState(false)
     const [savingBloco, setSavingBloco] = useState<string | null>(null)
     const [savedBloco, setSavedBloco] = useState<string | null>(null)
+    const [feriadosFecham, setFeriadosFecham] = useState(false)
     const [clinica, setClinica] = useState<ClinicaData | null>(null)
 
     // ---- Dados da Clínica ----
@@ -194,6 +211,9 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     // ---- Horários ----
     const [horarioSemana, setHorarioSemana] = useState('')
     const [almocoSemana, setAlmocoSemana] = useState('')
+    // null = ainda não carregou: aí não vai no corpo, para não reabrir um dia fechado na Agenda.
+    const [diasFechados, setDiasFechados] = useState<number[] | null>(null)
+    const diasGravados = useRef<number[] | null>(null)
     const [atendeSabado, setAtendeSabado] = useState(false)
     const [horarioSabado, setHorarioSabado] = useState('')
     const [almocoSabado, setAlmocoSabado] = useState('')
@@ -346,6 +366,8 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 // Horários
                 setHorarioSemana(data.horarioSemana || '')
                 setAlmocoSemana(data.almocoSemana || '')
+                setDiasFechados(data.diasFechados || [])
+                diasGravados.current = data.diasFechados || []
                 setAtendeSabado(data.atendeSabado || false)
                 setHorarioSabado(data.horarioSabado || '')
                 setAlmocoSabado(data.almocoSabado || '')
@@ -380,6 +402,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 setMinutosReservaSinal(data.minutosReservaSinal != null ? String(data.minutosReservaSinal) : '30')
                 setLinkPagamentoSinal(data.linkPagamentoSinal || '')
                 setRedesSociais(data.redesSociais || { instagram: '', tiktok: '', facebook: '', site: '' })
+                setCarregou(true)
 
                 // Verificar status real do WhatsApp via Evolution API
                 if (data.evolutionInstance) {
@@ -391,7 +414,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                         setWhatsStatus('desconectado')
                     }
                 }
-            }
+            } else console.error(`[Configurar IARA] /api/clinica respondeu ${clinicaRes.status}`)
 
             if (procRes.ok) setProcedimentos(await procRes.json())
             if (cursoRes.ok) setCursos(await cursoRes.json())
@@ -409,10 +432,31 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     }, [])
 
     useEffect(() => { loadData() }, [loadData])
+    // Veio pelo recado do sinal: cai em cima do campo, não no alto da aba.
+    useEffect(() => { if (!loading && section === 'avancado' && window.location.hash === '#formas-de-pagamento') document.getElementById('formas-de-pagamento')?.scrollIntoView({ block: 'center' }) }, [loading, section])
+
+    /** Um dia fechado em outra tela enquanto esta estava aberta passa a aparecer aqui. */
+    const lerDias = async (res: Response) => {
+        const { diasFechados: dias, feriadosFecham: fecham } = await res.json().catch(() => ({})) as { diasFechados?: number[]; feriadosFecham?: boolean }
+        setFeriadosFecham(fecham === true)
+        if (dias) { diasGravados.current = dias; setDiasFechados(dias) }
+    }
 
     // ==================== Salvar Bloco Individual ====================
 
+    /** O nome e o WhatsApp da dona também aparecem na Equipe e na agenda. A clínica já está salva: se isto falhar, só avisa. */
+    const levarParaEquipe = async () => {
+        try {
+            const res = await fetch('/api/clinica/profissionais/sync-titular', { method: 'POST' })
+            if (!res.ok) throw new Error(`sync-titular respondeu ${res.status}`)
+        } catch (err) {
+            console.error('Erro ao levar os dados da dona para a Equipe:', err)
+            alert(t('Os dados da clínica foram salvos, mas o seu nome e o seu WhatsApp não mudaram na Equipe. Salve de novo ou corrija lá.'))
+        }
+    }
+
     const salvarBloco = async (bloco: string) => {
+        if (!carregou) { alert(t(NAO_CARREGOU)); return }
         setSavingBloco(bloco)
         setSavedBloco(null)
         try {
@@ -443,6 +487,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 payload = {
                     horarioSemana: horarioSemana || null,
                     almocoSemana: almocoSemana || null,
+                    ...diasParaGravar(diasFechados, diasGravados.current),
                     atendeSabado,
                     horarioSabado: horarioSabado || null,
                     almocoSabado: almocoSabado || null,
@@ -450,6 +495,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     horarioDomingo: horarioDomingo || null,
                     almocoDomingo: almocoDomingo || null,
                     atendeFeriado,
+                    feriadosAVista: true,
                     horarioFeriado: horarioFeriado || null,
                     almocoFeriado: almocoFeriado || null,
                     intervaloAtendimento,
@@ -480,10 +526,11 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 body: JSON.stringify(payload),
             })
             if (res.ok) {
+                if (bloco === 'horarios') await lerDias(res)
                 if (bloco === 'dados') {
                     setPaisClinica(paisEndereco)
                     setPaisMudouNaTela(false)
-                    await fetch('/api/clinica/profissionais/sync-titular', { method: 'POST' }).catch(() => {})
+                    await levarParaEquipe()
                 }
                 setSavedBloco(bloco)
                 setTimeout(() => setSavedBloco(null), 3000)
@@ -504,6 +551,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
     // ==================== Salvar Clínica ====================
 
     const salvarClinica = async () => {
+        if (!carregou) { setErroSalvar(t(NAO_CARREGOU)); return }
         setSaving(true)
         setSaved(false)
         setErroSalvar('')
@@ -526,6 +574,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     moeda: moedaClinica,
                     horarioSemana: horarioSemana || null,
                     almocoSemana: almocoSemana || null,
+                    ...diasParaGravar(diasFechados, diasGravados.current),
                     atendeSabado,
                     horarioSabado: horarioSabado || null,
                     almocoSabado: almocoSabado || null,
@@ -553,9 +602,10 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 }),
             })
             if (res.ok) {
+                await lerDias(res)
                 setPaisClinica(paisEndereco)
                 setPaisMudouNaTela(false)
-                await fetch('/api/clinica/profissionais/sync-titular', { method: 'POST' }).catch(() => {})
+                await levarParaEquipe()
                 setSaved(true)
                 setTimeout(() => setSaved(false), 3000)
             } else {
@@ -572,14 +622,18 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
 
     // ==================== CRUD Procedimentos ====================
 
+    const temComoPagar = !carregou || formasDoSinal({ linkPagamentoSinal, formasPagamento, pais: paisEndereco, configuracoes: clinica?.configuracoes }).length > 0
+    const comSinalProprio = procedimentos.filter(p => p.exigeSinal && Number(p.valorSinal) > 0)
+    const valorDoSinalNaTela = (p: Procedimento) => (p.exigeSinal && Number(p.valorSinal) > 0) || (cobrarParaAgendar && Number(valorSinalPadrao) > 0)
+
     const precoDoForm = () => precoParaSalvar(formProc.tipoValor || 'fixo', formProc.valor, formProc.valorAte)
 
-    const salvarProc = async () => {
-        if (!formProc.nome.trim()) return
+    const salvarProc = async (): Promise<boolean> => {
+        if (!formProc.nome.trim()) { alert(t('Escreva o nome do procedimento.')); return false }
         const erroPreco = erroNoPreco(formProc.tipoValor || 'fixo', formProc.valor, formProc.valorAte)
         if (erroPreco) {
             alert(t(erroPreco))
-            return
+            return false
         }
         setSavingProc(true)
         try {
@@ -614,6 +668,8 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 setEditandoProc(null)
                 setNovoProc(false)
                 setFormProc({ id: '', nome: '', valor: 0, desconto: 0, parcelas: '', duracao: '', descricao: '', profissionalIds: [], exigeSinal: false, valorSinal: '', tipoValor: 'fixo', valorAte: '', traducoes: {} })
+                abrirLink(true)
+                return true
             } else {
                 const errData = await res.json().catch(() => ({}))
                 console.error('[salvarProc] Erro API:', res.status, errData)
@@ -625,16 +681,23 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
         } finally {
             setSavingProc(false)
         }
+        return false
     }
 
-    const excluirProc = async (id: string) => {
+    /** Pergunta antes: a lixeira fica ao lado do lápis, e um toque a mais apagava sem volta. */
+    const excluir = async (rota: string, nome: string | undefined, id: string, tirar: () => void) => {
+        if (!(await confirmar(t('Excluir "{nome}"? Não dá para desfazer.', { nome: nome || '' }), { sim: t('Excluir'), nao: t('Voltar') }))) return
         try {
-            const res = await fetch(`/api/procedimentos?id=${id}`, { method: 'DELETE' })
-            if (res.ok) setProcedimentos(prev => prev.filter(p => p.id !== id))
+            const res = await fetch(`/api/${rota}?id=${id}`, { method: 'DELETE' })
+            if (!res.ok) throw new Error(`respondeu ${res.status}`)
+            tirar()
         } catch (err) {
-            console.error('Erro ao excluir:', err)
+            console.error(`[Configurar IARA] não excluí em ${rota}:`, err)
+            alert(t('Não consegui excluir. Tente de novo.'))
         }
     }
+
+    const excluirProc = (id: string) => excluir('procedimentos', procedimentos.find(x => x.id === id)?.nome, id, () => setProcedimentos(prev => prev.filter(p => p.id !== id)))
 
     const editarProc = (p: Procedimento) => {
         setEditandoProc(p.id)
@@ -682,14 +745,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
         }
     }
 
-    const excluirCurso = async (id: string) => {
-        try {
-            const res = await fetch(`/api/cursos?id=${id}`, { method: 'DELETE' })
-            if (res.ok) setCursos(prev => prev.filter(c => c.id !== id))
-        } catch (err) {
-            console.error('Erro ao excluir curso:', err)
-        }
-    }
+    const excluirCurso = (id: string) => excluir('cursos', cursos.find(x => x.id === id)?.nome, id, () => setCursos(prev => prev.filter(c => c.id !== id)))
 
     const editarCurso = (c: Curso) => {
         setEditandoCurso(c.id)
@@ -724,12 +780,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
         finally { setSavingPromo(false) }
     }
 
-    const excluirPromo = async (id: string) => {
-        try {
-            const res = await fetch(`/api/promocoes?id=${id}`, { method: 'DELETE' })
-            if (res.ok) setPromocoes(prev => prev.filter(p => p.id !== id))
-        } catch (err) { console.error('Erro:', err) }
-    }
+    const excluirPromo = (id: string) => excluir('promocoes', promocoes.find(x => x.id === id)?.nome, id, () => setPromocoes(prev => prev.filter(p => p.id !== id)))
 
     // ==================== CRUD Combos ====================
 
@@ -758,12 +809,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
         finally { setSavingCombo(false) }
     }
 
-    const excluirCombo = async (id: string) => {
-        try {
-            const res = await fetch(`/api/combos?id=${id}`, { method: 'DELETE' })
-            if (res.ok) setCombos(prev => prev.filter(c => c.id !== id))
-        } catch (err) { console.error('Erro:', err) }
-    }
+    const excluirCombo = (id: string) => excluir('combos', combos.find(x => x.id === id)?.nome, id, () => setCombos(prev => prev.filter(c => c.id !== id)))
 
     // ==================== Pós-Procedimento Helpers ====================
 
@@ -828,8 +874,11 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
         if (full && linkGerado) setLinkMaps(`https://maps.google.com/maps?q=${encodeURIComponent(full)}`)
     }
 
+    const ddiInicial = ddiDaClinica({ whatsappClinica, pais: paisEndereco, timezone: clinica?.timezone, idioma: clinica?.idioma })
+
     return (
         <div className="space-y-6">
+            {!carregou && <p role="alert" data-nao-carregou className="text-[13px] p-3 rounded-xl" style={{ border: '1px solid #E0665A', color: 'var(--text-primary)' }}>{t(NAO_CARREGOU)}</p>}
 
             {/* ============ 1. DADOS DA CLÍNICA ============ */}
             {(section === 'all' || section === 'clinica') && (<>
@@ -843,16 +892,16 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                         <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('Nome da Clínica')}</label>
                         <input className={inputClass} style={inputStyle} value={nomeClinica} onChange={(e) => setNomeClinica(e.target.value)} placeholder="Studio Maria Helena" />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid sm:grid-cols-2 gap-3">{/* no celular, um embaixo do outro: dividindo a linha, o número saía cortado */}
                         <div>
                             <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('WhatsApp da Clínica')}</label>
                             <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>{t('Número que a IARA usa para atender seus clientes')}</p>
-                            <CampoWhatsapp value={whatsappClinica} onChange={setWhatsappClinica} placeholder="41999999999" inputClassName={inputClass} style={inputStyle} />
+                            <CampoWhatsapp value={whatsappClinica} onChange={setWhatsappClinica} ddiInicial={ddiInicial} placeholder="41999999999" inputClassName={inputClass} style={inputStyle} />
                         </div>
                         <div>
                             <label className={labelClass} style={{ color: 'var(--text-muted)' }}>{t('WhatsApp Pessoal (Dra)')}</label>
                             <p className="text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>{t('Você recebe relatórios e notificações neste número')}</p>
-                            <CampoWhatsapp value={whatsappPessoal} onChange={setWhatsappPessoal} placeholder="41988888888" inputClassName={inputClass} style={inputStyle} />
+                            <CampoWhatsapp value={whatsappPessoal} onChange={setWhatsappPessoal} ddiInicial={ddiInicial} placeholder="41988888888" inputClassName={inputClass} style={inputStyle} />
                         </div>
                     </div>
 
@@ -995,7 +1044,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                         <div className="flex items-center justify-between mb-2">
                             <label className="text-[12px] font-semibold" style={{ color: 'var(--text-primary)' }}>
                                 ⭐ {t('Avaliação Google')}
-                                <span className="ml-2 text-[9px] font-normal px-1.5 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(6,214,160,0.15)', color: 'var(--aviso-verde)' }}>{t('Automático no NPS')}</span>
+                                <span className="ml-2 text-[9px] font-normal px-1.5 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(6,214,160,0.15)', color: 'var(--aviso-verde)' }}>{t('Automático na pesquisa de satisfação')}</span>
                             </label>
                         </div>
 
@@ -1199,11 +1248,12 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                         traducoes={doCampo(formProc.traducoes, 'nome')} velhas={velhasDoCampo(formProc.traducoes, 'nome', formProc.nome)} onMudar={(l, texto) => setFormProc(p => ({ ...p, traducoes: comCampo(p.traducoes, l, 'nome', texto, p.nome) }))}>
                                         <input className="w-full px-3 py-2 text-[12px] rounded-lg focus:outline-none" style={innerInputStyle} value={formProc.nome} onChange={(e) => setFormProc({ ...formProc, nome: e.target.value })} placeholder={t('Ex: Micropigmentação Sobrancelhas')} />
                                     </TextoEmIdiomas>
+                                    <NomeParaCliente key={editandoProc ?? 'novo'} nome={formProc.nome} idiomaClinica={idiomaClinica} pais={paisEndereco} traducoes={formProc.traducoes} aoSalvar reservar onMudar={(l, nome) => setFormProc(p => ({ ...p, traducoes: comCampo(p.traducoes, l, 'nome', nome, p.nome) }))} />
                                 </div>
-                                <div>
+                                <div className="col-span-2 sm:col-span-1">
                                     <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Valor')} ({moeda})</label>
                                     <div className="flex gap-1.5">
-                                        <select className="px-2 py-2 text-[11px] rounded-lg focus:outline-none shrink-0" style={innerInputStyle}
+                                        <select className="px-2 py-2 text-[12px] rounded-lg focus:outline-none shrink-0" style={innerInputStyle}
                                             value={formProc.tipoValor || 'fixo'}
                                             onChange={(e) => setFormProc({ ...formProc, tipoValor: e.target.value as TipoValor })}>
                                             <option value="fixo">{t('Valor fixo')}</option>
@@ -1260,7 +1310,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 <label className="text-[11px] block mb-1" style={{ color: 'var(--text-muted)' }}>👩‍⚕️ {t('Quem realiza este procedimento?')}</label>
                                 <div className="flex flex-wrap gap-2 mt-1">
                                     {profissionais.length === 0 ? (
-                                        <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{t('Nenhum profissional cadastrado nas configurações de equipe.')}</p>
+                                        <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{t('Ninguém cadastrado ainda. Se é você quem atende, salve o serviço: em seguida a IARA oferece isso num toque.')}</p>
                                     ) : (
                                         profissionais.map((prof) => {
                                             const isChecked = formProc.profissionalIds?.includes(String(prof.id))
@@ -1308,6 +1358,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                         placeholder={t('Valor do sinal ({moeda}). Ex: 100', { moeda })}
                                     />
                                 )}
+                                {formProc.exigeSinal && !temComoPagar && <AvisoDoSinal falta={[formProc.nome.trim() || t('este procedimento')]} rotulo="Salvar e cadastrar a forma de pagamento" aoIr={async () => { if (await salvarProc()) irParaPagamento?.() }} />}
                             </div>
                             {/* Anexos sobem na hora, então precisam do procedimento já criado. */}
                             <div className="col-span-2">
@@ -1320,7 +1371,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                 )}
                             </div>
                             <div className="flex gap-2">
-                                <button onClick={salvarProc} disabled={savingProc} className="text-[11px] font-medium px-4 py-2 bg-forte text-white rounded-lg flex items-center gap-1.5 disabled:opacity-50">
+                                <button onClick={() => salvarProc()} disabled={savingProc} className="text-[11px] font-medium px-4 py-2 bg-forte text-white rounded-lg flex items-center gap-1.5 disabled:opacity-50">
                                     {savingProc ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} {t('Salvar')}
                                 </button>
                                 <button onClick={() => { setNovoProc(false); setEditandoProc(null) }} className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('Cancelar')}</button>
@@ -1329,12 +1380,14 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     )
                 }
 
+                {!novoProc && !temComoPagar && irParaPagamento && <AvisoDoSinal falta={procedimentos.filter(p => valorDoSinalNaTela(p)).map(p => p.nome)} aoIr={irParaPagamento} />}
+
                 {/* Lista procedimentos */}
                 <div className="space-y-2">
                     {procedimentos.length === 0 ? (
                         <div className="text-center py-8">
                             <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{t('Nenhum procedimento cadastrado')}</p>
-                            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>{t('Clique em "Adicionar" para começar')}</p>
+                            {!novoProc && <button type="button" className="btn-primary mt-3" onClick={() => setNovoProc(true)}>{t('Cadastrar o primeiro')}</button>}
                         </div>
                     ) : (
                         procedimentos.map((p) => (
@@ -1359,10 +1412,10 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                         </div>
                                     )}
                                 </div>
-                                <button onClick={() => editarProc(p)} className="p-1.5 rounded-lg transition-colors" style={{ color: 'var(--text-muted)' }}>
+                                <button aria-label={t('Editar {nome}', { nome: p.nome })} onClick={() => editarProc(p)} className="p-1.5 rounded-lg transition-colors" style={{ color: 'var(--text-muted)' }}>
                                     <Edit3 size={13} />
                                 </button>
-                                <button onClick={() => excluirProc(p.id)} className="p-1.5 rounded-lg hover:bg-red-500/10 transition-colors" style={{ color: 'var(--text-muted)' }}>
+                                <button aria-label={t('Excluir {nome}', { nome: p.nome })} onClick={() => excluirProc(p.id)} className="p-1.5 rounded-lg hover:bg-red-500/10 transition-colors" style={{ color: 'var(--text-muted)' }}>
                                     <Trash2 size={13} />
                                 </button>
                             </div>
@@ -1378,7 +1431,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                         <GraduationCap size={15} className="text-destaque-texto" />
                         {t('Cursos')}
                     </h3>
-                    <button
+                    <button role="switch" aria-checked={daCursos} aria-label={t('Cursos')}
                         onClick={() => setDaCursos(!daCursos)}
                         className={`relative w-10 h-5 rounded-full transition-colors ${daCursos ? 'bg-forte' : 'bg-gray-300 dark:bg-gray-600'}`}
                     >
@@ -1513,10 +1566,10 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                                     {c.descricao && <p className="text-[10px] mt-1 line-clamp-2" style={{ color: 'var(--text-muted)' }}>{c.descricao}</p>}
                                                 </div>
                                                 <div className="flex gap-1 ml-2">
-                                                    <button onClick={() => editarCurso(c)} className="p-1.5 rounded-lg transition-colors" style={{ color: 'var(--text-muted)' }}>
+                                                    <button aria-label={t('Editar {nome}', { nome: c.nome })} onClick={() => editarCurso(c)} className="p-1.5 rounded-lg transition-colors" style={{ color: 'var(--text-muted)' }}>
                                                         <Edit3 size={13} />
                                                     </button>
-                                                    <button onClick={() => excluirCurso(c.id)} className="p-1.5 rounded-lg hover:bg-red-500/10 transition-colors" style={{ color: 'var(--text-muted)' }}>
+                                                    <button aria-label={t('Excluir {nome}', { nome: c.nome })} onClick={() => excluirCurso(c.id)} className="p-1.5 rounded-lg hover:bg-red-500/10 transition-colors" style={{ color: 'var(--text-muted)' }}>
                                                         <Trash2 size={13} />
                                                     </button>
                                                 </div>
@@ -1532,7 +1585,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             </>)}
 
             {/* ============ 7. HORÁRIOS ============ */}
-            {(section === 'all' || section === 'avancado') && (<>
+            {(section === 'all' || section === 'horarios') && (<>
             < div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle} >
                 <h3 className="text-[13px] font-semibold flex items-center gap-2 mb-4" style={{ color: 'var(--text-primary)' }}>
                     <Clock size={15} className="text-destaque-texto" />
@@ -1542,8 +1595,9 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 <div className="space-y-4">
                     {/* Seg-Sex */}
                     <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-                        <p className="text-[11px] font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>{t('Segunda a Sexta')}</p>
-                        <div className="grid grid-cols-2 gap-3">
+                        <p className="text-[11px] font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>{diasFechados ? diasQueAbrem(diasFechados, locale, t, 'long') : t('Segunda a Sexta')}</p>
+                        {diasFechados && <div className="mb-3"><DiasDaSemana fechados={diasFechados} onChange={setDiasFechados} iaraCala={!!clinica && calaNoDiaFechado(clinica)} /></div>}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label className="text-[10px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Horário')}</label>
                                 <div className="flex items-center gap-1.5">
@@ -1567,12 +1621,12 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                         <div className="flex items-center justify-between mb-2">
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Sábado')}</p>
-                            <button onClick={() => setAtendeSabado(!atendeSabado)} className={`relative w-9 h-5 rounded-full transition-colors ${atendeSabado ? 'bg-forte' : 'bg-gray-300 dark:bg-gray-600'}`}>
+                            <button onClick={() => { setAtendeSabado(!atendeSabado); if (!atendeSabado && !horarioSabado) setHorarioSabado(horarioSemana) }} role="switch" aria-checked={atendeSabado} aria-label={t('Sábado')} className={`relative w-9 h-5 rounded-full transition-colors ${atendeSabado ? 'bg-forte' : 'bg-gray-300 dark:bg-gray-600'}`}>
                                 <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${atendeSabado ? 'translate-x-4' : ''}`} />
                             </button>
                         </div>
                         {atendeSabado && (
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className="text-[10px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Horário')}</label>
                                     <div className="flex items-center gap-1.5">
@@ -1597,12 +1651,12 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                         <div className="flex items-center justify-between mb-2">
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Domingo')}</p>
-                            <button onClick={() => setAtendeDomingo(!atendeDomingo)} className={`relative w-9 h-5 rounded-full transition-colors ${atendeDomingo ? 'bg-forte' : 'bg-gray-300 dark:bg-gray-600'}`}>
+                            <button onClick={() => { setAtendeDomingo(!atendeDomingo); if (!atendeDomingo && !horarioDomingo) setHorarioDomingo(horarioSemana) }} role="switch" aria-checked={atendeDomingo} aria-label={t('Domingo')} className={`relative w-9 h-5 rounded-full transition-colors ${atendeDomingo ? 'bg-forte' : 'bg-gray-300 dark:bg-gray-600'}`}>
                                 <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${atendeDomingo ? 'translate-x-4' : ''}`} />
                             </button>
                         </div>
                         {atendeDomingo && (
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className="text-[10px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Horário')}</label>
                                     <div className="flex items-center gap-1.5">
@@ -1632,7 +1686,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                             </button>
                         </div>
                         {atendeFeriado && (
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className="text-[10px] block mb-1" style={{ color: 'var(--text-muted)' }}>{t('Horário')}</label>
                                     <div className="flex items-center gap-1.5">
@@ -1652,6 +1706,9 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                             </div>
                         )}
                     </div>
+
+                    <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}><FeriadosDaClinica versao={savedBloco} />
+                        {feriadosFecham && <p data-feriados-fecham role="status" className="text-[13px] font-semibold mt-2" style={{ color: 'var(--aviso-verde)' }}>✓ {t('Horário salvo. Agora a agenda fecha nos feriados nacionais. Quem já está marcado continua.')}</p>}</div>
 
                     {/* Intervalo entre atendimentos */}
                     <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
@@ -1801,7 +1858,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                             </p>
                                             {procsNomes.length > 0 && <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>📋 {procsNomes.join(', ')}</p>}
                                         </div>
-                                        <button onClick={() => excluirPromo(p.id)} className="p-1.5 rounded-lg hover:bg-red-500/10" style={{ color: 'var(--text-muted)' }}><Trash2 size={13} /></button>
+                                        <button aria-label={t('Excluir {nome}', { nome: p.nome })} onClick={() => excluirPromo(p.id)} className="p-1.5 rounded-lg hover:bg-red-500/10" style={{ color: 'var(--text-muted)' }}><Trash2 size={13} /></button>
                                     </div>
                                 </div>
                             )
@@ -1891,7 +1948,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                                             </div>
                                             {procsNomes.length > 0 && <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>📋 {procsNomes.join(' + ')}</p>}
                                         </div>
-                                        <button onClick={() => excluirCombo(c.id)} className="p-1.5 rounded-lg hover:bg-red-500/10" style={{ color: 'var(--text-muted)' }}><Trash2 size={13} /></button>
+                                        <button aria-label={t('Excluir {nome}', { nome: c.nome })} onClick={() => excluirCombo(c.id)} className="p-1.5 rounded-lg hover:bg-red-500/10" style={{ color: 'var(--text-muted)' }}><Trash2 size={13} /></button>
                                     </div>
                                 </div>
                             )
@@ -1991,7 +2048,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
             < div className="backdrop-blur-xl rounded-2xl p-5" style={cardStyle} >
                 <h3 className="text-[13px] font-semibold flex items-center gap-2 mb-4" style={{ color: 'var(--text-primary)' }}>
                     <Heart size={15} className="text-destaque-texto" />
-                    {t('Personalização VIP')}
+                    {t('Pagamento, sinal e redes sociais')}
                 </h3>
                 <p className="text-[10px] mb-4" style={{ color: 'var(--text-muted)' }}>{t('Quanto mais detalhes, mais inteligente e personalizada a IARA fica para sua clínica')}</p>
 
@@ -1999,7 +2056,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                     {/* Localização — link Maps (endereço já está na seção Clínica) */}
 
                     {/* Formas de pagamento */}
-                    <div className="p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
+                    <div id="formas-de-pagamento" className="p-3 rounded-xl scroll-mt-24" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                         <div className="flex items-center gap-2 mb-2">
                             <CreditCard size={13} className="text-destaque-texto" />
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Formas de Pagamento')}</p>
@@ -2031,12 +2088,19 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                         <label className="flex items-start gap-2 cursor-pointer mb-2">
                             <input type="checkbox" checked={cobrarParaAgendar} onChange={e => setCobrarParaAgendar(e.target.checked)} className="rounded mt-0.5" />
                             <span className="text-[11px] leading-relaxed" style={{ color: 'var(--text-primary)' }}>
-                                {t('Exigir sinal antes de fechar o horário')}
+                                {t('Exigir sinal em todos os serviços')}
                                 <span className="block text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
                                     {t('A IARA pede o sinal, manda seus dados de pagamento e segura o horário. Quando a cliente envia o comprovante, você recebe pra conferir — só depois do seu OK a IARA confirma.')}
                                 </span>
                             </span>
                         </label>
+
+                        {/* A opção daqui é a geral. O serviço com sinal próprio cobra com ela desmarcada, e a tela tem de dizer isso. */}
+                        {!cobrarParaAgendar && comSinalProprio.length > 0 && (
+                            <p data-sinal-por-servico className="text-[14px] p-2 rounded-lg" style={{ border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}>
+                                <b>{t('O sinal já é cobrado em:')}</b> {comSinalProprio.map(p => `${p.nome} (${Number(p.valorSinal).toLocaleString(locale, { style: 'currency', currency: moedaClinica || 'BRL' })})`).join(', ')}. {t('Nos outros serviços a cliente marca sem pagar antes.')}
+                            </p>
+                        )}
 
                         {cobrarParaAgendar && (
                             <div className="space-y-2 mt-3">
@@ -2117,7 +2181,7 @@ export default function ConfiguracoesTool({ section = 'all' }: { section?: 'clin
                 ) : savedBloco === 'vip' ? (
                     <><Check size={14} /> {t('Salvo com sucesso!')}</>
                 ) : (
-                    <><Save size={14} /> {t('Salvar Personalização VIP')}</>
+                    <><Save size={14} /> {t('Salvar esta parte')}</>
                 )}
             </button>
 

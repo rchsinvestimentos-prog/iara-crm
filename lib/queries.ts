@@ -1,3 +1,5 @@
+import { Prisma } from '@prisma/client'
+import { diaNoFuso, fusoValido, horaNoFuso } from '@/lib/agenda/calculo'
 import { prisma } from '@/lib/prisma'
 
 // ============================================
@@ -80,7 +82,15 @@ export async function getGraficoMensagens(userId: number, dias: number = 30) {
 }
 
 /** Próximos agendamentos reais */
+/** O que ainda vai acontecer no relógio da clínica. O número e a lista do Início saem daqui, para um não desmentir o outro. */
+export async function aindaVaoAcontecer(clinicaId: number): Promise<Prisma.Sql> {
+    const c = await prisma.clinica.findUnique({ where: { id: clinicaId }, select: { timezone: true } }), fuso = fusoValido(c?.timezone), dia = diaNoFuso(Date.now(), fuso)
+    return Prisma.sql`clinica_id = ${clinicaId} AND status IN ('pendente', 'confirmado') AND COALESCE(origem, '') <> 'simulador'
+          AND (data::date > ${dia}::date OR (data::date = ${dia}::date AND horario >= ${horaNoFuso(Date.now(), fuso)}))`
+}
+
 export async function getAgendamentosReais(userId: number, limite: number = 10) {
+    const proximos = await aindaVaoAcontecer(userId)
     return prisma.$queryRaw<{
         id: string
         nome_paciente: string
@@ -99,10 +109,8 @@ export async function getAgendamentosReais(userId: number, limite: number = 10) 
             COALESCE(horario, TO_CHAR(data, 'HH24:MI')) as horario,
             COALESCE(status, 'pendente') as status
         FROM agendamentos_v2
-        WHERE clinica_id = ${userId}
-          AND data >= NOW()
-          AND status != 'cancelado'
-        ORDER BY data ASC
+        WHERE ${proximos}
+        ORDER BY data ASC, horario ASC
         LIMIT ${limite}
     `
 }

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { fazerBackupNoGoogleDrive } from '@/lib/google-drive'
 import { z } from 'zod'
-import { lerCodigoDoLink, selarFicha } from '@/lib/anamnese-prova'
+import { lerCodigoDoLink, previaValida, selarFicha } from '@/lib/anamnese-prova'
 import { fotoTemLuz } from '@/lib/foto-tem-luz'
 import { linguaDoIdioma, linguaEscolhida, LINGUAS, opcaoNaLingua, perguntaNaLingua, traducaoEmDia, traducoesDe } from '@/lib/lingua'
 
@@ -31,8 +31,9 @@ export async function GET(
 ) {
     try {
         const { id } = await context.params
-        const link = lerCodigoDoLink(id, request.nextUrl.searchParams.get('c'))
-        if (!link.ok) return NextResponse.json({ error: LINK_RUIM[link.motivo] }, { status: 410 })
+        const previa = previaValida(id, request.nextUrl.searchParams.get('previa'))
+        const link = previa ? null : lerCodigoDoLink(id, request.nextUrl.searchParams.get('c'))
+        if (link && !link.ok) return NextResponse.json({ error: LINK_RUIM[link.motivo] }, { status: 410 })
 
         const modelo = await prisma.modeloAnamnese.findUnique({
             where: { id },
@@ -50,7 +51,7 @@ export async function GET(
         }
 
         // Avisa antes de ela responder tudo de novo
-        const jaAssinada = await prisma.fichaPreenchida.findUnique({ where: { id: link.fichaId }, select: { id: true } })
+        const jaAssinada = link && await prisma.fichaPreenchida.findUnique({ where: { id: link.fichaId }, select: { id: true } })
         if (jaAssinada) return NextResponse.json({ error: JA_ASSINADA }, { status: 410 })
 
         // Buscar dados básicos da clínica para exibir na página (ex: Logo, nome)
@@ -67,7 +68,7 @@ export async function GET(
         })
 
         // A língua do link manda; sem ela, a que a clínica escolheu na ficha da paciente; senão a da clínica.
-        const contato = await prisma.contato.findFirst({
+        const contato = link && await prisma.contato.findFirst({
             where: { id: link.contatoId, clinicaId: modelo.clinicaId }, select: { idioma: true },
         })
         const lingua = linguaEscolhida(request.nextUrl.searchParams.get('l'))
@@ -81,6 +82,7 @@ export async function GET(
                     .map(l => [l.valor, traducaoEmDia(traducoes[l.valor], 'titulo', modelo.titulo)])),
             },
             lingua,
+            previa,
             clinica: {
                 nome: clinica?.nomeClinica || clinica?.nome || 'Clínica',
                 fuso: clinica?.timezone || 'America/Sao_Paulo',
@@ -147,8 +149,9 @@ export async function POST(
         // As respostas ficam com o texto original da clínica. Se ela leu em outra língua, a ficha diz qual e guarda o que ela leu.
         const daClinica = await prisma.clinica.findUnique({ where: { id: modelo.clinicaId }, select: { idioma: true } })
         const lida = linguaEscolhida(validated.idioma)
-        const outraLingua = lida && lida !== linguaDoIdioma(daClinica?.idioma) ? lida : null
         const lidas = (Array.isArray(modelo.perguntas) ? modelo.perguntas : []) as unknown as { label: string; opcoes?: string[] }[]
+        // Pergunta pronta gravada em português numa clínica da Espanha: ela leu em espanhol, e a ficha tem de dizer.
+        const outraLingua = lida && (lida !== linguaDoIdioma(daClinica?.idioma) || lidas.some(q => perguntaNaLingua(q, lida) !== q.label)) ? lida : null
         const respostas = {
             ...validated.respostas,
             ...(outraLingua ? {

@@ -5,36 +5,45 @@ import { MessageSquare, Users, Calendar, TrendingUp, ArrowUpRight, Sparkles, Loa
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { useT } from '@/components/IdiomaProvider'
+import { useMoedaClinica } from '@/lib/moeda-clinica'
+import { useDentro } from '@/lib/dentro'
+import OnboardingChecklist, { type OnboardingStatus } from '@/components/OnboardingChecklist'
+import AReceber from '@/components/AReceber'
 
-const OnboardingChecklist = dynamic(() => import('@/components/OnboardingChecklist'), { ssr: false })
 const PausarIARA = dynamic(() => import('@/components/PausarIARA'), { ssr: false })
 const UpsellBanner = dynamic(() => import('@/components/UpsellBanner'), { ssr: false })
 
 interface ROI {
-    tempoEconomizadoHoras: number
-    faturamentoEstimado: number
-    contatosMes: number
-    mensagensMes: number
-    agendamentosMes: number
+    tempoEconomizadoHoras: number | null
+    /** null = o servidor não conseguiu calcular */
+    faturamentoEstimado: number | null
+    /** Horários que não entraram na conta: o procedimento não tem preço no cadastro. */
+    semPreco?: number
+    contatosMes: number | null
+    mensagensMes: number | null
+    agendamentosMes: number | null
+    /** o mês inteiro, com o que a clínica marcou à mão */
+    mesTodo?: { horarios: number; soma: number; semPreco: number } | null
     creditosUsados: number
     creditosMensais: number
     percentualCreditos: number
 }
 
 interface Stats {
-    mensagensHoje: number
-    agendamentosHoje: number
-    totalConversas: number
+    mensagensHoje: number | null
+    agendamentosHoje: number | null
+    totalConversas: number | null
+    totalContatos?: number | null
     creditosRestantes: number
     plano: number
     nomeClinica: string
     nomeIA: string
-    conversasRecentes: { telefone: string; nome: string; ultimaMensagem: string; ultimaData: string }[]
+    conversasRecentes: { telefone: string; nome: string; ultimaMensagem: string; ultimaData: string }[] | null
     fonte: string
     roi?: ROI
-    clientesSumidos?: number
-    npsMedio?: number
-    totalAvaliacoes?: number
+    clientesSumidos?: number | null
+    npsMedio?: number | null
+    totalAvaliacoes?: number | null
 }
 
 interface AgendamentoReal {
@@ -68,73 +77,53 @@ function formatHora(dateStr: string, horario: string, locale: string): string {
     }
 }
 
-function isToday(dateStr: string): boolean {
-    const d = new Date(dateStr)
-    const hoje = new Date()
-    return d.toDateString() === hoje.toDateString()
-}
+/** O dia vem gravado à meia-noite em UTC: lido no relógio do Brasil, virava a véspera. */
+const diaGravado = (dateStr: string) => { const [a, m, d] = dateStr.slice(0, 10).split('-').map(Number); return new Date(a, m - 1, d) }
+const isToday = (dateStr: string) => diaGravado(dateStr).toDateString() === new Date().toDateString()
 
 export default function Dashboard() {
     const { t, locale } = useT()
+    const { dinheiro } = useMoedaClinica(locale)
+    const foraDaConta = (n: number) => n === 1 ? t('1 horário sem preço ficou de fora.') : t('{n} horários sem preço ficaram de fora.', { n })
     const [stats, setStats] = useState<Stats | null>(null)
-    const [agendamentos, setAgendamentos] = useState<AgendamentoReal[]>([])
+    const [agendamentos, setAgendamentos] = useState<AgendamentoReal[] | null>(null)
     const [loading, setLoading] = useState(true)
     const [whatsappConectado, setWhatsappConectado] = useState<boolean | null>(null)
-    const [onboardingDone, setOnboardingDone] = useState(false)
+    const [passos, setPassos] = useState<OnboardingStatus | null>(null)
+    /** undefined = ainda lendo; null = não deu para saber */
+    const [pausada, setPausada] = useState<boolean | null | undefined>(undefined)
+    const dentro = useDentro() // o plano dela é o do contrato: aqui não se fala de plano nem de créditos
+    const onboardingDone = !!passos && passos.dados && passos.secretaria && passos.conexoes
 
     useEffect(() => {
-        async function fetchData() {
+        const ler = async (url: string) => {
             try {
-                const [statsRes, agendRes] = await Promise.all([
-                    fetch('/api/stats'),
-                    fetch('/api/agendamentos'),
-                ])
-
-                if (statsRes.ok) {
-                    setStats(await statsRes.json())
-                }
-                if (agendRes.ok) {
-                    const data = await agendRes.json()
-                    setAgendamentos(data.agendamentos || [])
-                }
-
-                // Checar WhatsApp
-                try {
-                    const wpRes = await fetch('/api/instancias')
-                    if (wpRes.ok) {
-                        const wpData = await wpRes.json()
-                        const instancias = wpData.instancias || wpData || []
-                        if (Array.isArray(instancias) && instancias.length > 0) {
-                            setWhatsappConectado(instancias.some((i: any) => i.status_conexao === 'conectado' || i.status === 'open' || i.connectionStatus === 'open'))
-                        } else {
-                            setWhatsappConectado(false)
-                        }
-                    }
-                } catch { setWhatsappConectado(null) }
-
-                // Checar onboarding
-                try {
-                    const obRes = await fetch('/api/onboarding')
-                    if (obRes.ok) {
-                        const obData = await obRes.json()
-                        setOnboardingDone(obData.dados && obData.secretaria && obData.conexoes)
-                    }
-                } catch { /* ignore */ }
-            } catch (err) {
-                console.error('Erro ao carregar dashboard:', err)
-            } finally {
-                setLoading(false)
-            }
+                const r = await fetch(url)
+                if (r.ok) return await r.json()
+                console.error(`[Início] ${url} respondeu ${r.status}`)
+            } catch (err) { console.error(`[Início] ${url} não abriu:`, err) }
+            return null
+        }
+        // As quatro juntas, e a tela só aparece com todas: uma depois da outra demorava, e a última empurrava os botões.
+        async function fetchData() {
+            const [st, ag, wp, ob] = await Promise.all([ler('/api/stats'), ler('/api/agendamentos'), ler('/api/instancias'), ler('/api/onboarding')])
+            if (st) setStats(st)
+            if (ag) setAgendamentos(ag.agendamentos || [])
+            const instancias = wp && (wp.instancias || wp)
+            if (wp) setWhatsappConectado(Array.isArray(instancias) && instancias.some((i: any) => i.status_conexao === 'conectado' || i.status === 'open' || i.connectionStatus === 'open'))
+            if (ob && !ob.error) setPassos(ob)
+            setLoading(false)
         }
 
         fetchData()
     }, [])
 
+    // Sem resposta do servidor, "—": zero diria que não houve nada.
     const kpis = [
-        { label: 'Mensagens', valor: stats?.mensagensHoje ?? 0, sub: 'hoje', icon: MessageSquare, color: 'var(--destaque-texto)' },
-        { label: 'Leads', valor: stats?.totalConversas ?? 0, sub: 'total', icon: Users, color: 'var(--segunda-texto)' },
-        { label: 'Agendamentos', valor: stats?.agendamentosHoje ?? 0, sub: 'próximos', icon: Calendar, color: 'var(--aviso-verde)' },
-        { label: 'Créditos', valor: stats?.creditosRestantes ?? 0, sub: 'restantes', icon: TrendingUp, color: 'var(--terceira-texto)' },
+        { label: 'Mensagens', valor: stats?.mensagensHoje ?? '—', sub: 'hoje', icon: MessageSquare, color: 'var(--destaque-texto)' },
+        { label: 'Contatos', valor: stats?.totalContatos ?? '—', sub: 'total', icon: Users, color: 'var(--segunda-texto)' },
+        { label: 'Agendamentos', valor: stats?.agendamentosHoje ?? '—', sub: 'próximos', icon: Calendar, color: 'var(--aviso-verde)' },
+        ...(dentro ? [] : [{ label: 'Créditos', valor: stats?.creditosRestantes ?? '—', sub: 'restantes', icon: TrendingUp, color: 'var(--terceira-texto)' }]),
     ]
 
     const saudacao = () => {
@@ -159,7 +148,7 @@ export default function Dashboard() {
                     </h1>
                     <span className="text-xl sm:text-2xl">👋</span>
                     <div className="ml-auto">
-                        <PausarIARA />
+                        <PausarIARA aoSaber={setPausada} />
                     </div>
                 </div>
                 <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
@@ -167,8 +156,11 @@ export default function Dashboard() {
                 </p>
             </div>
 
-            {/* Onboarding Checklist — primeiros passos */}
-            <OnboardingChecklist />
+            {(loading || pausada === undefined) ? <div className="flex justify-center py-24"><Loader2 size={24} className="animate-spin text-destaque-texto" aria-label={t('Carregando...')} /></div> : <>
+            {/* Primeiros passos */}
+            <OnboardingChecklist status={passos} />
+
+            <AReceber />
 
             {/* Banner WhatsApp desconectado */}
             {whatsappConectado === false && !loading && (
@@ -193,10 +185,10 @@ export default function Dashboard() {
             )}
 
             {/* Upsell — aparece quando créditos atingem 80% */}
-            <UpsellBanner />
+            {stats?.roi && <UpsellBanner percentual={stats.roi.percentualCreditos} plano={stats.plano || 1} />}
 
             {/* Empty State — clínica nova sem atividade (só mostra se onboarding completo) */}
-            {!loading && onboardingDone && stats && stats.mensagensHoje === 0 && stats.totalConversas === 0 && stats.agendamentosHoje === 0 && (
+            {!loading && onboardingDone && whatsappConectado !== null && stats && stats.mensagensHoje === 0 && stats.totalConversas === 0 && stats.agendamentosHoje === 0 && (
                 <div className="rounded-2xl p-6 text-center animate-fade-in" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                     <p className="text-4xl mb-3">{whatsappConectado ? '🎉' : '🚀'}</p>
                     <h3 className="text-[16px] font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
@@ -258,10 +250,10 @@ export default function Dashboard() {
                             </div>
                             <div className="flex-1">
                                 <p className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>
-                                    NPS: {stats.npsMedio} / 5
+                                    {t('Nota das clientes: {n} de 5', { n: (stats.npsMedio ?? 0).toLocaleString(locale) })}
                                 </p>
                                 <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                                    {t('{n} avaliações • Ver pesquisa de satisfação', { n: stats.totalAvaliacoes ?? 0 })}
+                                    {t('{n} respostas • Ver o que elas disseram', { n: stats.totalAvaliacoes ?? 0 })}
                                 </p>
                             </div>
                             <ArrowUpRight size={16} className="text-yellow-400 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -272,7 +264,7 @@ export default function Dashboard() {
 
 
             {/* ROI Hero Section */}
-            {stats?.roi && !loading && (stats.roi.contatosMes > 0 || stats.roi.mensagensMes > 0) && (
+            {stats?.roi && !loading && (stats.roi.contatosMes !== 0 || stats.roi.mensagensMes !== 0 || (stats.roi.mesTodo?.horarios ?? 0) > 0) && (
                 <div className="relative rounded-2xl overflow-hidden animate-fade-in" style={{ animationDelay: '0.05s' }}>
                     <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--destaque) 8%, transparent) 0%, color-mix(in srgb, var(--forte) 15%, transparent) 50%, color-mix(in srgb, var(--segunda) 8%, transparent) 100%)' }} />
                     <div className="absolute inset-0 backdrop-blur-xl" style={{ backgroundColor: 'var(--bg-card)', opacity: 0.85 }} />
@@ -297,34 +289,42 @@ export default function Dashboard() {
                             {/* Tempo economizado */}
                             <div className="text-center p-4 rounded-xl" style={{ backgroundColor: 'color-mix(in srgb, var(--destaque) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--destaque) 15%, transparent)' }}>
                                 <Clock size={22} className="mx-auto mb-2 text-destaque-texto" strokeWidth={1.5} />
-                                <p className="text-2xl font-bold" style={{ color: 'var(--destaque-texto)' }}>{stats.roi.tempoEconomizadoHoras}h</p>
+                                <p className="text-2xl font-bold" style={{ color: 'var(--destaque-texto)' }}>{stats.roi.tempoEconomizadoHoras === null ? '—' : `${stats.roi.tempoEconomizadoHoras}h`}</p>
                                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>{t('Tempo economizado')}</p>
                             </div>
 
                             {/* Faturamento estimado */}
                             <div className="text-center p-4 rounded-xl" style={{ backgroundColor: 'rgba(6,214,160,0.08)', border: '1px solid rgba(6,214,160,0.15)' }}>
                                 <DollarSign size={22} className="mx-auto mb-2 text-[#06D6A0]" strokeWidth={1.5} />
-                                <p className="text-2xl font-bold" style={{ color: 'var(--aviso-verde)' }}>R$ {stats.roi.faturamentoEstimado.toLocaleString('pt-BR')}</p>
+                                <p className="text-2xl font-bold" style={{ color: 'var(--aviso-verde)' }}>{typeof stats.roi.faturamentoEstimado === 'number' ? dinheiro(stats.roi.faturamentoEstimado) : '—'}</p>
                                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>{t('Faturamento estimado')}</p>
+                                {!!stats.roi.semPreco && <p data-sem-preco className="text-[12px] mt-1" style={{ color: 'var(--text-secondary)' }}>{foraDaConta(stats.roi.semPreco)}</p>}
                             </div>
 
                             {/* Contatos novos */}
                             <div className="text-center p-4 rounded-xl" style={{ backgroundColor: 'color-mix(in srgb, var(--segunda) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--segunda) 15%, transparent)' }}>
                                 <UserPlus size={22} className="mx-auto mb-2 text-segunda-texto" strokeWidth={1.5} />
-                                <p className="text-2xl font-bold" style={{ color: 'var(--segunda-texto)' }}>{stats.roi.contatosMes}</p>
+                                <p className="text-2xl font-bold" style={{ color: 'var(--segunda-texto)' }}>{stats.roi.contatosMes ?? '—'}</p>
                                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>{t('Contatos captados')}</p>
                             </div>
 
                             {/* Agendamentos */}
                             <div className="text-center p-4 rounded-xl" style={{ backgroundColor: 'color-mix(in srgb, var(--terceira) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--terceira) 15%, transparent)' }}>
                                 <Target size={22} className="mx-auto mb-2 text-terceira-texto" strokeWidth={1.5} />
-                                <p className="text-2xl font-bold" style={{ color: 'var(--terceira-texto)' }}>{stats.roi.agendamentosMes}</p>
-                                <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>{t('Agendamentos no mês')}</p>
+                                <p className="text-2xl font-bold" style={{ color: 'var(--terceira-texto)' }}>{stats.roi.agendamentosMes ?? '—'}</p>
+                                <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>{t('Marcados pelo WhatsApp e pelo link')}</p>
                             </div>
                         </div>
 
+                        {!!stats.roi.mesTodo && stats.roi.agendamentosMes !== null && stats.roi.mesTodo.horarios > stats.roi.agendamentosMes && (
+                            <p data-mes-todo className="mt-3 text-[13px]" style={{ color: 'var(--text-secondary)' }}>
+                                {t('Aqui em cima entra só o que chegou pelo WhatsApp e pelo link. Com os que você marcou na agenda, o mês tem {n} horários e {valor} estimados.', { n: stats.roi.mesTodo.horarios, valor: dinheiro(stats.roi.mesTodo.soma) })}
+                                {!!stats.roi.mesTodo.semPreco && <> <span data-sem-preco-mes>{foraDaConta(stats.roi.mesTodo.semPreco)}</span></>}
+                            </p>
+                        )}
+
                         {/* Barra de créditos */}
-                        <div className="mt-4 p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-surface)' }}>
+                        {!dentro && <div className="mt-4 p-3 rounded-xl" style={{ backgroundColor: 'var(--bg-surface)' }}>
                             <div className="flex items-center justify-between mb-2">
                                 <span className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>{t('Créditos usados')}</span>
                                 <span className="text-[11px] font-bold" style={{ color: 'var(--text-primary)' }}>
@@ -342,13 +342,13 @@ export default function Dashboard() {
                                     }}
                                 />
                             </div>
-                        </div>
+                        </div>}
                     </div>
                 </div>
             )}
 
             {/* KPIs */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 animate-fade-in" style={{ animationDelay: '0.1s' }}>
+            <div className={`grid ${dentro ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 lg:grid-cols-4'} gap-3 animate-fade-in`} style={{ animationDelay: '0.1s' }}>
                 {kpis.map((k, i) => (
                     <div
                         key={i}
@@ -392,7 +392,7 @@ export default function Dashboard() {
                             <Calendar size={15} className="text-destaque-texto" strokeWidth={1.8} />
                             {t('Próximos Agendamentos')}
                         </h3>
-                        <Link href="/habilidades/agendamento" className="text-[11px] hover:text-destaque-texto transition-colors flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                        <Link href="/agenda" className="text-[11px] hover:text-destaque-texto transition-colors flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
                             {t('Ver agenda')} <ArrowUpRight size={11} />
                         </Link>
                     </div>
@@ -401,6 +401,8 @@ export default function Dashboard() {
                             <div className="flex items-center justify-center py-12">
                                 <Loader2 size={20} className="animate-spin text-destaque-texto" />
                             </div>
+                        ) : !agendamentos ? (
+                            <p role="alert" className="px-5 py-8 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>{t('Não consegui carregar os horários. Atualize a página.')}</p>
                         ) : agendamentos.length === 0 ? (
                             <div className="text-center py-12">
                                 <Calendar size={32} className="mx-auto mb-3 opacity-30" style={{ color: 'var(--text-muted)' }} />
@@ -409,11 +411,11 @@ export default function Dashboard() {
                             </div>
                         ) : (
                             agendamentos.slice(0, 4).map((a, i) => (
-                                <div key={a.id || i} className="flex items-center justify-between px-5 py-4 transition-all duration-300" style={{ borderBottom: i < Math.min(agendamentos.length - 1, 3) ? '1px solid var(--border-subtle)' : 'none' }}>
+                                <Link key={a.id || i} href={`/agenda?dia=${a.data_agendamento.slice(0, 10)}&horario=${a.id}`} data-proximo={a.id} className="flex items-center justify-between px-5 py-4 transition-all duration-300 hover:bg-destaque/5" style={{ borderBottom: i < Math.min(agendamentos.length - 1, 3) ? '1px solid var(--border-subtle)' : 'none' }}>
                                     <div className="flex items-center gap-4">
                                         <div className="text-center min-w-[48px]">
                                             <p className="text-lg font-bold leading-none" style={{ color: 'var(--text-primary)' }}>{formatHora(a.data_agendamento, a.horario, locale)}</p>
-                                            <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>{isToday(a.data_agendamento) ? t('Hoje') : new Date(a.data_agendamento).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })}</p>
+                                            <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>{isToday(a.data_agendamento) ? t('Hoje') : diaGravado(a.data_agendamento).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })}</p>
                                         </div>
                                         <div className="w-px h-8 bg-gradient-to-b from-destaque/30 to-transparent" />
                                         <div>
@@ -424,7 +426,7 @@ export default function Dashboard() {
                                     <span className={`text-[10px] font-medium px-2.5 py-1 rounded-lg ${a.status === 'confirmado' ? 'text-green-500 bg-green-500/10' : 'text-amber-500 bg-amber-500/10'}`}>
                                         {t(a.status || 'pendente')}
                                     </span>
-                                </div>
+                                </Link>
                             ))
                         )}
                     </div>
@@ -449,12 +451,12 @@ export default function Dashboard() {
                         ) : !stats?.conversasRecentes?.length ? (
                             <div className="text-center py-12">
                                 <MessageSquare size={32} className="mx-auto mb-3 opacity-30" style={{ color: 'var(--text-muted)' }} />
-                                <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{t('Nenhuma conversa ainda')}</p>
-                                <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>{t('Aparecerá aqui quando sua IARA começar a atender')}</p>
+                                <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{stats?.conversasRecentes ? t('Nenhuma conversa ainda') : '—'}</p>
+                                {stats?.conversasRecentes && <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>{t('Aparecerá aqui quando sua IARA começar a atender')}</p>}
                             </div>
                         ) : (
                             stats.conversasRecentes.map((c, i) => (
-                                <div key={i} className="flex items-center gap-3 px-5 py-4 transition-all duration-300 cursor-pointer" style={{ borderBottom: i < stats.conversasRecentes.length - 1 ? '1px solid var(--border-subtle)' : 'none' }}>
+                                <div key={i} className="flex items-center gap-3 px-5 py-4 transition-all duration-300 cursor-pointer" style={{ borderBottom: i < stats.conversasRecentes!.length - 1 ? '1px solid var(--border-subtle)' : 'none' }}>
                                     <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-destaque/15 border border-destaque/20">
                                         <span className="text-[10px] font-bold text-destaque-texto">
                                             {c.nome.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
@@ -475,8 +477,8 @@ export default function Dashboard() {
                 </div>
             </div>
 
-            {/* Status IARA */}
-            <div className="bg-escuro relative rounded-2xl overflow-hidden animate-fade-in" style={{ animationDelay: '0.3s' }}>
+            {/* Só com o WhatsApp ligado: sem ele ela não responde ninguém, e dizer "está ativa" era mentira. */}
+            {whatsappConectado === true && typeof pausada === 'boolean' && <div data-iara-ativa={pausada ? 'pausada' : 'ativa'} className="bg-escuro relative rounded-2xl overflow-hidden animate-fade-in" style={{ animationDelay: '0.3s' }}>
                 <div className="absolute inset-0 bg-gradient-to-r from-escuro via-escuro/90 to-escuro animate-gradient" />
                 <div className="absolute right-0 top-0 w-48 h-48 bg-destaque/10 rounded-full -translate-y-1/2 translate-x-1/4 blur-2xl" />
                 <div className="absolute left-1/4 bottom-0 w-32 h-32 bg-segunda/10 rounded-full translate-y-1/2 blur-2xl" />
@@ -488,33 +490,34 @@ export default function Dashboard() {
                                 <Sparkles size={16} className="text-destaque-texto" />
                             </div>
                             <h3 className="text-[14px] font-semibold text-white">
-                                {t('{nome} está ativa', { nome: stats?.nomeIA || 'IARA' })}
+                                {t(pausada ? '{nome} está pausada' : '{nome} está ativa', { nome: stats?.nomeIA || 'IARA' })}
                             </h3>
-                            <div className="relative">
+                            {!pausada && <div className="relative">
                                 <div className="w-2 h-2 rounded-full bg-green-400" />
                                 <div className="absolute inset-0 w-2 h-2 rounded-full bg-green-400 animate-ping opacity-75" />
-                            </div>
+                            </div>}
                         </div>
-                        <p className="text-[12px] text-apagado ml-[42px]">{t('Respondendo automaticamente • Plano {n}', { n: stats?.plano ?? 1 })}</p>
+                        <p className="text-[12px] text-apagado ml-[42px]">{pausada ? t('Ela não responde ninguém até você tocar em Retomar.') : dentro ? t('Respondendo as clientes sozinha') : t('Respondendo automaticamente • Plano {n}', { n: stats?.plano ?? 1 })}</p>
                     </div>
                     <div className="flex items-center gap-4 sm:gap-8 ml-0 sm:ml-0">
-                        <div className="text-center">
+                        {!pausada && <><div className="text-center">
                             <p className="text-xl font-bold text-white">24/7</p>
                             <p className="text-[10px] text-apagado mt-0.5">{t('Online')}</p>
                         </div>
-                        <div className="w-px h-8 bg-white/10" />
+                        <div className="w-px h-8 bg-white/10" /></>}
                         <div className="text-center">
                             <p className="text-xl font-bold text-white">{stats?.mensagensHoje ?? '—'}</p>
-                            <p className="text-[10px] text-apagado mt-0.5">{t('Msgs hoje')}</p>
+                            <p className="text-[10px] text-apagado mt-0.5">{t('Mensagens hoje')}</p>
                         </div>
-                        <div className="w-px h-8 bg-white/10" />
+                        {!dentro && <><div className="w-px h-8 bg-white/10" />
                         <div className="text-center">
                             <p className="text-xl font-bold text-[#06D6A0]">{stats?.creditosRestantes ?? '—'}</p>
                             <p className="text-[10px] text-apagado mt-0.5">{t('Créditos')}</p>
-                        </div>
+                        </div></>}
                     </div>
                 </div>
-            </div>
+            </div>}
+            </>}
         </div>
     )
 }

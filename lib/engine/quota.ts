@@ -8,7 +8,7 @@
 // Os limites por nível estão em lib/feature-limits.ts.
 
 import { checkFeature, incrementFeature, getLimite } from '@/lib/feature-limits'
-import { prisma } from '@/lib/prisma'
+import { juntarConfiguracoes } from '@/lib/juntar-configuracoes'
 import { sendText } from './sender'
 import type { DadosClinica } from './types'
 
@@ -185,10 +185,8 @@ async function avisarDona(
     if (!ok) return
 
     try {
-        await prisma.clinica.update({
-            where: { id: clinica.id },
-            data: { configuracoes: { ...cfg, avisosCota: { ...avisos, [tipo]: mes } } },
-        })
+        // Só a marca deste aviso: `cfg` é de quando a mensagem chegou, e regravá-lo desfazia o que mudou de lá para cá.
+        if (!await juntarConfiguracoes(clinica.id, {}, { [tipo]: mes }, 'avisosCota')) throw new Error(`clínica ${clinica.id} não encontrada`)
     } catch (err) {
         console.error('[Quota] Não consegui marcar o aviso como enviado:', err)
     }

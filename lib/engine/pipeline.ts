@@ -40,6 +40,7 @@ import { shouldRouteToAgent } from '@/lib/agent/intent-classifier'
 import type { MensagemRecebida, DadosClinica, ProfissionalAtivo, Funcionalidades } from './types'
 import { parseFuncionalidades } from './types'
 import { parseHorario, iaraEstaNoTurno } from './horarios'
+import { abreNoDia } from '../agenda/calculo'
 import { prisma } from '@/lib/prisma'
 import { createHash } from 'crypto'
 import * as fs from 'fs'
@@ -1017,8 +1018,7 @@ export function proximaAbertura(clinica: DadosClinica, agora: Date): { texto: st
     const semana = clinica.horarioSemana || '08:00 às 18:00'
     for (let d = 0; d <= 7; d++) {
         const dia = (agora.getDay() + d) % 7
-        if (dia === 0 && !clinica.atendeDomingo) continue
-        if (dia === 6 && !clinica.atendeSabado) continue
+        if (!abreNoDia(clinica, dia)) continue
         const { inicio, fim } = parseHorario((dia === 0 && clinica.horarioDomingo) || (dia === 6 && clinica.horarioSabado) || semana)
         if (fim <= inicio || (d === 0 && inicio <= horaAtual)) continue
         const hora = `${String(Math.floor(inicio)).padStart(2, '0')}:${String(Math.round((inicio % 1) * 60)).padStart(2, '0')}`
@@ -1042,25 +1042,15 @@ export function checkBusinessHours(clinica: DadosClinica): HorarioCheck {
     // Determinar horário de hoje
     let horarioTexto = clinica.horarioSemana || '08:00 às 18:00'
 
-    if (diaSemana === 0) { // Domingo
-        if (!clinica.atendeDomingo) {
-            return {
-                aberto: false,
-                msgFechado: buildMsgFechado(clinica, proximaAbertura(clinica, agora).texto),
-                debugInfo: `Dom ${horaAtual.toFixed(1)} - não atende dom`
-            }
+    if (!abreNoDia(clinica, diaSemana)) {
+        return {
+            aberto: false,
+            msgFechado: buildMsgFechado(clinica, proximaAbertura(clinica, agora).texto),
+            debugInfo: `${DIAS_DA_SEMANA.pt[diaSemana]} ${horaAtual.toFixed(1)} - não atende`
         }
-        horarioTexto = clinica.horarioDomingo || horarioTexto
-    } else if (diaSemana === 6) { // Sábado
-        if (!clinica.atendeSabado) {
-            return {
-                aberto: false,
-                msgFechado: buildMsgFechado(clinica, proximaAbertura(clinica, agora).texto),
-                debugInfo: `Sab ${horaAtual.toFixed(1)} - não atende sab`
-            }
-        }
-        horarioTexto = clinica.horarioSabado || horarioTexto
     }
+    if (diaSemana === 0) horarioTexto = clinica.horarioDomingo || horarioTexto
+    else if (diaSemana === 6) horarioTexto = clinica.horarioSabado || horarioTexto
 
     // Parse "08:00 às 18:00"
     const { inicio, fim } = parseHorario(horarioTexto)

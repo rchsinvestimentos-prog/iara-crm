@@ -4,9 +4,11 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import type { FormaDoSinal } from '@/lib/formas-pagamento'
+import type { ContaDoSinal } from '@/lib/aplicativo'
 import type { Traduz } from './textos'
 
-export type Dia = { data: string; horarios: string[] }
+export type Dia = { data: string; horarios: string[]; /** a clínica não abre neste dia */ fechado?: boolean }
 export type Escolha = { data: string; horario: string }
 
 // ─── Datas: a data é só o dia, sem fuso ───
@@ -15,7 +17,7 @@ export const dataPor = (d: string, idioma: string, o: Intl.DateTimeFormatOptions
 export const somaDias = (d: string, n: number) => new Date(doDia(d).getTime() + n * 86_400_000).toISOString().slice(0, 10)
 export const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 export const diaPorExtenso = (d: string, idioma: string) => maiuscula(dataPor(d, idioma, { weekday: 'long', day: 'numeric', month: 'long' }))
-export const duracaoCurta = (min: number) => min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`
+export { duracaoCurta } from '@/lib/agenda/calculo'
 
 /** Cor da marca em cima do fundo escuro: clareia até dar para ler e escolhe a letra do botão. */
 export function coresDaMarca(cor: string): CSSProperties {
@@ -137,7 +139,7 @@ export function EscolherHora({ profissionalId, procedimentoId, mudando, duracao,
     const [situacao, setSituacao] = useState<'buscando' | 'pronto' | 'erro'>('buscando')
     const [erro, setErro] = useState('')
     const [aberto, setAberto] = useState('')
-    const pedido = useRef(0)
+    const pedido = useRef(0), trilho = useRef<HTMLDivElement>(null)
 
     const buscar = useCallback(async (de: string, ja: Dia[]) => {
         const n = ++pedido.current
@@ -149,30 +151,36 @@ export function EscolherHora({ profissionalId, procedimentoId, mudando, duracao,
             const r = await pedir(`/api/agendamento-publico/horarios?${q}`)
             if (n !== pedido.current) return
             if (!r.ok) { setErro(r.dados.error || 'Não consegui buscar os horários agora'); setSituacao('erro'); return }
-            lista = [...lista, ...(r.dados.dias as Dia[] || []).filter(d => d.horarios.length)]
+            // O dia sem vaga fica na lista, apagado: sumindo, parece que a clínica não atende nele.
+            lista = [...lista, ...(r.dados.dias as Dia[] || [])]
             const depois = somaDias(inicio!, 31)
             inicio = depois <= ultimoDia ? depois : null
-        } while (inicio && lista.length === ja.length)
+        } while (inicio && !lista.some(d => !ja.includes(d) && d.horarios.length))
         setDias(lista); setProximo(inicio); setSituacao('pronto')
-        setAberto(a => lista.some(d => d.data === a) ? a : lista[0]?.data || '')
+        setAberto(a => lista.some(d => d.data === a && d.horarios.length) ? a : lista.find(d => d.horarios.length)?.data || '')
     }, [profissionalId, procedimentoId, mudando, duracao, ultimoDia])
 
     useEffect(() => { buscar(hoje, []) }, [buscar, hoje, versao])
+    // Os primeiros dias podem estar todos cheios: o que abriu sozinho tem de estar à vista.
+    useEffect(() => {
+        const x = trilho.current, b = x?.querySelector('[aria-pressed=true]')?.getBoundingClientRect(), c = x?.getBoundingClientRect()
+        if (x && b && c && (b.right > c.right || b.left < c.left)) x.scrollLeft += b.left - c.left - 20
+    }, [aberto])
 
     if (situacao === 'erro') return <div className="apl-aviso" role="alert"><p>{t(erro)}</p><button type="button" className="apl-lk" onClick={() => buscar(hoje, [])}>{t('Tentar de novo')}</button></div>
-    if (!dias.length) return <p className="apl-fraco" role="status">{situacao === 'buscando' ? t('Buscando os horários livres') : t('Sem horário livre nos próximos dias.')}</p>
+    if (!dias.some(d => d.horarios.length)) return <p className="apl-fraco" role="status">{situacao === 'buscando' ? t('Buscando os horários livres') : t('Sem horário livre nos próximos dias.')}</p>
 
-    const dia = dias.find(d => d.data === aberto) || dias[0]
+    const dia = dias.find(d => d.data === aberto) || dias.find(d => d.horarios.length)!
     const hora = (h: string) => Number(h.slice(0, 2))
     const partes: [string, string[]][] = [['Manhã', dia.horarios.filter(h => hora(h) < 12)], ['Tarde', dia.horarios.filter(h => hora(h) >= 12 && hora(h) < 18)], ['Noite', dia.horarios.filter(h => hora(h) >= 18)]]
     return (
         <>
             <h2 className="apl-h4">{maiuscula(dataPor(dia.data, idioma, { month: 'long' }))}</h2>
-            <div className="apl-dias">
+            <div className="apl-dias" ref={trilho}>
                 {dias.map(d => (
-                    <button type="button" key={d.data} aria-pressed={d.data === dia.data} aria-label={diaPorExtenso(d.data, idioma)}
+                    <button type="button" key={d.data} disabled={!d.horarios.length} aria-pressed={d.data === dia.data} aria-label={`${diaPorExtenso(d.data, idioma)}${d.horarios.length ? '' : `. ${t(d.fechado ? 'Fechado' : 'Sem vaga')}`}`}
                         onClick={() => { setAberto(d.data); if (escolha && escolha.data !== d.data) onEscolha(null) }}>
-                        <small>{dataPor(d.data, idioma, { weekday: 'short' }).replace('.', '')}</small><b>{Number(d.data.slice(8))}</b>
+                        <small>{dataPor(d.data, idioma, { weekday: 'short' }).replace('.', '')}</small><b>{Number(d.data.slice(8))}</b>{!d.horarios.length && <em>{t(d.fechado ? 'Fechado' : 'Sem vaga')}</em>}
                     </button>
                 ))}
                 {proximo && <button type="button" className="mais" disabled={situacao === 'buscando'} onClick={() => buscar(proximo, dias)}>{t('Ver mais dias')}</button>}
@@ -196,6 +204,47 @@ export function Sugestoes({ lista, idioma, t, onEscolha }: { lista: Dia[]; idiom
         <div className="apl-sugestoes"><span>{t('Livres mais perto:')}</span>
             {itens.map(e => <button type="button" key={e.data + e.horario} onClick={() => onEscolha(e)}>{dataPor(e.data, idioma, { weekday: 'short', day: 'numeric' })}, {e.horario}</button>)}
         </div>
+    )
+}
+
+/** Sinal agora, o resto no dia e o total. Sem preço certo, só o sinal: a página não inventa valor. */
+export function Conta({ conta, t }: { conta: ContaDoSinal; t: Traduz }) {
+    const formas = conta.formas.map(f => t(f)).join(', ')
+    return (
+        <section className="apl-caixa" data-conta={conta.total ? 'inteira' : 'so-sinal'}>
+            <p><b>{t('Sinal agora: {v}.', { v: conta.agora })}{conta.total && <> {t('No dia: {v}.', { v: conta.noDia })} {t('Total: {v}.', { v: conta.total })}</>}</b></p>
+            <p className="apl-fraco">{conta.total
+                ? formas ? t('O que falta você paga no dia, na clínica: {formas}.', { formas }) : t('O que falta você paga no dia, na clínica.')
+                : formas ? t('O sinal entra no valor do procedimento. O restante é no dia, na clínica: {formas}.', { formas }) : t('O sinal entra no valor do procedimento. O restante é no dia, na clínica.')}</p>
+        </section>
+    )
+}
+
+/** Como pagar o sinal: cada forma que a clínica cadastrou, com botão de copiar. Sem nenhuma, a clínica é quem diz. */
+export function ComoPagar({ formas, zap, t }: { formas: FormaDoSinal[]; zap: string | null; t: Traduz }) {
+    const [copiado, setCopiado] = useState(''), [falhou, setFalhou] = useState('')
+    const copiar = async (dado: string) => {
+        // Sem permissão para copiar (página dentro de outro aplicativo): o dado está escrito, e ela copia com o dedo.
+        try { await navigator.clipboard.writeText(dado); setCopiado(dado); setFalhou('') } catch { setFalhou(dado); setCopiado('') }
+    }
+    if (!formas.length) return (
+        <section className="apl-caixa" data-como-pagar="clinica"><span className="apl-etq">{t('Como pagar o sinal')}</span>
+            <p>{t('A clínica vai te dizer como pagar.')}</p>
+            {zap && <a className="apl-cta vazado" href={zap} target="_blank" rel="noopener noreferrer">{t('Falar com a clínica')}</a>}
+        </section>
+    )
+    return (
+        <section className="apl-caixa" data-como-pagar="formas"><span className="apl-etq">{t('Como pagar o sinal')}</span>
+            {formas.map(f => (
+                <div key={f.nome} className="apl-forma">
+                    <div><small>{maiuscula(t(f.nome))}</small>{/^https?:\/\//i.test(f.dado) ? <a href={f.dado} target="_blank" rel="noopener noreferrer">{f.dado}</a> : <b>{f.dado}</b>}</div>
+                    <button type="button" onClick={() => copiar(f.dado)} aria-label={`${t('Copiar')}: ${t(f.nome)}`}>{copiado === f.dado ? t('Copiado') : t('Copiar')}</button>
+                    {falhou === f.dado && <p role="alert">{t('Não consegui copiar. Toque e segure no dado para copiar.')}</p>}
+                </div>
+            ))}
+            <p className="apl-fraco">{t('Depois de pagar, mande o comprovante para a clínica.')}</p>
+            {zap && <a className="apl-lk" href={zap} target="_blank" rel="noopener noreferrer">{t('Falar com a clínica')}</a>}
+        </section>
     )
 }
 

@@ -651,6 +651,7 @@ model FollowUpConfig {
   ativo           Boolean  @default(true)
   mensagem        String   @db.Text
   diasDelay       Int?     @map("dias_delay")
+  horasDelay      Int?     @map("horas_delay") // lib/acompanhamento.ts: horas antes/depois, ou a hora do dia no lembrete
   procedimentoIds Json?    @default("[]") @map("procedimento_ids")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")

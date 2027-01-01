@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, isProfissional, getProfissionalId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { horarioQueNaoEntendi } from '@/lib/agenda/calculo'
+import { horarioQueNaoEntendi, lerDiasFechados } from '@/lib/agenda/calculo'
 import bcrypt from 'bcryptjs'
 
 /**
@@ -29,7 +29,7 @@ export async function GET() {
                 p.ausencias, p.chave_pix, p.link_pagamento,
                 p.termos_aceitos, p.disclaimer_pos_aceito, p.disclaimer_pos_aceito_em,
                 p.link_config, p.senha_hash IS NOT NULL AS tem_senha,
-                c.nome_clinica, c.nome as nome_doutora, c.nivel
+                c.nome_clinica, c.nome as nome_doutora, c.nivel, c.configuracoes
             FROM profissionais p
             LEFT JOIN users c ON c.id = p.clinica_id
             WHERE p.id = $1
@@ -53,6 +53,7 @@ export async function GET() {
             atendeSabado: p.atende_sabado,
             horarioSabado: p.horario_sabado,
             atendeDomingo: p.atende_domingo,
+            diasFechados: lerDiasFechados(p.configuracoes), // da clínica: só para ela ver
             horarioDomingo: p.horario_domingo,
             intervaloAtendimento: p.intervalo_atendimento,
             linkAgendamento: p.link_agendamento,

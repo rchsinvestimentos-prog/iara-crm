@@ -1,6 +1,7 @@
 'use client'
 
 import { Zap, Lock } from 'lucide-react'
+import { useDentro } from '@/lib/dentro'
 
 interface Props {
     permitido: boolean
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export default function FeatureLimitBanner({ permitido, usado, limite, restante, ilimitado, featureName, loading }: Props) {
+    const dentro = useDentro() // no painel o plano é o do contrato: a tela de planos não abre
     if (loading || ilimitado) return null
 
     if (!permitido) {
@@ -25,9 +27,9 @@ export default function FeatureLimitBanner({ permitido, usado, limite, restante,
                         Você usou seus <strong>{limite} {featureName}</strong> grátis este mês!
                     </span>
                 </div>
-                <a href="/plano" className="text-[11px] font-semibold text-destaque-texto hover:underline whitespace-nowrap">
+                {!dentro && <a href="/plano" className="text-[11px] font-semibold text-destaque-texto hover:underline whitespace-nowrap">
                     Fazer Upgrade →
-                </a>
+                </a>}
             </div>
         )
     }
@@ -41,7 +43,7 @@ export default function FeatureLimitBanner({ permitido, usado, limite, restante,
                     <strong>{restante}</strong> de {limite} {featureName} restantes este mês
                 </span>
             </div>
-            {restante <= 1 && (
+            {restante <= 1 && !dentro && (
                 <a href="/plano" className="text-[11px] font-semibold text-destaque-texto hover:underline whitespace-nowrap">
                     Upgrade →
                 </a>

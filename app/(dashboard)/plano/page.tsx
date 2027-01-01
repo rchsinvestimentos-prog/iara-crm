@@ -5,7 +5,7 @@ import { PLANO_UNICO, PLANO_UNICO_CHAVE, PACOTES, INSTAGRAM_HABILITADO } from '@
 import { CARENCIA_PAGAMENTO_DIAS, diasPendente } from '@/lib/pagamentos/pendencia'
 import CheckoutModal from '@/components/CheckoutModal'
 import { useT } from '@/components/IdiomaProvider'
-import { prepararSaida, useVolta } from '@/lib/dentro'
+import { prepararSaida, useDentro, useVolta } from '@/lib/dentro'
 import { Check, Loader2, Smartphone, Plus, Crown, Mic, AlertTriangle } from 'lucide-react'
 
 // Plano único desde 10/11/2026. A Hotmart não aparece aqui: ela fica só para
@@ -16,7 +16,7 @@ const DESTAQUES: string[] = [
     'WhatsApp com IA 24h (texto e áudio)',
     `${PLANO_UNICO.whatsapps} WhatsApps conectados`,
     'Agendamento automático',
-    'Follow-ups inteligentes',
+    'Acompanhamento depois do atendimento',
     'Promoções e combos',
     'CRM com funil e contatos',
     'Ficha de anamnese assinada',
@@ -24,7 +24,7 @@ const DESTAQUES: string[] = [
     '4 idiomas',
     'Equipe com vários profissionais',
     'Multi-clínica',
-    INSTAGRAM_HABILITADO ? 'Instagram DM com IA' : 'Instagram DM com IA (em breve)',
+    INSTAGRAM_HABILITADO ? 'Mensagens do Instagram com IA' : 'Mensagens do Instagram com IA (em breve)',
     'Prioridade no atendimento',
 ]
 
@@ -47,7 +47,14 @@ interface StatsData {
     nomeIA: string
 }
 
+/** No painel quem cobra é o contrato ou a assinatura de lá: vender um segundo plano aqui só confunde. */
 export default function PlanoPage() {
+    return useDentro()
+        ? <p className="glass-card p-6 max-w-xl text-sm text-principal">O seu acesso já vem com o seu painel. Para mudar alguma coisa, fale com quem cuida dele.</p>
+        : <Planos />
+}
+
+function Planos() {
     const [stats, setStats] = useState<StatsData | null>(null)
     const [loading, setLoading] = useState(true)
     const [moeda, setMoeda] = useState<'USD' | 'EUR' | 'BRL'>('USD')

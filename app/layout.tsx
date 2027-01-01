@@ -3,6 +3,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { bodoni, jost } from "./fontes";
 import "./globals.css";
 import { SCRIPT_DENTRO } from "@/lib/dentro-script";
+import ToqueFirme from "@/components/ToqueFirme";
 
 export const metadata: Metadata = {
   title: "IARA — Painel da Clínica",
@@ -43,6 +44,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </head>
       <body>
+        <ToqueFirme />
         <ThemeProvider>
           {children}
         </ThemeProvider>

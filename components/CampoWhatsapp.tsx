@@ -31,10 +31,11 @@ export const PAISES_WHATSAPP = [
 
 const so_digitos = (t: string) => (t || '').replace(/\D/g, '')
 
-export function separarNumero(valor: string): { ddi: string; local: string } {
+/** `vazio` = o país de um campo ainda sem número. */
+export function separarNumero(valor: string, vazio = '55'): { ddi: string; local: string } {
     const bruto = (valor || '').trim()
     const d = so_digitos(bruto)
-    if (!d) return { ddi: '55', local: '' }
+    if (!d) return { ddi: vazio, local: '' }
     // Sem "+": é do Brasil, como todos os números gravados antes desta tela
     // (com ou sem o 55 na frente). Adivinhar o país pelos primeiros dígitos
     // confundia DDD com código de país (DDD 34 × Espanha, DDD 11 × EUA).
@@ -58,15 +59,19 @@ export function juntarNumero(ddi: string, local: string): string {
 }
 
 type Props = {
+    /** Liga o rótulo da tela ao número. */
+    id?: string
     value: string
     onChange: (valor: string) => void
+    /** Em que país o campo vazio começa: o da clínica (ddiDaClinica em lib/paises-endereco.ts). */
+    ddiInicial?: string
     placeholder?: string
     inputClassName?: string
     style?: CSSProperties
 }
 
-export default function CampoWhatsapp({ value, onChange, placeholder, inputClassName, style }: Props) {
-    const [ddi, setDdi] = useState(() => separarNumero(value).ddi)
+export default function CampoWhatsapp({ id, value, onChange, ddiInicial = '55', placeholder, inputClassName, style }: Props) {
+    const [ddi, setDdi] = useState(() => separarNumero(value, ddiInicial).ddi)
     const [local, setLocal] = useState(() => separarNumero(value).local)
 
     // Número trocado por fora (carregou do banco): relê país e número, já no
@@ -77,10 +82,17 @@ export default function CampoWhatsapp({ value, onChange, placeholder, inputClass
     if ((value || '') !== (ultimoValor || '')) {
         setUltimoValor(value)
         if ((value || '') !== juntarNumero(ddi, local)) {
-            const s = separarNumero(value)
+            const s = separarNumero(value, ddiInicial)
             setDdi(s.ddi)
             setLocal(s.local)
         }
+    }
+
+    // O país da clínica chegou depois do campo: vale enquanto não há número nem país escolhido.
+    const [ultimoInicial, setUltimoInicial] = useState(ddiInicial)
+    if (ddiInicial !== ultimoInicial) {
+        setUltimoInicial(ddiInicial)
+        if (!local && ddi === ultimoInicial) setDdi(ddiInicial)
     }
 
     const trocarPais = (novo: string) => {
@@ -115,12 +127,14 @@ export default function CampoWhatsapp({ value, onChange, placeholder, inputClass
                 style={style}
                 value={ddi}
                 onChange={(e) => trocarPais(e.target.value)}
+                aria-label="País"
             >
                 {PAISES_WHATSAPP.map(p => (
                     <option key={p.ddi} value={p.ddi}>{p.rotulo}</option>
                 ))}
             </select>
             <input
+                id={id}
                 className={`${inputClassName || ''} flex-1`}
                 style={style}
                 inputMode="tel"

@@ -1,38 +1,20 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ArrowUpRight, Sparkles, X } from 'lucide-react'
 import Link from 'next/link'
 import { useT } from '@/components/IdiomaProvider'
+import { useDentro } from '@/lib/dentro'
 
 /**
  * Componente de upsell — aparece quando créditos atingem 80%.
  * Incentiva upgrade de plano.
  */
-export default function UpsellBanner() {
+export default function UpsellBanner({ percentual, plano }: { percentual: number; plano: number }) {
     const { t } = useT()
-    const [show, setShow] = useState(false)
-    const [percentual, setPercentual] = useState(0)
-    const [plano, setPlano] = useState(1)
+    const dentro = useDentro()
+    const [show, setShow] = useState(() => percentual >= 80 && !sessionStorage.getItem(`upsell_dismiss_${new Date().toDateString()}`))
     const [dismissed, setDismissed] = useState(false)
-
-    useEffect(() => {
-        // Checar se já dispensou hoje
-        const dismissKey = `upsell_dismiss_${new Date().toDateString()}`
-        if (sessionStorage.getItem(dismissKey)) return
-
-        fetch('/api/stats')
-            .then(r => r.json())
-            .then(data => {
-                const roi = data.roi
-                if (roi && roi.percentualCreditos >= 80) {
-                    setPercentual(roi.percentualCreditos)
-                    setPlano(data.plano || 1)
-                    setShow(true)
-                }
-            })
-            .catch(() => { })
-    }, [])
 
     function dismiss() {
         const dismissKey = `upsell_dismiss_${new Date().toDateString()}`
@@ -41,7 +23,8 @@ export default function UpsellBanner() {
         setTimeout(() => setShow(false), 300)
     }
 
-    if (!show || plano >= 4) return null
+    // Dentro do painel quem cuida do plano é o contrato dela, não a IARA.
+    if (!show || plano >= 4 || dentro) return null
 
     const NOMES_PLANOS: Record<number, string> = {
         1: 'Estrategista',

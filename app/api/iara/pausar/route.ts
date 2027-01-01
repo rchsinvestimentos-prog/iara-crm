@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { juntarConfiguracoes } from '@/lib/juntar-configuracoes'
 import { dataDeRetorno, feriasAcabaram, voltarDasFerias } from '@/lib/ferias'
 
 // POST /api/iara/pausar — Pausar, retomar ou ativar modo férias
@@ -20,10 +21,10 @@ export async function POST(request: NextRequest) {
 
         const novoStatus = acao === 'retomar' ? 'ativo' : 'pausado'
 
-        // Buscar config e status atuais
+        // Buscar o status atual
         const clinicaAtual = await prisma.clinica.findUnique({
             where: { id: clinicaId },
-            select: { configuracoes: true, status: true },
+            select: { status: true },
         })
         // A clínica só pausa e retoma o que ELA pausou. Desligada ou cancelada (pagamento, admin) não volta a 'ativo'
         // por aqui — antes 'pausar' e depois 'retomar' reativava quem tinha parado de pagar.
@@ -35,26 +36,16 @@ export async function POST(request: NextRequest) {
         if (acao !== 'retomar' && statusAtual !== 'ativo' && statusAtual !== 'pausado') {
             return NextResponse.json({ error: 'Sua conta está desligada. Fale com o suporte para reativar.' }, { status: 409 })
         }
-        const config = (clinicaAtual?.configuracoes as any) || {}
 
-        // Montar update de configuracoes
-        let configUpdate = { ...config }
-        if (acao === 'ferias') {
-            configUpdate.feriasTe = body.dataRetorno || null
-            configUpdate.mensagemFerias = body.mensagemFerias || null
-        } else {
-            // Retomar ou pausar sem data: férias antigas não podem religar a IARA sozinhas
-            delete configUpdate.feriasTe
-            delete configUpdate.mensagemFerias
-        }
+        // Retomar ou pausar sem data: férias antigas não podem religar a IARA sozinhas (vazio vale como sem férias)
+        const ferias = acao === 'ferias'
+            ? { feriasTe: body.dataRetorno || null, mensagemFerias: body.mensagemFerias || null }
+            : { feriasTe: null, mensagemFerias: null }
 
-        // 1. Atualizar status no Prisma
-        const clinica = await prisma.clinica.update({
+        // 1. Atualizar as férias e o status, juntos: só essas chaves, para não desfazer o que outra parte gravou
+        const [, clinica] = await prisma.$transaction([juntarConfiguracoes(clinicaId, ferias), prisma.clinica.update({
             where: { id: clinicaId },
-            data: {
-                status: novoStatus,
-                configuracoes: configUpdate,
-            },
+            data: { status: novoStatus },
             select: {
                 nome: true,
                 nomeAssistente: true,
@@ -63,7 +54,7 @@ export async function POST(request: NextRequest) {
                 evolutionInstance: true,
                 evolutionApikey: true,
             },
-        })
+        })])
 
         const nomeIA = clinica.nomeAssistente || 'IARA'
 

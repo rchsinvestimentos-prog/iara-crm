@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useSession } from 'next-auth/react'
 import { conferir } from '@/lib/dentro'
+import { AvisoDoSinal, useSinalSemPagamento } from '@/components/SinalSemPagamento'
 import {
     Link2, Copy, ExternalLink, Share2, Palette, Type,
     Image as ImageIcon, Save, Loader2, CheckCircle2, Home,
@@ -44,6 +45,7 @@ export default function LinkAgendamentoPage() {
     const [copied, setCopied] = useState(false)
     const [msg, setMsg] = useState('')
     const [loading, setLoading] = useState(true)
+    const { falta: semPagar, falhou: semConferir } = useSinalSemPagamento()
     // Sem a configuração dela na mão, a tela não abre: salvar o padrão por cima apagaria o link da clínica.
     const [falhou, setFalhou] = useState(false)
 
@@ -149,6 +151,9 @@ export default function LinkAgendamentoPage() {
                     <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Personalize e compartilhe seu link</p>
                 </div>
             </div>
+
+            {semConferir && <p role="alert" className="text-[13px] mb-4" style={{ color: 'var(--aviso-vermelho)' }}>Não consegui conferir as formas de pagamento do sinal. Atualize a página.</p>}
+            {semPagar.length > 0 && <div className="glass-card px-6 py-3 mb-6"><AvisoDoSinal falta={semPagar} /></div>}
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
                 {/* ─── LEFT: Settings ─── */}

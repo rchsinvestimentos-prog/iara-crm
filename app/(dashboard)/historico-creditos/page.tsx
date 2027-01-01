@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react'
 import { CreditCard, TrendingDown, MessageSquare, Mic, Image, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
+import { useDentro } from '@/lib/dentro'
+import { useT } from '@/components/IdiomaProvider'
 
 interface CreditEvent {
     type: 'text' | 'audio' | 'image' | 'charge' | 'purchase'
@@ -13,6 +15,8 @@ interface CreditEvent {
 }
 
 export default function HistoricoPage() {
+    const { t, locale } = useT()
+    const dentro = useDentro()
     const [events, setEvents] = useState<CreditEvent[]>([])
     const [loading, setLoading] = useState(true)
     const [saldoAtual, setSaldoAtual] = useState(0)
@@ -45,10 +49,10 @@ export default function HistoricoPage() {
                 </Link>
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
-                        Histórico de Créditos 💳
+                        {t('Quanto a IARA já usou')}
                     </h1>
                     <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-                        Todos os usos e recargas
+                        {t('Cada resposta, áudio ou imagem gasta um pouco do saldo do mês')}
                     </p>
                 </div>
             </div>
@@ -56,34 +60,34 @@ export default function HistoricoPage() {
             {/* Saldo Atual */}
             <div className="rounded-2xl p-4 mb-4 flex items-center justify-between" style={cardStyle}>
                 <div>
-                    <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: 'var(--text-muted)' }}>Saldo Atual</p>
+                    <p className="text-[11px] uppercase tracking-wide font-semibold" style={{ color: 'var(--text-muted)' }}>{t('Saldo Atual')}</p>
                     <p className="text-3xl font-bold mt-1" style={{ color: saldoAtual > 200 ? '#06D6A0' : saldoAtual > 50 ? '#EAB308' : '#EF4444' }}>
-                        {saldoAtual.toLocaleString('pt-BR')}
+                        {saldoAtual.toLocaleString(locale)}
                     </p>
-                    <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>créditos disponíveis</p>
+                    <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{t('de saldo para este mês')}</p>
                 </div>
-                <Link
+                {!dentro && <Link
                     href="/plano"
                     className="px-4 py-2 rounded-xl text-[12px] font-semibold transition-all hover:scale-105"
                     style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))', color: 'white' }}
                 >
-                    Recarregar
-                </Link>
+                    {t('Recarregar')}
+                </Link>}
             </div>
 
             {/* Legenda de custos */}
             <div className="rounded-2xl p-3 mb-4 grid grid-cols-3 gap-2" style={{ ...cardStyle, backgroundColor: 'var(--bg-subtle)' }}>
                 <div className="text-center">
-                    <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>💬 Mensagem texto</p>
-                    <p className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>1 crédito</p>
+                    <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>💬 {t('Mensagem texto')}</p>
+                    <p className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>{t('1 crédito')}</p>
                 </div>
                 <div className="text-center">
-                    <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>🎙️ Áudio</p>
-                    <p className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>3 créditos</p>
+                    <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>🎙️ {t('Áudio')}</p>
+                    <p className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>{t('3 créditos')}</p>
                 </div>
                 <div className="text-center">
-                    <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>🖼️ Foto IA</p>
-                    <p className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>10 créditos</p>
+                    <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>🖼️ {t('Foto IA')}</p>
+                    <p className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>{t('10 créditos')}</p>
                 </div>
             </div>
 
@@ -96,9 +100,9 @@ export default function HistoricoPage() {
                 ) : events.length === 0 ? (
                     <div className="text-center py-16">
                         <p className="text-4xl mb-3">📭</p>
-                        <p className="font-medium" style={{ color: 'var(--text-primary)' }}>Nenhum histórico ainda</p>
+                        <p className="font-medium" style={{ color: 'var(--text-primary)' }}>{t('Nenhum histórico ainda')}</p>
                         <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-                            O uso de créditos vai aparecer aqui conforme a IARA atender
+                            {t('O uso de créditos vai aparecer aqui conforme a IARA atender')}
                         </p>
                     </div>
                 ) : (
@@ -114,7 +118,7 @@ export default function HistoricoPage() {
                                         {ev.descricao}
                                     </p>
                                     <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                                        {new Date(ev.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                                        {new Date(ev.createdAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                                     </p>
                                 </div>
                                 <div className="text-right flex-shrink-0">
@@ -122,7 +126,7 @@ export default function HistoricoPage() {
                                         {ev.valor > 0 ? `+${ev.valor}` : ev.valor}
                                     </p>
                                     <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                                        saldo: {ev.saldo}
+                                        {t('saldo: {n}', { n: ev.saldo })}
                                     </p>
                                 </div>
                             </div>

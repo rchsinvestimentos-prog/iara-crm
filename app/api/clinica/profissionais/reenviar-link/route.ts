@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { clinicaDaSessao } from '@/lib/clinica-da-sessao'
 import { prisma } from '@/lib/prisma'
 import crypto from 'crypto'
 
@@ -11,10 +12,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
         }
 
-        const clinica = await prisma.clinica.findFirst({
-            where: { email: session.user.email },
-            select: { id: true, nomeDoutora: true, nome: true }
-        })
+        const clinica = await clinicaDaSessao(session)
         if (!clinica) {
             return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
         }

@@ -6,6 +6,7 @@ import {
     Tag, Percent, DollarSign, CalendarDays, ChevronDown, ChevronUp, Check
 } from 'lucide-react'
 import { confirmar } from '@/lib/dentro'
+import { useMoedaClinica } from '@/lib/moeda-clinica'
 
 interface Procedimento { id: number; nome: string }
 interface Promocao {
@@ -15,6 +16,7 @@ interface Promocao {
 }
 
 export default function MinhasPromocoesPage() {
+    const { simbolo } = useMoedaClinica()
     const [promos, setPromos] = useState<Promocao[]>([])
     const [procs, setProcs] = useState<Procedimento[]>([])
     const [loading, setLoading] = useState(true)
@@ -119,7 +121,7 @@ export default function MinhasPromocoesPage() {
                                 <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Tipo</label>
                                 <select value={form.tipoDesconto} onChange={e => setForm({ ...form, tipoDesconto: e.target.value })} className="input-field">
                                     <option value="percentual">Percentual (%)</option>
-                                    <option value="fixo">Valor fixo (R$)</option>
+                                    <option value="fixo">Valor fixo ({simbolo})</option>
                                 </select>
                             </div>
                             <div>

@@ -6,7 +6,9 @@ import { marcar } from '@/lib/agenda/reserva'
 import { dataExiste } from '@/lib/agenda/calculo'
 import { depoisDaResposta, erro, ipDo, MUITAS, passou, profissionalAberta, recusaHttp, STATUS_VIVO } from '@/lib/agenda/publico'
 import { numeroBloqueado } from '@/lib/numeros-bloqueados'
+import { formasDoSinal } from '@/lib/formas-pagamento'
 import { idiomaDaLingua, linguaEscolhida, naLingua } from '@/lib/lingua'
+import { entraNaFicha } from '@/lib/nomes'
 import { numeroParaWhatsapp, variantesDoNumero } from '@/lib/telefone'
 
 /** Por telefone. Mais que isso é engano ou alguém enchendo a agenda. */
@@ -51,7 +53,7 @@ export async function POST(req: Request) {
         const contato = await acharContato(prof.clinicaId, telefone)
         const r = await marcar({
             porta: 'pagina', profissionalId: prof.id, data, horario, duracao: proc.duracao || 30,
-            nomePaciente: nome, telefone, procedimento: proc.nome, origem: 'link_publico', contatoId: contato?.id ?? null,
+            nomePaciente: nome, telefone, procedimento: proc.nome, origem: 'link_publico', contatoId: contato && entraNaFicha(nome, contato) ? contato.id : null, // mãe e filha no mesmo número: pergunta em contatoAgendado
             valor: Number(proc.valor) > 0 ? Number(proc.valor) : null,
             // Com sinal ou com aprovação da clínica, o horário fica guardado mas não confirmado.
             status: prof.cfg.aprovar || sinal ? 'pendente' : 'confirmado',
@@ -65,14 +67,14 @@ export async function POST(req: Request) {
         // Já está gravado: falha ao montar a tela não pode virar "não consegui marcar".
         const extra = await (async () => {
             const d = await detalhesDoAgendamento(ag)
-            return { profissional: d.nomeProfissional, comoPagar: d.comoPagar, avisa: await podeMandar(d) }
-        })().catch(err => { console.error(`[Reservar] ${ag.id} gravado, detalhes da tela falharam:`, err); return { profissional: '', comoPagar: '', avisa: false } })
+            return { profissional: d.nomeProfissional, avisa: await podeMandar(d) }
+        })().catch(err => { console.error(`[Reservar] ${ag.id} gravado, detalhes da tela falharam:`, err); return { profissional: '', avisa: false } })
         return NextResponse.json({
             success: true, repetido: r.repetido,
             agendamento: {
                 id: ag.id, data, horario: ag.horario, duracao: ag.duracao, status: ag.status, procedimento: ag.procedimento, procedimentoId: proc.id,
                 profissional: extra.profissional, aprovar: prof.cfg.aprovar, sinal: prof.cfg.aprovar ? 0 : sinal,
-                comoPagar: sinal && !prof.cfg.aprovar ? extra.comoPagar : '', cuidados: naLingua(prof.clinica, idioma, `procedimento:${proc.id}`, 'cuidadosAntes', proc.cuidadosAntes || ''), avisa: extra.avisa,
+                formas: sinal && !prof.cfg.aprovar ? formasDoSinal(prof.clinica) : [], cuidados: naLingua(prof.clinica, idioma, `procedimento:${proc.id}`, 'cuidadosAntes', proc.cuidadosAntes || ''), avisa: extra.avisa,
             },
         })
     } catch (err) {

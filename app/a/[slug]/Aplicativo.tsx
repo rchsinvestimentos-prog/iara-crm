@@ -3,23 +3,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, ChevronRight, ExternalLink, FileText, Heart, Home, MessageCircle, Play } from 'lucide-react'
 import type { TipoTrabalho } from '@/lib/aplicativo-trabalhos'
+import type { FormaDoSinal } from '@/lib/formas-pagamento'
+import type { ContaDoSinal } from '@/lib/aplicativo'
 import { linkNaLingua, type Lingua } from '@/lib/lingua'
 import { tradutor } from '../textos'
 import {
-    AntesDepois, Bilhete, BlocoData, CampoTelefone, coresDaMarca, dataPor, diaPorExtenso, duracaoCurta, EscolherHora, Foto, linkDoWhatsapp, pedir, Sugestoes, telefoneCompleto, Voltar,
+    AntesDepois, Bilhete, BlocoData, CampoTelefone, ComoPagar, Conta, coresDaMarca, dataPor, diaPorExtenso, duracaoCurta, EscolherHora, Foto, linkDoWhatsapp, pedir, Sugestoes, telefoneCompleto, Voltar,
     type Dia, type Escolha,
 } from '../pecas'
 
 type Trabalho = { id: string; tipo: TipoTrabalho; legenda: string; profissionalId: string | null; url: string; antes: string | null }
-type Procedimento = { id: number; nome: string; descricao: string; duracao: number; trabalhos: Trabalho[]; foto: string | null; preco: string; desconto: string; sinal: string; profissionais: string[] }
+type Procedimento = { id: number; nome: string; descricao: string; duracao: number; trabalhos: Trabalho[]; foto: string | null; preco: string; desconto: string; sinal: string; conta: ContaDoSinal | null; profissionais: string[] }
 type Profissional = { id: string; nome: string; sobre: string; bio: string; atendimento: string; foto: string | null }
 type Marcado = { id: string; procedimento: string; data: string; horario: string; status: string; nomeProfissional: string; cuidadosAntes: string; cuidadosDepois: string }
-type Feito = { id: string; data: string; horario: string; duracao: number; procedimento: string; procedimentoId: number; profissional: string; aprovar: boolean; status: string; sinal: number; comoPagar: string; cuidados: string; avisa: boolean }
+type Feito = { id: string; data: string; horario: string; duracao: number; procedimento: string; procedimentoId: number; profissional: string; aprovar: boolean; status: string; sinal: number; formas: FormaDoSinal[]; cuidados: string; avisa: boolean }
 
 export interface DadosDoAplicativo {
     slug: string; clinicaId: number; idioma: string; lingua: Lingua | null; pais: string; cor: string; hoje: string; ultimoDia: string
     nome: string; frase: string; capa: string | null; logo: string | null; whatsapp: string; endereco: string; redes: { nome: string; url: string }[]
-    marcar: boolean; cuidados: boolean
+    marcar: boolean; cuidados: boolean; /** A clínica cadastrou como pagar o sinal. */ temComoPagar: boolean
     equipe: Profissional[]; procedimentos: Procedimento[]
     cursos: { id: string; nome: string; sobre: string; descricao: string; link: string | null }[]
     combos: { id: string; nome: string; descricao: string; itens: string; de: string; por: string }[]
@@ -186,6 +188,7 @@ export default function Aplicativo(d: DadosDoAplicativo) {
         const p = proc(tela.proc)!
         miolo = <><div className="apl-topo"><Voltar onClick={voltar} t={t} /><h1>{t('Com quem você quer fazer?')}</h1></div><p className="apl-fraco">{p.nome}</p>
             <div className="apl-lista">{p.profissionais.map(id => pessoa(id)).filter(e => !!e).map(e => cartaoPessoa(e, () => abrirHora(p, e.id)))}</div></>
+        barra = <PeDaEscolha>{t('Escolha quem vai cuidar de você')}</PeDaEscolha>
     } else if (tela.t === 'hora' && proc(tela.proc) && pessoa(tela.quem)) {
         const p = proc(tela.proc)!, e = pessoa(tela.quem)!, x = tela
         miolo = <>
@@ -193,9 +196,10 @@ export default function Aplicativo(d: DadosDoAplicativo) {
             <Resumo foto={e.foto} nome={e.nome} titulo={p.nome} sobre={`${t('com')} ${e.nome}, ${duracaoCurta(p.duracao)}`} />
             {avisoNaTela}
             <EscolherHora profissionalId={e.id} procedimentoId={p.id} duracao={p.duracao} hoje={d.hoje} ultimoDia={d.ultimoDia} idioma={d.idioma} t={t} escolha={escolha} onEscolha={setEscolha} versao={versao} />
-            {p.sinal && <p className="apl-fraco">{t('Para garantir o horário, você paga {v} de sinal. O link chega no WhatsApp.', { v: p.sinal })}</p>}
+            {p.conta && <Conta conta={p.conta} t={t} />}
+            {p.sinal && <p className="apl-fraco">{t('Para garantir o horário, você paga {v} de sinal.', { v: p.sinal })} {t(d.temComoPagar ? 'Depois de marcar, você vê como pagar.' : 'A clínica vai te dizer como pagar.')}</p>}
         </>
-        if (escolha) barra = <div className="apl-barra"><div><small>{diaPorExtenso(escolha.data, d.idioma).split(',')[0]}, {Number(escolha.data.slice(8))}</small><b>{escolha.horario}</b></div>
+        barra = !escolha ? <PeDaEscolha>{t('Escolha o dia e a hora')}</PeDaEscolha> : <div className="apl-barra"><div><small>{diaPorExtenso(escolha.data, d.idioma).split(',')[0]}, {Number(escolha.data.slice(8))}</small><b>{escolha.horario}</b></div>
             <button type="button" className="apl-cta" onClick={() => { setAviso(''); ir({ t: 'dados', proc: x.proc, quem: x.quem, escolha }) }}>{t('Continuar')}</button></div>
     } else if (tela.t === 'dados' && proc(tela.proc) && pessoa(tela.quem)) {
         const p = proc(tela.proc)!, e = pessoa(tela.quem)!, x = tela
@@ -205,6 +209,7 @@ export default function Aplicativo(d: DadosDoAplicativo) {
             <div className="apl-campo"><label htmlFor="apl-nome">{t('Seu nome')}</label><input id="apl-nome" autoComplete="name" maxLength={100} value={nome} onChange={ev => setNome(ev.target.value)} /></div>
             <CampoTelefone pais={pais} valor={tel} onPais={setPais} onValor={setTel} t={t} rotulo={t('Seu WhatsApp')} />
             <p className="apl-fraco">{t('A confirmação chega neste número.')}</p>
+            {p.conta && <Conta conta={p.conta} t={t} />}
             {avisoNaTela}
         </form>
         barra = <div className="apl-barra"><button type="submit" form="apl-dados" className="apl-cta" disabled={enviando}>{enviando ? t('Confirmando') : t('Confirmar')}</button></div>
@@ -214,22 +219,23 @@ export default function Aplicativo(d: DadosDoAplicativo) {
         miolo = <>
             <Bilhete foto={p?.foto || d.capa} titulo={t(feito.aprovar ? 'Pedido enviado' : faltaSinal ? 'Falta pagar o sinal' : 'Horário reservado')} data={feito.data} horario={feito.horario} idioma={d.idioma}
                 linhas={[[t('Procedimento'), p?.nome || feito.procedimento], [t('Com'), feito.profissional], [t('Duração'), duracaoCurta(feito.duracao)], [t('Onde'), d.endereco]]}>
-                <p className="apl-fraco">{!feito.avisa ? t('Guarde o dia e a hora. A mensagem no WhatsApp pode não chegar agora; se precisar, fale com a clínica.') : feito.aprovar ? t('A clínica vai confirmar pelo seu WhatsApp.') : faltaSinal && p?.sinal ? t('Falta o sinal de {v}. O link está indo para o seu WhatsApp.', { v: p.sinal }) : t('A confirmação está indo para o seu WhatsApp.')}</p>
+                <p className="apl-fraco">{!feito.avisa ? t('Guarde o dia e a hora. A mensagem no WhatsApp pode não chegar agora; se precisar, fale com a clínica.') : feito.aprovar ? t('A clínica vai confirmar pelo seu WhatsApp.') : faltaSinal ? t('Os dados do horário também vão para o seu WhatsApp.') : t('A confirmação está indo para o seu WhatsApp.')}</p>
             </Bilhete>
-            {faltaSinal && <p className="apl-fraco">{t('O horário está guardado para você, mas só fica confirmado depois do sinal.')}</p>}
-            {feito.comoPagar && <section className="apl-caixa"><span className="apl-etq">{t('Como pagar o sinal')}</span><p className="apl-texto">{feito.comoPagar}</p></section>}
+            {faltaSinal && <p className="apl-fraco">{p?.sinal && t('Falta o sinal de {v}.', { v: p.sinal })} {t('O horário está guardado para você, mas só fica confirmado depois do sinal.')}</p>}
+            {faltaSinal && p?.conta && <Conta conta={p.conta} t={t} />}
+            {faltaSinal && <ComoPagar formas={feito.formas} zap={zap} t={t} />}
             {d.cuidados && feito.cuidados && <section className="apl-caixa"><span className="apl-etq">{t('Antes de vir')}</span><p className="apl-texto">{feito.cuidados}</p></section>}
-            <div className="apl-pilha"><a className="apl-cta" href={linkNaLingua(`/a/${d.slug}/agendamento/${feito.id}`, d.lingua)}>{t('Ver o meu horário')}</a><button type="button" className="apl-lk" onClick={() => ir({ t: 'inicio' })}>{t('Voltar ao início')}</button></div>
         </>
+        barra = <div className="apl-barra"><button type="button" className="apl-lk" onClick={() => ir({ t: 'inicio' })}>{t('Voltar ao início')}</button><a className="apl-cta" href={linkNaLingua(`/a/${d.slug}/agendamento/${feito.id}`, d.lingua)}>{t('Ver o meu horário')}</a></div>
     } else if (tela.t === 'cuidados') {
-        const com = meus.filter(m => m.status !== 'cancelado' && (m.cuidadosAntes || m.cuidadosDepois)).reverse()
+        const com = meus.filter(m => m.status !== 'cancelado' && ((m.cuidadosAntes && m.data >= d.hoje) || m.cuidadosDepois)).reverse()
         miolo = <><h1 className="apl-h3">{t('Seus cuidados')}</h1>
             {meusFalhou && <p className="apl-aviso" role="status">{t('Não consegui carregar os seus horários agora.')}</p>}
             {com.map(m => <section key={m.id} className="apl-caixa"><h2 className="apl-h4" style={{ margin: 0 }}>{m.procedimento}</h2><p>{diaPorExtenso(m.data, d.idioma)}</p>
                 {m.cuidadosAntes && m.data >= d.hoje && <><span className="apl-etq">{t('Antes de vir')}</span><p className="apl-texto">{m.cuidadosAntes}</p></>}
                 {m.cuidadosDepois && <><span className="apl-etq">{t('Depois do procedimento')}</span><p className="apl-texto">{m.cuidadosDepois}</p></>}
             </section>)}
-            {!com.length && !meusFalhou && <p className="apl-fraco">{t('Quando você marcar um horário, os cuidados aparecem aqui.')}</p>}</>
+            {!com.length && !meusFalhou && <p className="apl-fraco">{t(meus.some(m => m.status !== 'cancelado') ? 'A clínica ainda não escreveu os cuidados do seu horário. Se tiver dúvida, fale com ela.' : 'Quando você marcar um horário, os cuidados aparecem aqui.')}</p>}</>
     } else if (tela.t === 'contato') miolo = <><h1 className="apl-h3">{d.nome}</h1>
         {d.endereco && <section className="apl-caixa"><span className="apl-etq">{t('Onde')}</span><p>{d.endereco}</p><a className="apl-lk" style={{ textAlign: 'left' }} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.endereco)}`} target="_blank" rel="noopener noreferrer">{t('Como chegar')}</a></section>}
         {zap && <a className="apl-cta" href={zap} target="_blank" rel="noopener noreferrer"><MessageCircle size={19} aria-hidden />{t('Abrir o WhatsApp')}</a>}
@@ -253,6 +259,9 @@ export default function Aplicativo(d: DadosDoAplicativo) {
         </div>
     )
 }
+
+/** No meio da marcação o menu não aparece: o segundo toque em "Agendar horário" caía em "Cuidados", que fica no mesmo lugar. */
+const PeDaEscolha = ({ children }: { children: React.ReactNode }) => <div className="apl-barra" data-pe-da-escolha><p className="apl-fraco" style={{ flex: 1, textAlign: 'center' }}>{children}</p></div>
 
 const Resumo = ({ foto, nome, titulo, sobre }: { foto: string | null; nome: string; titulo: string; sobre: string }) => (
     <div className="apl-resumo"><span><Foto src={foto} letra={nome} /></span><div><b>{titulo}</b><small>{sobre}</small></div></div>

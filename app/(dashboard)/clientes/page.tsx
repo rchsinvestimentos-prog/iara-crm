@@ -4,6 +4,14 @@ import { useEffect, useState, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import SomentePro from '@/components/SomentePro'
 import { AnamneseTrancada, CadastroDaCliente, useBasico } from '@/components/Basico'
+import { useT } from '@/components/IdiomaProvider'
+import Faixa from '@/components/Faixa'
+import { alergiasDa } from '@/lib/alergia'
+import { frasesDaConta, type Conta } from '@/lib/agenda/conta'
+import AnotacaoDela, { FaixaDeAlergia } from '@/components/AnotacaoDela'
+import { ficouNaFicha } from '@/components/PendenciasDaAgenda'
+import { confirmar } from '@/lib/dentro'
+import { HorariosDaCliente, PessoaDaAgenda, telefoneLegivel, type HorarioDela } from '@/components/HorariosDaCliente'
 import { 
     Users, Search, Filter, ClipboardList, Stethoscope, 
     MessageSquare, Clock, ShieldCheck, User, Calendar, Plus, 
@@ -17,6 +25,10 @@ import MidiaNaConversa, { type MidiaNaConversaProps } from '@/components/MidiaNa
 import QuadroTriagem from '@/components/triagem/QuadroTriagem'
 import { BotaoTraduzir, EscolhaDeIdioma } from '@/components/IdiomaDaPaciente'
 import { linguaEscolhida, type Lingua } from '@/lib/lingua'
+import { fusoValido } from '@/lib/agenda/calculo'
+import type { DaAgenda } from '@/lib/contatos'
+import type { PerguntaDaAgenda } from '@/lib/agenda/gravar-perguntando'
+import { ddiDaClinica, simboloMoeda } from '@/lib/paises-endereco'
 
 interface Contato {
     id: number
@@ -42,16 +54,23 @@ interface Contato {
 }
 
 interface TimelineEvent {
+    /** Anotado na ficha depois de feito: a hora gravada não quer dizer nada. */
+    semHora?: boolean
     id: string
     tipo: 'procedimento' | 'documento'
     titulo: string
     data: string
+    hora?: string
     valor: number | null
+    conta?: Conta
+    semLer?: boolean
     status: string
     detalhes: string
     icone: string
     documento?: any
 }
+
+type Aba = 'horarios' | 'prontuario' | 'galeria' | 'documentos' | 'chat' | 'financeiro'
 
 interface ModeloAnamnese {
     id: string
@@ -68,13 +87,38 @@ interface ChatMessage {
     data: string
 }
 
-const ETAPAS = ['novo', 'agendado', 'realizado', 'cancelado', 'reagendado', 'noshow']
+// As colunas do CRM. A clínica pode ter as dela: a tela troca por essas quando carrega.
+const ETAPAS = [
+    { slug: 'novo', nome: 'Novo' }, { slug: 'em_conversa', nome: 'Em conversa' }, { slug: 'interessada', nome: 'Interessada' },
+    { slug: 'agendada', nome: 'Agendada' }, { slug: 'atendida', nome: 'Atendida' }, { slug: 'retorno', nome: 'Retorno' },
+]
 
 export default function ClientesPage() {
     // Só Agenda e Clientes (lib/basico.ts): sem IA, conversa nem anamnese; em troca, o cadastro é feito aqui.
     const basico = useBasico()
+    const { t } = useT()
     const [cadastro, setCadastro] = useState<'nova' | 'esta' | null>(null)
     const [contatos, setContatos] = useState<Contato[]>([])
+    // Quem tem horário e não tem ficha própria: a filha marcada com o WhatsApp da mãe.
+    const [daAgenda, setDaAgenda] = useState<DaAgenda[]>([])
+    const [listaCortada, setListaCortada] = useState(false)
+    const [pessoa, setPessoa] = useState<DaAgenda | null>(null)
+    // "É a mesma pessoa", dito na ficha de quem só está na agenda. `ruim` = não deu.
+    const [junto, setJunto] = useState<{ texto: string; ruim?: boolean; id?: number; nome?: string; outro?: string } | null>(null), [juntando, setJuntando] = useState(false)
+    const [horarios, setHorarios] = useState<HorarioDela[]>([])
+    // O que foi anotado para ela na agenda, antes de estar nesta ficha. null = não deu para ler.
+    const [naAgenda, setNaAgenda] = useState<{ agendamentoId: string; nome: string; notas: string }[] | null>([])
+    const [recado, setRecado] = useState('')
+    const [erroLista, setErroLista] = useState(false)
+    // Enquanto a moeda não chega (ou se não chegar), o valor sai sem símbolo: nunca R$ de chute.
+    const [casa, setCasa] = useState({ moeda: '', fuso: 'America/Sao_Paulo', ddi: '55' })
+    useEffect(() => {
+        fetch('/api/clinica').then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+            .then(c => setCasa({ moeda: c.moeda || 'BRL', fuso: fusoValido(c.timezone), ddi: ddiDaClinica(c) }))
+            .catch(err => console.error('[Clientes] moeda e fuso da clínica:', err))
+    }, [])
+    const moeda = casa.moeda ? simboloMoeda(casa.moeda) : ''
+    const dinheiro = (v: number) => v.toLocaleString('pt-BR', casa.moeda ? { style: 'currency', currency: casa.moeda } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     const [modelos, setModelos] = useState<ModeloAnamnese[]>([])
     const [busca, setBusca] = useState('')
     const [etapaFiltro, setEtapaFiltro] = useState('')
@@ -100,7 +144,7 @@ export default function ClientesPage() {
             : `Ainda faltam ${n} fotos para você avaliar. Elas continuam no quadro e eu continuo te lembrando a cada 15 minutos.`)
     }
     const [detailLoading, setDetailLoading] = useState(false)
-    const [activeTab, setActiveTab] = useState<'prontuario' | 'galeria' | 'documentos' | 'chat' | 'financeiro'>('prontuario')
+    const [activeTab, setActiveTab] = useState<Aba>('horarios')
 
     // Modals
     const [showImageAnnotator, setShowImageAnnotator] = useState(false)
@@ -187,22 +231,34 @@ export default function ClientesPage() {
         setLoading(true)
         try {
             let url = `/api/contatos`
-            const params = []
+            const params = etapaFiltro ? [] : ['agenda=1'] // quem está só na agenda não tem etapa
             if (busca) params.push(`busca=${encodeURIComponent(busca)}`)
             if (etapaFiltro) params.push(`etapa=${encodeURIComponent(etapaFiltro)}`)
             if (params.length > 0) url += `?${params.join('&')}`
 
             const res = await fetch(url)
             const data = await res.json()
-            if (data.contatos) setContatos(data.contatos)
+            if (!res.ok || !data.contatos) throw new Error(data.error || `HTTP ${res.status}`)
+            setContatos(data.contatos)
+            setDaAgenda(data.daAgenda || [])
+            setListaCortada(!!data.cortou)
+            setErroLista(false)
         } catch (err) {
             console.error('Erro ao carregar contatos:', err)
+            setErroLista(true)
         } finally {
             setLoading(false)
         }
     }
 
     useEffect(() => { loadContatos() }, [etapaFiltro])
+
+    const [etapas, setEtapas] = useState(ETAPAS)
+    useEffect(() => {
+        if (basico !== false) return
+        fetch('/api/crm-colunas').then(r => r.json()).then(d => { if (d.colunas?.length) setEtapas(d.colunas) })
+            .catch(err => console.error('Erro ao carregar as etapas:', err))
+    }, [basico])
 
     // Load templates of anamnese
     useEffect(() => {
@@ -224,10 +280,12 @@ export default function ClientesPage() {
     }, [busca])
 
     // Load single contact timeline & history details
-    const loadContatoDetails = async (c: Contato, initialTab?: 'prontuario' | 'galeria' | 'documentos' | 'chat' | 'financeiro') => {
+    /** true = a ficha abriu, com os dados dela. */
+    const loadContatoDetails = async (c: Contato, initialTab?: Aba): Promise<boolean> => {
         setActiveContato(c)
         setDetailLoading(true)
-        setActiveTab(initialTab || 'prontuario')
+        setActiveTab(initialTab || 'horarios')
+        setRecado('')
         setShowAddProc(false)
         setShowScheduler(false)
         try {
@@ -235,7 +293,9 @@ export default function ClientesPage() {
             const data = await res.json()
             if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
             if (data.timeline) setTimeline(data.timeline)
-            if (data.fichas) setFichas(data.fichas)
+            setHorarios(data.agendamentos || [])
+            setNaAgenda(data.daAgenda ?? null)
+            setFichas(data.fichas || [])
             if (data.midias) setMidias(data.midias)
             setMidiasTriagem(Array.isArray(data.midiasTriagem) ? data.midiasTriagem : [])
             setMidiasTriagemIncompleta(!!data.midiasTriagemIncompleta)
@@ -263,15 +323,41 @@ export default function ClientesPage() {
             setShowComparador(false)
             setComprovanteTitulo('')
             setShowAddPacote(false)
+            return !!data.contato
         } catch (err) {
             console.error('Erro ao carregar detalhes do paciente:', err)
             // Fecha a ficha: aberta, ela mostrava o histórico e as fotos da cliente anterior embaixo do nome desta, e salvar
             // um pacote por cima apagaria os que ela já tem.
             setActiveContato(atual => (atual?.id === c.id ? null : atual))
             alert('Não consegui abrir a ficha desta cliente agora. Toque nela de novo.')
+            return false
         } finally {
             setDetailLoading(false)
         }
+    }
+
+    const naPendencia = async (corpo: object) => {
+        const r = await fetch('/api/calendario/pendencias', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }), d = await r.json().catch(() => ({}))
+        if (!r.ok) throw new Error(d.error || '')
+        return d
+    }
+    const juntarPessoa = async (p: DaAgenda) => {
+        const dona = p.ficha
+        if (!dona || !p.horarios[0] || !(await confirmar(t('{nome} e {outro} são a mesma pessoa? Os horários de {nome} passam para a ficha de {outro}.', { nome: p.nome, outro: dona.nome || '' }), { sim: 'Sim, são a mesma pessoa', nao: 'Voltar' }))) return
+        setJuntando(true)
+        try {
+            const d = await naPendencia({ agendamentoId: p.horarios[0].id, mesmaPessoa: true })
+            setJunto({ texto: t('Pronto: os horários de {nome} estão na ficha de {outro}.', { nome: p.nome, outro: dona.nome || '' }), id: d.id, nome: p.nome, outro: dona.nome || '' })
+            setPessoa(null); loadContatos()
+            loadContatoDetails(contatos.find(c => c.id === dona.id) ?? { ...dona, tags: [] } as unknown as Contato)
+        } catch (err) { console.error('[Clientes] juntar:', err); setJunto({ texto: (err as Error).message || 'Não consegui juntar agora. Tente de novo.', ruim: true }) }
+        setJuntando(false)
+    }
+    const separarPessoa = async (id: number, nomes: { nome: string; outro: string }) => {
+        setJuntando(true)
+        try { const d = await naPendencia({ id, desfazer: true }); setActiveContato(null); setJunto({ texto: [t('Desfeito: voltaram a ser duas pessoas.'), ...ficouNaFicha(t, d, nomes)].join(' ') }); loadContatos() }
+        catch (err) { console.error('[Clientes] separar:', err); setJunto({ texto: (err as Error).message || 'Não consegui desfazer agora. Tente de novo.', ruim: true, id, ...nomes }) }
+        setJuntando(false)
     }
 
     const handleSvgClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -305,20 +391,20 @@ export default function ClientesPage() {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    titulo: newMarcacaoTitulo || `Mapeamento - ${new Date().toLocaleDateString('pt-BR')}`,
+                    titulo: newMarcacaoTitulo || `Marcação - ${new Date().toLocaleDateString('pt-BR')}`,
                     pontos: newMarcacaoPontos,
                     modelo: newMarcacaoModelo
                 })
             })
             if (res.ok) {
-                alert('Mapeamento estético salvo com sucesso!')
+                alert(t('Marcação salva.'))
                 await loadContatoDetails(activeContato, 'prontuario')
             } else {
                 const err = await res.json()
-                alert(err.error || 'Erro ao salvar mapeamento.')
+                alert(err.error || t('Não consegui salvar a marcação. Tente de novo.'))
             }
         } catch {
-            alert('Erro de conexão ao salvar mapeamento.')
+            alert(t('Não salvei: sem conexão. Confira a internet e tente de novo.'))
         } finally {
             setSavingMarcacao(false)
         }
@@ -458,8 +544,21 @@ export default function ClientesPage() {
         if (contatoIdParam) {
             const cId = Number(contatoIdParam)
             loadContatoDetails({ id: cId } as Contato, triageParam === 'true' ? 'chat' : 'prontuario')
+                .then(abriu => { if (abriu && params.get('corrigir') === '1') setCadastro('esta') }) // veio do lápis da Agenda
         }
+        setPedida(params.get('pessoa') || '')
     }, [])
+
+    // Veio do lápis da Agenda, num horário de quem só está na agenda: abre a janela dela.
+    const [pedida, setPedida] = useState('')
+    useEffect(() => {
+        if (!pedida || loading || erroLista) return
+        setPedida('')
+        window.history.replaceState(window.history.state, '', window.location.pathname)
+        const p = daAgenda.find(x => x.horarios.some(h => h.id === pedida))
+        if (p) setPessoa(p)
+        else setJunto({ texto: 'Não achei a cliente deste horário na lista. Procure pelo nome dela na busca.', ruim: true })
+    }, [pedida, loading, erroLista, daAgenda])
 
     // Handler for triage actions
     const handleTriageAction = async (action: 'responder' | 'lembrar' | 'assumir' | 'nada', minutos?: number) => {
@@ -554,12 +653,16 @@ export default function ClientesPage() {
         }
     }
 
-    const confirmarAgendamento = async () => {
+    // O tempo escrito é menor do que o procedimento leva: ela escolhe antes de a IARA avisar a cliente.
+    const [tempoCurto, setTempoCurto] = useState<PerguntaDaAgenda | null>(null)
+    useEffect(() => setTempoCurto(null), [aprovacao?.procedimento, aprovacao?.duracao, aprovacao === null]) // mudou ou fechou: a pergunta era de outro tempo
+    const confirmarAgendamento = async (tempo: { reservar?: number; manter?: string } = {}) => {
         if (!activeContato || !aprovacao) return
         if (!aprovacao.procedimento.trim() || !aprovacao.data || !aprovacao.hora) {
             return alert('Preencha procedimento, data e horário.')
         }
 
+        setTempoCurto(null)
         setTriageLoading(true)
         versaoTriagemRef.current++
         try {
@@ -572,7 +675,8 @@ export default function ClientesPage() {
                     procedimento: aprovacao.procedimento.trim(),
                     data: aprovacao.data,
                     hora: aprovacao.hora,
-                    duracao: Number(aprovacao.duracao) || undefined
+                    duracao: tempo.reservar ?? (Number(aprovacao.duracao) || undefined),
+                    confirmado: tempo.manter ? [tempo.manter] : []
                 })
             })
             const data = await res.json()
@@ -582,6 +686,8 @@ export default function ClientesPage() {
                 avisarRestantes(data.restantes)
                 loadChatHistory(activeContato.telefone)
                 loadContatoDetails(activeContato, 'chat')
+            } else if (data.perguntas?.[0]?.reservar) {
+                setTempoCurto(data.perguntas[0])
             } else {
                 alert(data.error || 'Erro ao confirmar o agendamento.')
             }
@@ -691,7 +797,7 @@ export default function ClientesPage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     procedimento: procNome,
-                    valor: Number(procValor) || 0,
+                    valor: procValor.trim() ? Number(procValor) || 0 : undefined, // em branco não é de graça
                     data: procData,
                     observacao: procObs
                 })
@@ -876,7 +982,7 @@ export default function ClientesPage() {
                 setMidias(prev => [data.midia, ...prev])
                 setShowImageAnnotator(false)
             } else {
-                alert('Erro ao salvar mídia no prontuário.')
+                alert('Não consegui salvar a foto na ficha. Tente de novo.')
             }
         } catch (err) {
             console.error(err)
@@ -902,12 +1008,12 @@ export default function ClientesPage() {
             <div>
                 <h1 className="text-2xl font-bold tracking-tight text-principal dark:text-white flex items-center gap-2">
                     <Users className="text-destaque-texto" />
-                    Central de Clientes & CRM 👥
+                    Clientes
                 </h1>
                 <p className="text-xs text-secundario mt-1">
                     {basico
                         ? 'Cadastro, histórico, fotos e procedimentos das suas clientes.'
-                        : 'Visualize fichas médicas, acompanhe linhas do tempo de procedimentos, assuma chats e gerencie a inteligência da IARA.'}
+                        : 'Os horários, a ficha, as fotos e a conversa de cada cliente.'}
                 </p>
             </div>
 
@@ -921,8 +1027,9 @@ export default function ClientesPage() {
                             type="text"
                             value={busca}
                             onChange={(e) => setBusca(e.target.value)}
-                            placeholder="Buscar paciente por nome, e-mail ou WhatsApp..."
-                            className="input-field py-2 text-[11px]" style={{ paddingLeft: 36 }}
+                            placeholder="Nome, e-mail ou WhatsApp"
+                            aria-label="Buscar cliente"
+                            className="input-field py-2 text-[13px]" style={{ paddingLeft: 36 }}
                         />
                     </div>
 
@@ -936,9 +1043,9 @@ export default function ClientesPage() {
                                 style={{ paddingLeft: 34 }}
                                 className="input-field pr-6 py-2 text-[11px] bg-white dark:bg-white/5 cursor-pointer w-40"
                             >
-                                <option value="">Todos as Etapas</option>
-                                {ETAPAS.map(et => (
-                                    <option key={et} value={et}>{et.toUpperCase()}</option>
+                                <option value="">{t('Em que ponto ela está: todas')}</option>
+                                {etapas.map(et => (
+                                    <option key={et.slug} value={et.slug}>{et.nome}</option>
                                 ))}
                             </select>
                         </div>
@@ -956,13 +1063,32 @@ export default function ClientesPage() {
                         <div className="w-10 h-10 border-4 border-destaque border-t-transparent rounded-full animate-spin mb-4" />
                         <p className="text-xs text-secundario">Carregando carteira de clientes...</p>
                     </div>
-                ) : contatos.length === 0 ? (
+                ) : erroLista ? (
+                    <div role="alert" className="text-center py-12 text-[13px] space-y-3" style={{ color: 'var(--text-primary)' }}>
+                        <p>Não consegui carregar as clientes agora.</p>
+                        <button type="button" onClick={loadContatos} className="btn-primary px-4 min-h-[44px]">Tentar de novo</button>
+                    </div>
+                ) : contatos.length + daAgenda.length === 0 ? (
                     <div className="text-center py-12">
                         <AlertCircle size={24} className="text-apagado mx-auto mb-2" />
-                        <p className="text-xs text-secundario">Nenhum paciente encontrado com os filtros atuais.</p>
+                        <p className="text-xs text-secundario">{t(busca || etapaFiltro ? 'Ninguém com esse nome ou nessa situação.' : 'Nenhuma cliente ainda. Elas aparecem aqui quando marcam um horário ou escrevem no WhatsApp.')}</p>
                     </div>
-                ) : (
+                ) : (<>
+                    {listaCortada && <p role="status" data-lista-cortada className="mb-4 text-[13px]" style={{ color: 'var(--text-primary)' }}>Nem todas cabem nesta lista. Para achar quem falta, escreva mais do nome ou do telefone na busca.</p>}
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {daAgenda.map(p => (
+                            <button type="button" data-so-na-agenda key={`${p.telefone} ${p.nome}`} onClick={() => setPessoa(p)}
+                                className="glass-card p-4 text-left cursor-pointer flex flex-col justify-between gap-3 min-h-36">
+                                <span className="flex items-center gap-2 min-w-0">
+                                    <span className="w-8 h-8 rounded-full bg-gradient-to-br from-destaque-fundo to-forte flex items-center justify-center flex-shrink-0 text-[10px] font-bold text-white">{p.nome.slice(0, 1).toUpperCase()}</span>
+                                    <span className="min-w-0">
+                                        <span className="block font-bold text-[13px] text-principal dark:text-white">{p.nome}</span>
+                                        <span className="block text-[12px] text-secundario">{p.ficha ? `mesmo WhatsApp de ${p.ficha.nome || 'outra cliente'}` : telefoneLegivel(p.telefone)}</span>
+                                    </span>
+                                </span>
+                                <span className="text-[12px] text-secundario pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>{p.horarios.length === 1 ? '1 horário na agenda' : `${p.horarios.length} horários na agenda`}</span>
+                            </button>
+                        ))}
                         {contatos.map(c => (
                             <div 
                                 key={c.id} 
@@ -977,13 +1103,13 @@ export default function ClientesPage() {
                                             </div>
                                             <div className="truncate">
                                                 <h3 className="font-bold text-principal dark:text-white truncate">{c.nome || 'Paciente'}</h3>
-                                                <p className="text-[9px] text-apagado font-mono">{c.telefone}</p>
+                                                <p className="text-[12px] text-secundario">{telefoneLegivel(c.telefone)}</p>
                                             </div>
                                         </div>
                                         
                                         {/* Status badge */}
                                         <span className="badge bg-forte/10 text-principal dark:text-destaque-texto dark:bg-destaque/10 text-[9px] py-0.5 uppercase font-bold">
-                                            {c.etapa || 'novo'}
+                                            {etapas.find(e => e.slug === (c.etapa || 'novo'))?.nome || c.etapa}
                                         </span>
                                     </div>
 
@@ -1006,7 +1132,7 @@ export default function ClientesPage() {
                             </div>
                         ))}
                     </div>
-                )}
+                </>)}
             </div>
              {/* ====== CENTRAL DO CLIENTE PREMIUM (CENTRAL MODAL) ====== */}
             {/* Fora do <main>: lá dentro o menu da esquerda cobria a ficha. */}
@@ -1034,22 +1160,21 @@ export default function ClientesPage() {
                                     <div className="flex items-center gap-2">
                                         <h2 className="font-bold text-sm text-principal dark:text-white">{activeContato.nome || 'Paciente'}</h2>
                                         <span className="badge bg-forte/10 text-principal dark:text-destaque-texto dark:bg-destaque/10 text-[9px] py-0.5 uppercase font-bold">
-                                            {activeContato.etapa || 'novo'}
+                                            {etapas.find(e => e.slug === (activeContato.etapa || 'novo'))?.nome || activeContato.etapa}
                                         </span>
                                     </div>
-                                    <p className="text-[10px] text-apagado font-mono mt-0.5">{activeContato.telefone}</p>
+                                    <p className="text-[12px] text-secundario mt-0.5">{telefoneLegivel(activeContato.telefone)}</p>
                                 </div>
                             </div>
                             
                             {/* Actions Right Side */}
-                            <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end">
+                            <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-between md:justify-end">
                                 
+                                <button type="button" data-corrigir-cadastro onClick={() => setCadastro('esta')} disabled={detailLoading} className="btn-secondary px-3 min-h-[40px] text-[12px] flex items-center gap-1.5 whitespace-nowrap">
+                                    <Edit size={14} className="shrink-0" /> Corrigir nome e WhatsApp
+                                </button>
                                 {/* IA Paused Glowing Toggle */}
-                                {basico ? (
-                                    <button type="button" data-corrigir-cadastro onClick={() => setCadastro('esta')} className="btn-secondary px-3 py-1.5 text-[10px] flex items-center gap-1.5">
-                                        <Edit size={12} /> Corrigir cadastro
-                                    </button>
-                                ) : <div 
+                                {!basico && <div 
                                     onClick={handleToggleIAPause}
                                     className={`px-3 py-1.5 rounded-2xl border flex items-center gap-3 cursor-pointer transition-all ${
                                         activeContato.iaPausada 
@@ -1074,7 +1199,7 @@ export default function ClientesPage() {
                                     </button>
                                 </div>}
 
-                                <button onClick={() => setActiveContato(null)} className="p-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/5 dark:hover:bg-white/10 text-gray-500 hover:text-gray-700 dark:text-gray-300 transition-all cursor-pointer">
+                                <button aria-label={t('Fechar')} onClick={() => setActiveContato(null)} className="min-w-[44px] min-h-[44px] grid place-items-center rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/5 dark:hover:bg-white/10 text-gray-500 hover:text-gray-700 dark:text-gray-300 transition-all cursor-pointer">
                                     <X size={18} />
                                 </button>
                             </div>
@@ -1083,11 +1208,12 @@ export default function ClientesPage() {
                         {/* Tabs Navigation (Horizontal) */}
                         <div className="px-5 py-2.5 border-b bg-white/5 dark:bg-black/10 flex gap-2 overflow-x-auto" style={{ borderColor: 'var(--border-default)' }}>
                             {[
-                                { id: 'prontuario', label: 'Prontuário & Mapa', icon: Stethoscope },
-                                { id: 'galeria', label: 'Galeria Evolutiva', icon: ImageIcon },
-                                { id: 'documentos', label: 'Documentos & Termos', icon: FileText },
-                                { id: 'chat', label: 'Chat WhatsApp', icon: MessageCircle },
-                                { id: 'financeiro', label: 'Financeiro & Pacotes', icon: ClipboardList }
+                                { id: 'horarios', label: t('Horários'), icon: Calendar },
+                                { id: 'prontuario', label: t('Histórico e mapa do rosto'), icon: Stethoscope },
+                                { id: 'galeria', label: t('Fotos'), icon: ImageIcon },
+                                { id: 'documentos', label: t('Documentos e termos'), icon: FileText },
+                                { id: 'chat', label: t('Conversa do WhatsApp'), icon: MessageCircle },
+                                { id: 'financeiro', label: t('Pagamentos e pacotes'), icon: ClipboardList }
                             ].filter(tab => !basico || tab.id !== 'chat').map(tab => {
                                 const Icon = tab.icon
                                 const isActive = activeTab === tab.id
@@ -1095,35 +1221,47 @@ export default function ClientesPage() {
                                     <button
                                         key={tab.id}
                                         onClick={() => setActiveTab(tab.id as any)}
-                                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-[10px] cursor-pointer transition-all whitespace-nowrap ${
+                                        className={`flex items-center gap-1.5 px-3 min-h-[44px] rounded-xl font-bold text-[14px] cursor-pointer transition-all whitespace-nowrap ${
                                             isActive
                                                 ? 'bg-forte text-white dark:bg-destaque-fundo dark:text-sobre-destaque shadow-md scale-[1.02]'
                                                 : 'text-apagado hover:text-gray-200 bg-white/5 hover:bg-white/10'
                                         }`}
                                     >
-                                        <Icon size={12} />
+                                        <Icon size={16} />
                                         {tab.label}
                                     </button>
                                 )
                             })}
                         </div>
 
+                        {/* A alergia vem antes de tudo, em qualquer aba. Embaixo das abas: chega com a ficha, e não empurra botão nenhum. */}
+                        {!detailLoading && (() => {
+                            const alergias = alergiasDa({ ...activeContato, notas: [activeContato.notas, ...(naAgenda ?? []).map(a => a.notas)].filter(Boolean).join('\n') }, fichas)
+                            return <FaixaDeAlergia alergias={alergias} className="px-5 py-3 max-h-[30%] overflow-y-auto shrink-0" />
+                        })()}
+
                         {/* Modal Content */}
                         <div className="flex-1 overflow-hidden p-5 flex flex-col justify-between">
                             {detailLoading ? (
                                 <div className="flex flex-col items-center justify-center h-full my-auto">
                                     <div className="w-8 h-8 border-3 border-destaque border-t-transparent rounded-full animate-spin mb-3" />
-                                    <p className="text-[10px] text-secundario font-mono">Carregando prontuário...</p>
+                                    <p className="text-[10px] text-secundario font-mono">{t('Abrindo a ficha...')}</p>
                                 </div>
                             ) : (
                                 <div className="flex-1 overflow-y-auto h-full">
+                                    {recado && <p role="status" data-recado className="mb-4 rounded-xl px-3 py-2.5 text-[13px] text-left" style={{ border: '1px solid #4FA77B', color: 'var(--text-primary)' }}>{recado}</p>}
+                                    {naAgenda === null && <p role="alert" className="mb-4 rounded-xl px-3 py-2.5 text-[14px] text-left" style={{ border: '1px solid #F59E0B', color: 'var(--text-primary)' }}>{t('Não consegui ler o que foi anotado na agenda para esta cliente. Pode haver uma alergia escrita. Atualize a página.')}</p>}
+                                    {activeTab === 'horarios' && <div className="space-y-5">
+                                        {naAgenda?.map(a => <AnotacaoDela key={a.agendamentoId} {...a} onSalvo={notas => setNaAgenda(l => l && l.map(x => x.agendamentoId === a.agendamentoId ? { ...x, notas } : x))} />)}
+                                        <HorariosDaCliente lista={horarios} fuso={casa.fuso} de={activeContato.nome} moeda={casa.moeda} />
+                                    </div>}
                                     {/* TABA: PRONTUÁRIO & MAPA */}
                                     {activeTab === 'prontuario' && (
                                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full min-h-[50vh] animate-fade-in">
                                             {/* Left Column - SVGs & Mapeamentos List */}
                                             <div className="lg:col-span-7 flex flex-col space-y-4">
                                                 <div className="flex justify-between items-center bg-white/5 p-3 rounded-2xl border dark:border-white/10">
-                                                    <span className="font-bold text-principal dark:text-gray-200">Mapeamento Clínico Interativo</span>
+                                                    <span className="font-bold text-principal dark:text-gray-200">{t('Mapa do rosto e do corpo')}</span>
                                                     {!isNewMarcacao ? (
                                                         <button
                                                             onClick={() => {
@@ -1131,12 +1269,12 @@ export default function ClientesPage() {
                                                                 setSelectedMarcacao(null)
                                                                 setNewMarcacaoPontos([])
                                                                 setNewMarcacaoModelo('face')
-                                                                setNewMarcacaoTitulo(`Mapeamento Estético - ${new Date().toLocaleDateString('pt-BR')}`)
+                                                                setNewMarcacaoTitulo(`Marcação - ${new Date().toLocaleDateString('pt-BR')}`)
                                                                 setActivePin(null)
                                                             }}
                                                             className="px-2.5 py-1 rounded-xl bg-destaque-fundo hover:bg-destaque-escuro text-white font-bold text-[10px] flex items-center gap-1 transition-all cursor-pointer"
                                                         >
-                                                            <Plus size={11} /> Novo Mapeamento
+                                                            <Plus size={11} /> {t('Nova marcação')}
                                                         </button>
                                                     ) : (
                                                         <span className="badge bg-amber-500/10 text-amber-500 text-[9px] uppercase font-bold py-0.5 animate-pulse">Modo Edição Ativo</span>
@@ -1203,7 +1341,7 @@ export default function ClientesPage() {
                                                         </h4>
                                                         <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
                                                             {marcacoes.length === 0 ? (
-                                                                <p className="text-apagado italic py-4 text-center">Nenhum mapeamento estético registrado ainda para este paciente.</p>
+                                                                <p className="text-apagado italic py-4 text-center">{t('Aqui você marca no desenho onde aplicou e quanto. Nada marcado ainda para esta cliente.')}</p>
                                                             ) : (
                                                                 marcacoes.map(m => (
                                                                     <div 
@@ -1220,7 +1358,7 @@ export default function ClientesPage() {
                                                                                 <Heart size={14} />
                                                                             </div>
                                                                             <div>
-                                                                                <p className="font-bold text-principal dark:text-gray-200">{m.titulo || 'Mapeamento Estético'}</p>
+                                                                                <p className="font-bold text-principal dark:text-gray-200">{m.titulo || t('Marcação')}</p>
                                                                                 <p className="text-[9px] text-apagado mt-0.5 text-left">
                                                                                     Modelo: <span className="uppercase">{m.modelo}</span> | Salvo em {new Date(m.createdAt).toLocaleDateString('pt-BR')}
                                                                                 </p>
@@ -1241,7 +1379,7 @@ export default function ClientesPage() {
                                                 {/* If plotting a new marking */}
                                                 {isNewMarcacao && (
                                                     <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-3xl border dark:border-white/10 space-y-4 animate-fade-in">
-                                                        <h3 className="font-bold text-xs text-principal dark:text-white uppercase text-left">Novo Mapeamento</h3>
+                                                        <h3 className="font-bold text-xs text-principal dark:text-white uppercase text-left">{t('Nova marcação')}</h3>
                                                         
                                                         <div className="space-y-3 text-left">
                                                             <div>
@@ -1369,7 +1507,7 @@ export default function ClientesPage() {
                                                                 disabled={savingMarcacao || newMarcacaoPontos.length === 0}
                                                                 className="btn-primary py-1 px-3 text-[10px] flex items-center gap-1"
                                                             >
-                                                                {savingMarcacao ? <Loader2 size={10} className="animate-spin" /> : <Save size={10} />} Salvar Mapeamento
+                                                                {savingMarcacao ? <Loader2 size={10} className="animate-spin" /> : <Save size={10} />} {t('Salvar marcação')}
                                                             </button>
                                                         </div>
                                                     </div>
@@ -1468,9 +1606,9 @@ export default function ClientesPage() {
                                                                         }
                                                                     }}
                                                                     disabled={savingNotes}
-                                                                    className="text-[9px] font-bold text-destaque-texto hover:underline cursor-pointer flex items-center gap-0.5"
+                                                                    data-editar-anotacoes className="btn-secondary px-4 min-h-[44px] text-[14px] font-bold cursor-pointer flex items-center gap-1.5"
                                                                 >
-                                                                    {savingNotes ? <Loader2 size={8} className="animate-spin" /> : editingNotes ? <Save size={8} /> : <Edit size={8} />}
+                                                                    {savingNotes ? <Loader2 size={16} className="animate-spin" /> : editingNotes ? <Save size={16} /> : <Edit size={16} />}
                                                                     {editingNotes ? 'Salvar' : 'Editar'}
                                                                 </button>
                                                             </div>
@@ -1833,6 +1971,15 @@ export default function ClientesPage() {
                                                                     className="input-field text-[11px] py-1"
                                                                 />
                                                             </div>
+                                                            {tempoCurto && (
+                                                                <div role="alertdialog" data-pergunta-tempo aria-label="Tempo do procedimento" className="rounded-xl p-3 space-y-2" style={{ border: '1px solid #F59E0B88', backgroundColor: '#F59E0B1A', color: 'var(--text-primary)' }}>
+                                                                    <p className="text-[13px]">Este procedimento leva {tempoCurto.valores?.leva}. Reservar {tempoCurto.valores?.leva}?</p>
+                                                                    <button type="button" autoFocus onClick={() => { setAprovacao({ ...aprovacao, duracao: String(tempoCurto.reservar) }); confirmarAgendamento({ reservar: tempoCurto.reservar }) }}
+                                                                        className="w-full min-h-[44px] rounded-xl text-[13px] font-semibold cursor-pointer" style={{ backgroundColor: 'var(--destaque-fundo)', color: '#FFF' }}>Reservar {tempoCurto.valores?.leva}</button>
+                                                                    <button type="button" onClick={() => confirmarAgendamento({ manter: tempoCurto.chave })}
+                                                                        className="w-full min-h-[44px] rounded-xl text-[13px] font-semibold cursor-pointer" style={{ border: '1px solid var(--border-default)' }}>Manter {tempoCurto.valores?.fica}</button>
+                                                                </div>
+                                                            )}
                                                             <div className="flex gap-2 justify-end">
                                                                 <button
                                                                     onClick={() => setAprovacao(null)}
@@ -1842,7 +1989,7 @@ export default function ClientesPage() {
                                                                     Cancelar
                                                                 </button>
                                                                 <button
-                                                                    onClick={confirmarAgendamento}
+                                                                    onClick={() => confirmarAgendamento()}
                                                                     disabled={triageLoading}
                                                                     className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-[9px] flex items-center gap-1 transition-all cursor-pointer disabled:opacity-50"
                                                                 >
@@ -2087,7 +2234,7 @@ export default function ClientesPage() {
                                                                 />
                                                             </div>
                                                             <div>
-                                                                <label className="block text-apagado mb-1">Valor do Pacote (R$):</label>
+                                                                <label className="block text-apagado mb-1">Valor do Pacote{moeda && ` (${moeda})`}:</label>
                                                                 <input 
                                                                     type="number"
                                                                     value={novoPacoteValor}
@@ -2129,7 +2276,7 @@ export default function ClientesPage() {
                                                                     <div className="flex justify-between items-start">
                                                                         <div className="text-left">
                                                                             <h4 className="font-bold text-principal dark:text-gray-200 text-xs">{p.nome}</h4>
-                                                                            <p className="text-[9px] text-apagado mt-0.5">Adquirido em {new Date(p.dataCompra).toLocaleDateString('pt-BR')} por R$ {Number(p.valor || 0).toFixed(2)}</p>
+                                                                            <p className="text-[9px] text-apagado mt-0.5">Adquirido em {new Date(p.dataCompra).toLocaleDateString('pt-BR')} por {dinheiro(Number(p.valor || 0))}</p>
                                                                         </div>
                                                                         <span className={`badge text-[8px] px-1.5 py-0.5 uppercase font-bold ${
                                                                             isConcluido 
@@ -2182,7 +2329,7 @@ export default function ClientesPage() {
 
                                                 {showAddProc && (
                                                     <div className="p-4 bg-gray-50 dark:bg-white/5 rounded-2xl border space-y-3 animate-fade-in" style={{ borderColor: 'var(--border-default)' }}>
-                                                        <h4 className="font-bold text-principal dark:text-white text-[10px] uppercase">Lançar Tratamento no Prontuário</h4>
+                                                        <h4 className="font-bold text-principal dark:text-white text-[10px] uppercase">{t('Anotar um procedimento feito')}</h4>
                                                         <div className="grid grid-cols-2 gap-3">
                                                             <div>
                                                                 <label className="block text-apagado mb-1">Procedimento:</label>
@@ -2195,7 +2342,7 @@ export default function ClientesPage() {
                                                                 />
                                                             </div>
                                                             <div>
-                                                                <label className="block text-apagado mb-1">Valor (R$):</label>
+                                                                <label className="block text-apagado mb-1">Valor{moeda && ` (${moeda})`}:</label>
                                                                 <input 
                                                                     type="number"
                                                                     value={procValor}
@@ -2244,14 +2391,14 @@ export default function ClientesPage() {
                                                 {/* Render Timeline Procedures */}
                                                 {timeline.filter(e => e.tipo === 'procedimento').length === 0 ? (
                                                     <div className="p-8 text-center bg-gray-50 dark:bg-white/5 rounded-2xl border">
-                                                        <p className="text-apagado">Esta cliente não tem nenhum evento ou prontuário registrado.</p>
+                                                        <p className="text-apagado">{t('Nenhum procedimento anotado para esta cliente.')}</p>
                                                     </div>
                                                 ) : (
                                                     <div className="relative pl-6 space-y-6 max-h-[300px] overflow-y-auto pr-1">
                                                         <div className="absolute left-2.5 top-2 bottom-2 w-0.5 bg-gray-200 dark:bg-white/10" />
 
                                                         {timeline.filter(e => e.tipo === 'procedimento').map(event => {
-                                                            const dateFormatted = new Date(event.data).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' })
+                                                            const dateFormatted = new Date(event.data).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric', ...(event.hora ? { timeZone: 'UTC' } : {}) }) + (event.hora && !event.semHora ? `, às ${event.hora}` : '')
                                                             
                                                             return (
                                                                 <div key={event.id} className="relative space-y-1 text-left">
@@ -2264,9 +2411,7 @@ export default function ClientesPage() {
                                                                         <span className="text-[9px] text-apagado font-mono">{dateFormatted}</span>
                                                                     </div>
                                                                     <p className="text-[10px] text-secundario leading-relaxed">{event.detalhes}</p>
-                                                                    {event.valor && (
-                                                                        <p className="text-[10px] font-bold text-destaque-texto">Valor investido: R$ {event.valor.toFixed(2)}</p>
-                                                                    )}
+                                                                    {frasesDaConta(t, dinheiro, { ...event, gravado: event.valor }).map(linha => <p key={linha} data-conta className="text-[14px] font-bold text-destaque-texto">{linha}</p>)}
                                                                 </div>
                                                             )
                                                         })}
@@ -2298,14 +2443,35 @@ export default function ClientesPage() {
             {cadastro && createPortal(
                 <CadastroDaCliente
                     cliente={cadastro === 'esta' ? activeContato : null}
+                    ddi={casa.ddi}
                     onFechar={() => setCadastro(null)}
-                    onSalvo={mudou => {
-                        if (cadastro === 'esta') setActiveContato(a => (a ? { ...a, ...mudou } : a))
+                    onSalvo={(mudou, { horarios: foram, ficam, calendarioFicou, anotacaoFicou }) => {
+                        if (cadastro === 'esta') {
+                            setActiveContato(a => (a ? { ...a, ...mudou } : a))
+                            setRecado(['Cadastro corrigido.',
+                                foram && (foram === 1 ? 'O próximo horário dela passou para o número novo.' : `Os ${foram} próximos horários dela passaram para o número novo.`),
+                                ficam?.length && `O número antigo continua nos horários de ${ficam.join(', ')}.`,
+                                calendarioFicou && 'O Google/Apple Agenda não atualizou: troque o telefone por lá.',
+                                anotacaoFicou && t('Salvei o número, mas as anotações da agenda não acompanharam. Confira a alergia dela.')].filter(Boolean).join(' '))
+                        }
                         setCadastro(null)
                         loadContatos()
                     }}
                 />
             , document.body)}
+            {junto && <Faixa key={junto.texto} ruim={junto.ruim} fica data-junto aoFechar={() => setJunto(null)}>
+                <p>{t(junto.texto)}</p>
+                {junto.id && <button type="button" data-desfazer-juntou className="underline min-h-[44px] font-semibold cursor-pointer" disabled={juntando} onClick={() => separarPessoa(junto.id!, { nome: junto.nome || '', outro: junto.outro || '' })}>{t('Desfazer')}</button>}
+            </Faixa>}
+            {pessoa && <PessoaDaAgenda pessoa={pessoa} fuso={casa.fuso} moeda={casa.moeda} juntando={juntando} onJuntar={() => juntarPessoa(pessoa)} onFechar={() => setPessoa(null)} onAbrirFicha={id => {
+                const dona = contatos.find(c => c.id === id)
+                setPessoa(null)
+                loadContatoDetails(dona ?? { ...pessoa.ficha, tags: [] } as unknown as Contato)
+            }} onAnotou={notas => {
+                // Fechou enquanto salvava: não abre de novo.
+                setPessoa(p => p && p.horarios[0]?.id === pessoa.horarios[0].id ? { ...p, notas } : p)
+                setDaAgenda(l => l.map(p => p.horarios[0]?.id === pessoa.horarios[0].id ? { ...p, notas } : p))
+            }} />}
             {showImageAnnotator && createPortal(
                 <ImageAnnotator 
                     onClose={() => setShowImageAnnotator(false)}

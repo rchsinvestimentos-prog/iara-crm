@@ -9,14 +9,18 @@ import { prisma } from '@/lib/prisma'
 import { lerAgendaGoogle } from '@/lib/google-calendar'
 import { lerAgendaApple } from '@/lib/apple-calendar'
 import { dataDeRetorno } from '@/lib/ferias'
+import { regrasDeFeriado } from '@/lib/feriados'
 import { ocupacoesDoIcs } from './ics'
 import {
-    diaNoFuso, fusoValido, horariosLivres, instante, janelasLivres, lerAntecedencia, lerFaixa, minutosDaHora, somarDias,
+    comoAtende, diaNoFuso, fusoValido, horariosLivres, instante, janelasLivres, lerAntecedencia, lerFaixa, minutosDaHora, somarDias,
     type Ocupacao, type RegrasDaAgenda,
 } from './calculo'
 
 /** Estes não seguram o horário de ninguém. */
 export const NAO_OCUPA = ['cancelado', 'reagendado', 'rejeitado', 'noshow']
+/** Anotado na ficha depois de feito, sem hora nem duração. */
+export const SO_ANOTADO = { status: 'realizado', duracao: 0 }
+export const soAnotado = (ag: { status: string; duracao: number }) => ag.status === SO_ANOTADO.status && ag.duracao === SO_ANOTADO.duracao
 
 export interface AgendaDaProfissional {
     profissionalId: string
@@ -36,7 +40,7 @@ export async function carregarAgenda(profissionalId: string): Promise<AgendaDaPr
         where: { id: profissionalId, ativo: true },
         select: {
             id: true, clinicaId: true, ausencias: true, googleCalendarToken: true, ...horarios,
-            clinica: { select: { ...horarios, timezone: true, antecedenciaMinima: true, configuracoes: true, status: true } },
+            clinica: { select: { ...horarios, timezone: true, antecedenciaMinima: true, configuracoes: true, status: true, pais: true, endereco: true, whatsappClinica: true, atendeFeriado: true, horarioFeriado: true, almocoFeriado: true } },
         },
     })
     if (!p) return null
@@ -68,25 +72,25 @@ export async function carregarAgenda(profissionalId: string): Promise<AgendaDaPr
             : null,
         regras: {
             fuso: fusoValido(c.timezone),
-            semana: p.horarioSemana || c.horarioSemana,
+            ...comoAtende(p, c),
             almocoSemana: p.almocoSemana || c.almocoSemana,
-            atendeSabado: p.atendeSabado ?? c.atendeSabado ?? false,
-            sabado: p.horarioSabado || c.horarioSabado,
             almocoSabado: p.almocoSabado || c.almocoSabado,
-            atendeDomingo: p.atendeDomingo ?? c.atendeDomingo ?? false,
-            domingo: p.horarioDomingo || c.horarioDomingo,
             almocoDomingo: p.almocoDomingo || c.almocoDomingo,
             intervalo: Math.max(0, p.intervaloAtendimento ?? c.intervaloAtendimento ?? 15),
             antecedencia: lerAntecedencia(c.antecedenciaMinima),
             ausencias,
+            feriados: regrasDeFeriado(c),
         },
     }
 }
 
+/** Quem está em um horário da IARA: o painel diz o nome e a hora quando outro bate com ele. */
+export interface Marcada extends Ocupacao { id: string; nome: string; data: string; horario: string; duracao: number }
+
 /** O que está marcado na IARA, entre os dias `de` e `ate` (inclusos). */
 export async function ocupacoesInternas(
-    db: Prisma.TransactionClient | typeof prisma, a: AgendaDaProfissional, de: string, ate: string, ignorarIds: string[] = [],
-): Promise<Ocupacao[]> {
+    db: Prisma.TransactionClient | typeof prisma, a: { profissionalId: string; regras: { fuso: string } }, de: string, ate: string, ignorarIds: string[] = [],
+): Promise<Marcada[]> {
     const linhas = await db.agendamento.findMany({
         where: {
             profissionalId: a.profissionalId,
@@ -95,16 +99,18 @@ export async function ocupacoesInternas(
             origem: { not: 'simulador' },
             ...(ignorarIds.length ? { id: { notIn: ignorarIds } } : {}),
         },
-        select: { id: true, data: true, horario: true, duracao: true },
+        select: { id: true, data: true, horario: true, duracao: true, nomePaciente: true, status: true },
     })
     return linhas.flatMap(l => {
+        // Procedimento já feito, anotado na ficha (api/contatos/[id]/procedimentos): a hora dele é só um lugar na lista.
+        if (soAnotado(l)) return []
         const min = minutosDaHora(l.horario)
         if (min === null) {
             console.error(`[Agenda] agendamento ${l.id} com horário ilegível ("${l.horario}"): não bloqueia a agenda`)
             return []
         }
-        const ini = instante(l.data.toISOString().slice(0, 10), min, a.regras.fuso)
-        return [{ ini, fim: ini + (l.duracao || 30) * 60_000 }]
+        const data = l.data.toISOString().slice(0, 10), duracao = l.duracao || 30, ini = instante(data, min, a.regras.fuso)
+        return [{ ini, fim: ini + duracao * 60_000, id: l.id, nome: l.nomePaciente, data, horario: l.horario, duracao }]
     })
 }
 

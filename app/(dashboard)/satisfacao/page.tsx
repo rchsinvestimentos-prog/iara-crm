@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import TextoComEtiquetas from '@/components/TextoComEtiquetas'
+import { useT } from '@/components/IdiomaProvider'
+import { useEffect, useState, useRef } from 'react'
 import { Star, TrendingUp, TrendingDown, Minus, Send, Settings2, ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 
 interface Avaliacao {
@@ -24,10 +26,13 @@ interface StatsNPS {
 }
 
 export default function SatisfacaoPage() {
+    const { t, locale } = useT()
     const [data, setData] = useState<StatsNPS | null>(null)
     const [loading, setLoading] = useState(true)
     const [periodo, setPeriodo] = useState(30)
     const [configOpen, setConfigOpen] = useState(false)
+    // Sem ler o que está gravado, salvar trocaria a mensagem e o link dela pelos de fábrica.
+    const [semConfig, setSemConfig] = useState<boolean | null>(null) // null = ainda lendo
     const [config, setConfig] = useState({
         satisfacaoAtiva: true,
         horasAposAtendimento: 24,
@@ -49,25 +54,32 @@ export default function SatisfacaoPage() {
 
     useEffect(() => {
         fetchData()
-        fetchConfig()
     }, [periodo])
+    // Só ao abrir: relida a cada período, apagava o que ela tinha escrito e não salvado.
+    useEffect(() => { fetchConfig() }, [])
+    const pedida = useRef(0)
 
     async function fetchData() {
+        const esta = ++pedida.current
         setLoading(true)
         try {
             const res = await fetch(`/api/satisfacao?dias=${periodo}`)
-            if (res.ok) setData(await res.json())
+            if (!res.ok) throw new Error(`notas: ${res.status}`)
+            const lidas = await res.json()
+            if (esta === pedida.current) setData(lidas)
         } catch (err) {
-            console.error('Erro:', err)
+            console.error('[Satisfação] não li as notas:', err)
+            if (esta === pedida.current) setData(null)
         } finally {
-            setLoading(false)
+            if (esta === pedida.current) setLoading(false)
         }
     }
 
     async function fetchConfig() {
         try {
             const res = await fetch('/api/configuracoes')
-            if (res.ok) {
+            if (!res.ok) throw new Error(`configurações: ${res.status}`)
+            {
                 const d = await res.json()
                 const c = d.configuracoes || {}
                 setConfig(prev => ({
@@ -80,7 +92,8 @@ export default function SatisfacaoPage() {
                     mensagemGoogleReview: c.mensagemGoogleReview || '',
                 }))
             }
-        } catch { /* ignore */ }
+            setSemConfig(false)
+        } catch (err) { console.error('[Satisfação] não li a configuração:', err); setSemConfig(true) }
     }
 
     async function salvarConfig() {
@@ -101,9 +114,9 @@ export default function SatisfacaoPage() {
                 }),
             })
             if (!res.ok) throw new Error(`salvar satisfação: ${res.status}`)
-            showToast('Configurações salvas! ✅')
+            showToast(t('Salvo.'))
         } catch {
-            showToast('Erro ao salvar')
+            showToast(t('Não consegui salvar. Tente de novo.'))
         } finally {
             setSalvando(false)
         }
@@ -124,16 +137,16 @@ export default function SatisfacaoPage() {
                 }),
             })
             if (res.ok) {
-                showToast('Avaliação registrada! ⭐')
+                showToast(t('Nota guardada.'))
                 setFormOpen(false)
                 setFormTelefone('')
                 setFormNome('')
                 setFormNota(5)
                 setFormComentario('')
                 fetchData()
-            }
+            } else throw new Error(`nota: ${res.status}`)
         } catch {
-            showToast('Erro ao registrar')
+            showToast(t('Não consegui guardar a nota. Tente de novo.'))
         } finally {
             setEnviando(false)
         }
@@ -161,7 +174,7 @@ export default function SatisfacaoPage() {
     const stars = [1, 2, 3, 4, 5]
 
     return (
-        <div className="max-w-5xl space-y-6">
+        <div className={`max-w-5xl space-y-6${loading && data ? ' opacity-50' : ''}`} aria-busy={loading}>
             {/* Toast */}
             {toast && (
                 <div className="fixed top-4 right-4 z-50 px-4 py-2 rounded-xl text-[13px] font-medium animate-fade-in"
@@ -174,10 +187,10 @@ export default function SatisfacaoPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 className="text-lg sm:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
-                        ⭐ Pesquisa de Satisfação
+                        ⭐ {t('Pesquisa de Satisfação')}
                     </h1>
                     <p className="text-[13px] mt-1" style={{ color: 'var(--text-muted)' }}>
-                        Acompanhe o NPS e avaliações dos seus clientes
+                        {t('As notas que suas clientes dão depois do atendimento')}
                     </p>
                 </div>
 
@@ -189,10 +202,10 @@ export default function SatisfacaoPage() {
                         className="text-[12px] px-3 py-2 rounded-xl outline-none"
                         style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}
                     >
-                        <option value={7}>Últimos 7 dias</option>
-                        <option value={30}>Últimos 30 dias</option>
-                        <option value={90}>Últimos 90 dias</option>
-                        <option value={365}>Último ano</option>
+                        <option value={7}>{t('Últimos 7 dias')}</option>
+                        <option value={30}>{t('Últimos 30 dias')}</option>
+                        <option value={90}>{t('Últimos 90 dias')}</option>
+                        <option value={365}>{t('Último ano')}</option>
                     </select>
 
                     {/* Botão registrar avaliação */}
@@ -201,7 +214,7 @@ export default function SatisfacaoPage() {
                         className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-medium text-white transition-all hover:scale-105"
                         style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}
                     >
-                        <Star size={13} /> Nova Avaliação
+                        <Star size={13} /> {t('Nova Avaliação')}
                     </button>
                 </div>
             </div>
@@ -210,18 +223,18 @@ export default function SatisfacaoPage() {
             {formOpen && (
                 <div className="rounded-2xl p-5 animate-fade-in" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                     <h3 className="text-[14px] font-semibold mb-4 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                        <Star size={16} className="text-destaque-texto" /> Registrar Avaliação
+                        <Star size={16} className="text-destaque-texto" /> {t('Registrar Avaliação')}
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                         <input
-                            placeholder="Telefone (obrigatório)"
+                            placeholder={t('Telefone (obrigatório)')}
                             value={formTelefone}
                             onChange={e => setFormTelefone(e.target.value)}
                             className="text-[13px] px-3 py-2.5 rounded-xl outline-none w-full"
                             style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}
                         />
                         <input
-                            placeholder="Nome (opcional)"
+                            placeholder={t('Nome (opcional)')}
                             value={formNome}
                             onChange={e => setFormNome(e.target.value)}
                             className="text-[13px] px-3 py-2.5 rounded-xl outline-none w-full"
@@ -231,7 +244,7 @@ export default function SatisfacaoPage() {
 
                     {/* Nota visual com estrelas */}
                     <div className="mb-4">
-                        <label className="text-[12px] font-medium block mb-2" style={{ color: 'var(--text-secondary)' }}>Nota</label>
+                        <label className="text-[12px] font-medium block mb-2" style={{ color: 'var(--text-secondary)' }}>{t('Nota')}</label>
                         <div className="flex gap-1">
                             {stars.map(s => (
                                 <button
@@ -250,7 +263,7 @@ export default function SatisfacaoPage() {
                     </div>
 
                     <textarea
-                        placeholder="Comentário (opcional)"
+                        placeholder={t('Comentário (opcional)')}
                         value={formComentario}
                         onChange={e => setFormComentario(e.target.value)}
                         rows={2}
@@ -266,29 +279,34 @@ export default function SatisfacaoPage() {
                             style={{ background: 'linear-gradient(135deg, #06D6A0, #059669)' }}
                         >
                             {enviando ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
-                            {enviando ? 'Salvando...' : 'Registrar'}
+                            {t(enviando ? 'Salvando...' : 'Registrar')}
                         </button>
                         <button
                             onClick={() => setFormOpen(false)}
                             className="px-4 py-2 rounded-xl text-[12px]"
                             style={{ color: 'var(--text-muted)' }}
                         >
-                            Cancelar
+                            {t('Cancelar')}
                         </button>
                     </div>
                 </div>
             )}
 
             {/* NPS Gauge + Stats */}
-            {loading ? (
+            {loading && !data ? (
                 <div className="flex items-center justify-center py-20">
                     <Loader2 size={24} className="animate-spin text-destaque-texto" />
                 </div>
-            ) : data && (
+            ) : !data ? (
+                <p role="alert" className="rounded-2xl p-6 text-sm" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>{t('Não consegui carregar as notas. Atualize a página.')}</p>
+            ) : data.total === 0 ? (
+                <p data-sem-notas className="rounded-2xl p-6 text-sm" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>{t('Nenhuma nota neste período. Elas aparecem aqui quando as clientes respondem à pesquisa, ou quando você lança uma em Nova Avaliação.')}</p>
+            ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {/* NPS Score Grande */}
                     <div className="rounded-2xl p-6 text-center" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
-                        <p className="text-[11px] font-medium mb-3" style={{ color: 'var(--text-muted)' }}>NPS Score</p>
+                        <p className="text-[11px] font-medium mb-3" style={{ color: 'var(--text-muted)' }}>{t('Quanto elas recomendam a clínica')}</p>
+                        <p className="text-[12px] mb-3" style={{ color: 'var(--text-secondary)' }}>{t('Vai de -100 a 100. Acima de 50 é ótimo: quase todas indicariam você.')}</p>
                         <div className="relative w-32 h-32 mx-auto mb-3">
                             <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
                                 <circle cx="50" cy="50" r="42" fill="none" stroke="var(--border-subtle)" strokeWidth="8" />
@@ -309,7 +327,7 @@ export default function SatisfacaoPage() {
                         </div>
                         <span className="text-[12px] font-medium px-3 py-1 rounded-full"
                             style={{ backgroundColor: `color-mix(in srgb, ${getNPSColor(data.nps)} 8.2%, transparent)`, color: getNPSColor(data.nps) }}>
-                            {getNPSLabel(data.nps)}
+                            {t(getNPSLabel(data.nps))}
                         </span>
                     </div>
 
@@ -324,25 +342,25 @@ export default function SatisfacaoPage() {
                                     <p className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
                                         {data.media} <span className="text-[14px] font-normal" style={{ color: 'var(--text-muted)' }}>/ 5</span>
                                     </p>
-                                    <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Média geral</p>
+                                    <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('Média geral')}</p>
                                 </div>
                             </div>
                         </div>
                         <div className="rounded-2xl p-5" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                             <p className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>{data.total}</p>
-                            <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Avaliações no período</p>
+                            <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('Avaliações no período')}</p>
                         </div>
                     </div>
 
                     {/* Distribuição */}
                     <div className="rounded-2xl p-5" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
-                        <p className="text-[12px] font-medium mb-4" style={{ color: 'var(--text-secondary)' }}>Distribuição</p>
+                        <p className="text-[12px] font-medium mb-4" style={{ color: 'var(--text-secondary)' }}>{t('Como elas responderam')}</p>
                         <div className="space-y-3">
                             <div className="flex items-center gap-3">
                                 <TrendingUp size={16} className="text-green-400" />
                                 <div className="flex-1">
                                     <div className="flex justify-between text-[12px] mb-1">
-                                        <span style={{ color: 'var(--text-secondary)' }}>Promotores (4-5⭐)</span>
+                                        <span style={{ color: 'var(--text-secondary)' }}>{t('Recomendam (4 e 5 estrelas)')}</span>
                                         <span className="font-medium text-green-400">{data.promotores}</span>
                                     </div>
                                     <div className="w-full h-2 rounded-full" style={{ backgroundColor: 'var(--border-subtle)' }}>
@@ -354,7 +372,7 @@ export default function SatisfacaoPage() {
                                 <Minus size={16} className="text-yellow-400" />
                                 <div className="flex-1">
                                     <div className="flex justify-between text-[12px] mb-1">
-                                        <span style={{ color: 'var(--text-secondary)' }}>Neutros (3⭐)</span>
+                                        <span style={{ color: 'var(--text-secondary)' }}>{t('Nem sim, nem não (3 estrelas)')}</span>
                                         <span className="font-medium text-yellow-400">{data.neutros}</span>
                                     </div>
                                     <div className="w-full h-2 rounded-full" style={{ backgroundColor: 'var(--border-subtle)' }}>
@@ -366,7 +384,7 @@ export default function SatisfacaoPage() {
                                 <TrendingDown size={16} className="text-red-400" />
                                 <div className="flex-1">
                                     <div className="flex justify-between text-[12px] mb-1">
-                                        <span style={{ color: 'var(--text-secondary)' }}>Detratores (1-2⭐)</span>
+                                        <span style={{ color: 'var(--text-secondary)' }}>{t('Não recomendam (1 e 2 estrelas)')}</span>
                                         <span className="font-medium text-red-400">{data.detratores}</span>
                                     </div>
                                     <div className="w-full h-2 rounded-full" style={{ backgroundColor: 'var(--border-subtle)' }}>
@@ -379,15 +397,15 @@ export default function SatisfacaoPage() {
                 </div>
             )}
 
-            {/* Configurações com toggle simples */}
-            <div className="rounded-2xl overflow-hidden" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
+            {/* Configurações com toggle simples. Só depois das notas: aparecendo antes, andava quando elas chegavam. */}
+            <div hidden={loading && !data && !configOpen} className="rounded-2xl overflow-hidden" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                 <button
                     onClick={() => setConfigOpen(!configOpen)}
                     className="w-full flex items-center justify-between px-5 py-4 text-left transition-colors"
                 >
                     <div className="flex items-center gap-2">
                         <Settings2 size={16} className="text-destaque-texto" />
-                        <span className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>Configurações</span>
+                        <span className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>{t('Configurações')}</span>
                     </div>
                     {configOpen ? <ChevronUp size={16} style={{ color: 'var(--text-muted)' }} /> : <ChevronDown size={16} style={{ color: 'var(--text-muted)' }} />}
                 </button>
@@ -397,8 +415,8 @@ export default function SatisfacaoPage() {
                         {/* Toggle Pesquisa de Satisfação */}
                         <div className="flex items-center justify-between pt-4">
                             <div>
-                                <p className="text-[13px] font-medium" style={{ color: 'var(--text-primary)' }}>Pesquisa Automática</p>
-                                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Envia pesquisa de satisfação após cada atendimento</p>
+                                <p className="text-[13px] font-medium" style={{ color: 'var(--text-primary)' }}>{t('Pesquisa Automática')}</p>
+                                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('Envia pesquisa de satisfação após cada atendimento')}</p>
                             </div>
                             <button
                                 onClick={() => setConfig(c => ({ ...c, satisfacaoAtiva: !c.satisfacaoAtiva }))}
@@ -417,7 +435,7 @@ export default function SatisfacaoPage() {
                                 {/* Timer */}
                                 <div>
                                     <label className="text-[12px] font-medium block mb-2" style={{ color: 'var(--text-secondary)' }}>
-                                        Enviar depois de
+                                        {t('Enviar depois de')}
                                     </label>
                                     <div className="flex gap-2">
                                         {[2, 12, 24, 48].map(h => (
@@ -440,18 +458,10 @@ export default function SatisfacaoPage() {
                                 {/* Mensagem */}
                                 <div>
                                     <label className="text-[12px] font-medium block mb-2" style={{ color: 'var(--text-secondary)' }}>
-                                        Mensagem da pesquisa
+                                        {t('Mensagem da pesquisa')}
                                     </label>
-                                    <textarea
-                                        value={config.mensagemSatisfacao}
-                                        onChange={e => setConfig(c => ({ ...c, mensagemSatisfacao: e.target.value }))}
-                                        rows={3}
-                                        className="text-[12px] px-3 py-2.5 rounded-xl outline-none w-full resize-none"
-                                        style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}
-                                    />
-                                    <p className="text-[10px] mt-1" style={{ color: 'var(--text-muted)' }}>
-                                        Use {'{nome}'} para o nome do cliente
-                                    </p>
+                                    <TextoComEtiquetas valor={config.mensagemSatisfacao} codigos={['{nome}']} rotulo={t('Mensagem da pesquisa')} aoMudar={mensagemSatisfacao => setConfig(c => ({ ...c, mensagemSatisfacao }))} rows={3}
+                                        className="text-[12px] px-3 py-2.5 rounded-xl outline-none w-full resize-none" style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }} />
                                 </div>
                             </>
                         )}
@@ -462,8 +472,8 @@ export default function SatisfacaoPage() {
                         {/* Toggle Google Review */}
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-[13px] font-medium" style={{ color: 'var(--text-primary)' }}>Google Reviews</p>
-                                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Convida clientes que deram nota 4 ou 5 a avaliar no Google</p>
+                                <p className="text-[13px] font-medium" style={{ color: 'var(--text-primary)' }}>{t('Google Reviews')}</p>
+                                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{t('Convida clientes que deram nota 4 ou 5 a avaliar no Google')}</p>
                             </div>
                             <button
                                 onClick={() => setConfig(c => ({ ...c, googleReviewAtivo: !c.googleReviewAtivo }))}
@@ -480,14 +490,15 @@ export default function SatisfacaoPage() {
 
 
 
+                        {semConfig && <p role="alert" className="text-[13px]" style={{ color: 'var(--aviso-vermelho)' }}>{t('Não consegui ler o que está gravado. Atualize a página antes de mudar.')}</p>}
                         {/* Botão salvar */}
                         <button
                             onClick={salvarConfig}
-                            disabled={salvando}
+                            disabled={salvando || semConfig !== false}
                             className="w-full py-2.5 rounded-xl text-[13px] font-medium text-white disabled:opacity-50 transition-all"
                             style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))' }}
                         >
-                            {salvando ? 'Salvando...' : 'Salvar Configurações'}
+                            {t(salvando ? 'Salvando...' : 'Salvar configurações')}
                         </button>
                     </div>
                 )}
@@ -498,7 +509,7 @@ export default function SatisfacaoPage() {
                 <div className="rounded-2xl overflow-hidden" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                     <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                         <h3 className="text-[13px] font-semibold" style={{ color: 'var(--text-primary)' }}>
-                            Avaliações Recentes
+                            {t('Avaliações Recentes')}
                         </h3>
                     </div>
                     {data.avaliacoes.map((a, i) => (
@@ -526,7 +537,7 @@ export default function SatisfacaoPage() {
                                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400">Google ✓</span>
                                 )}
                                 <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                                    {new Date(a.createdAt).toLocaleDateString('pt-BR')}
+                                    {new Date(a.createdAt).toLocaleDateString(locale)}
                                 </span>
                             </div>
                         </div>
@@ -538,9 +549,9 @@ export default function SatisfacaoPage() {
             {data && data.avaliacoes.length === 0 && !loading && (
                 <div className="rounded-2xl p-8 text-center" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                     <Star size={40} className="mx-auto mb-3 opacity-30" style={{ color: 'var(--text-muted)' }} />
-                    <p className="text-[14px] font-medium mb-1" style={{ color: 'var(--text-primary)' }}>Nenhuma avaliação ainda</p>
+                    <p className="text-[14px] font-medium mb-1" style={{ color: 'var(--text-primary)' }}>{t('Nenhuma avaliação ainda')}</p>
                     <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
-                        Ative a pesquisa automática nas configurações ou registre uma avaliação manualmente
+                        {t('Ative a pesquisa automática nas configurações ou registre uma avaliação manualmente')}
                     </p>
                 </div>
             )}

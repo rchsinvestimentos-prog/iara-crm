@@ -174,7 +174,7 @@ export default function IaraChat() {
                                 <Sparkles size={14} /> Criar campanha
                             </button>
                             <button onClick={() => setInput('Iara, quais leads estão frios?')}>
-                                <MessageCircle size={14} /> Leads frios
+                                <MessageCircle size={14} /> Quem parou de responder
                             </button>
                         </div>
                     </div>

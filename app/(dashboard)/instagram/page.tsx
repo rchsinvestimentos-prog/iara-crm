@@ -139,10 +139,10 @@ export default function InstagramPage() {
                         Instagram disponível a partir do Plano Estrategista
                     </h2>
                     <p className="text-sm mb-6" style={{ color: 'var(--text-muted)' }}>
-                        Com o Instagram ativado, a IARA responde comentários automaticamente e envia DMs personalizadas — igual ao ManyChat, só que integrado!
+                        Com o Instagram ativado, a IARA responde comentários automaticamente e envia mensagens personalizadas — igual ao ManyChat, só que integrado!
                     </p>
                     <ul className="text-left max-w-sm mx-auto space-y-2 mb-6">
-                        {['Auto-resposta em comentários (3-5 rotações)', 'DM automática após comentário', 'Respostas por palavra-chave', 'Atendimento completo no DM via IA', 'Analytics de engajamento'].map(f => (
+                        {['Auto-resposta em comentários (3-5 rotações)', 'Mensagem automática após comentário', 'Respostas por palavra-chave', 'Atendimento completo nas mensagens via IA', 'Analytics de engajamento'].map(f => (
                             <li key={f} className="flex items-center gap-2 text-sm" style={{ color: 'var(--text-muted)' }}>
                                 <Sparkles size={13} className="text-destaque-texto flex-shrink-0" /> {f}
                             </li>
@@ -163,7 +163,7 @@ export default function InstagramPage() {
                     <Instagram size={28} className="text-destaque-texto" />
                     <div>
                         <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Instagram</h1>
-                        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Auto-respostas em comentários e DMs</p>
+                        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Auto-respostas em comentários e mensagens</p>
                     </div>
                 </div>
             </div>
@@ -186,7 +186,7 @@ export default function InstagramPage() {
                                                 @{igUsername} <span className="text-green-500 text-xs font-normal ml-1">● Conectado</span>
                                             </p>
                                             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                                                IARA está respondendo DMs e comentários automaticamente
+                                                IARA está respondendo mensagens e comentários automaticamente
                                             </p>
                                         </>
                                     ) : (
@@ -195,7 +195,7 @@ export default function InstagramPage() {
                                                 Conecte seu Instagram
                                             </p>
                                             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                                                A IARA vai responder DMs e comentários por você, 24/7
+                                                A IARA vai responder mensagens e comentários por você, 24/7
                                             </p>
                                         </>
                                     )}
@@ -290,7 +290,7 @@ export default function InstagramPage() {
                                             </div>
                                             {r.dm_automatica && (
                                                 <p className="text-[11px] mt-1 truncate" style={{ color: 'var(--text-muted)' }}>
-                                                    📩 DM: {r.dm_automatica}
+                                                    📩 Mensagem: {r.dm_automatica}
                                                 </p>
                                             )}
                                         </div>
@@ -309,8 +309,8 @@ export default function InstagramPage() {
                         <ol className="list-decimal pl-4 mt-2 space-y-1 text-xs">
                             <li>Cliente comenta no seu post do Instagram</li>
                             <li>IARA responde o comentário com uma das frases (alternando entre elas)</li>
-                            <li>Automaticamente envia DM personalizada para a cliente</li>
-                            <li>Na DM, a IARA pode continuar a conversa usando IA (como no WhatsApp!)</li>
+                            <li>Automaticamente envia mensagem personalizada para a cliente</li>
+                            <li>Na mensagem, a IARA pode continuar a conversa usando IA (como no WhatsApp!)</li>
                         </ol>
                     </div>
                 </>

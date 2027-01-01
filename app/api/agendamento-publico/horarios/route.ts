@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { diaDo } from '@/lib/agenda/depois'
-import { acharProcedimento, fazEsteProcedimento } from '@/lib/aplicativo'
-import { dataExiste, somarDias } from '@/lib/agenda/calculo'
+import { acharProcedimento, duracaoParaMudar, fazEsteProcedimento } from '@/lib/aplicativo'
+import { dataExiste, diaDeTrabalho, somarDias } from '@/lib/agenda/calculo'
 import { carregarAgenda, livresNoPeriodo } from '@/lib/agenda/horarios'
 import { erro, ipDo, MUITAS, passou, profissionalAberta, STATUS_VIVO } from '@/lib/agenda/publico'
 
@@ -32,10 +32,11 @@ export async function GET(req: Request) {
 
         // Mudando de horário: o dela não conta como ocupado, mas também não é oferecido de novo.
         const id = q.get('ignorar')
-        const dela = id ? await prisma.agendamento.findFirst({ where: { id, profissionalId, status: { in: STATUS_VIVO } }, select: { data: true, horario: true } }) : null
-        const { dias } = await livresNoPeriodo(agenda, de, quantos, duracao, dela ? { ignorarIds: [id!] } : {})
+        const dela = id ? await prisma.agendamento.findFirst({ where: { id, profissionalId, status: { in: STATUS_VIVO } }, select: { data: true, horario: true, procedimento: true, duracao: true } }) : null
+        const leva = dela ? await duracaoParaMudar(prof.clinicaId, dela) : duracao // a mesma conta de quem aceita (alterar)
+        const { dias } = await livresNoPeriodo(agenda, de, quantos, leva, dela ? { ignorarIds: [id!] } : {})
         for (const d of dias) if (dela && d.data === diaDo(dela)) d.horarios = d.horarios.filter(h => h !== dela.horario)
-        return NextResponse.json({ slots: dias.find(d => d.data === data)?.horarios || [], dias, duracao })
+        return NextResponse.json({ slots: dias.find(d => d.data === data)?.horarios || [], dias: dias.map(d => ({ ...d, ...(diaDeTrabalho(agenda.regras, d.data).aberto ? {} : { fechado: true }) })), duracao: leva })
     } catch (err) {
         console.error('[Horários públicos] erro:', err)
         return erro('Não consegui buscar os horários agora', 500)

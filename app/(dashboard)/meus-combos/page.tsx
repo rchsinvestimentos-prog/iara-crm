@@ -6,6 +6,7 @@ import {
     Package, ChevronDown, ChevronUp, Check
 } from 'lucide-react'
 import { confirmar } from '@/lib/dentro'
+import { useMoedaClinica } from '@/lib/moeda-clinica'
 
 interface Procedimento { id: number; nome: string }
 interface Combo {
@@ -14,6 +15,7 @@ interface Combo {
 }
 
 export default function MeusCombosPage() {
+    const { simbolo, dinheiro } = useMoedaClinica()
     const [combos, setCombos] = useState<Combo[]>([])
     const [procs, setProcs] = useState<Procedimento[]>([])
     const [loading, setLoading] = useState(true)
@@ -107,11 +109,11 @@ export default function MeusCombosPage() {
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div>
-                                <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Valor Original (R$)</label>
+                                <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Valor Original ({simbolo})</label>
                                 <input type="number" value={form.valorOriginal} onChange={e => setForm({ ...form, valorOriginal: e.target.value })} className="input-field" />
                             </div>
                             <div>
-                                <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Valor Combo (R$)</label>
+                                <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Valor Combo ({simbolo})</label>
                                 <input type="number" value={form.valorCombo} onChange={e => setForm({ ...form, valorCombo: e.target.value })} className="input-field" />
                             </div>
                         </div>
@@ -174,8 +176,8 @@ export default function MeusCombosPage() {
                                     <div className="min-w-0">
                                         <h3 className="font-medium text-sm truncate" style={{ color: 'var(--text-primary)' }}>{c.nome}</h3>
                                         <div className="flex items-center gap-2 text-xs mt-0.5">
-                                            <span className="line-through" style={{ color: 'var(--text-muted)' }}>R$ {c.valor_original.toFixed(2)}</span>
-                                            <span className="text-green-500 font-semibold">R$ {c.valor_combo.toFixed(2)}</span>
+                                            <span className="line-through" style={{ color: 'var(--text-muted)' }}>{dinheiro(c.valor_original)}</span>
+                                            <span className="text-green-500 font-semibold">{dinheiro(c.valor_combo)}</span>
                                             {economia(c) > 0 && (
                                                 <span className="bg-green-500/20 text-green-500 rounded-full px-2 py-0.5 text-[10px] font-bold">-{economia(c)}%</span>
                                             )}

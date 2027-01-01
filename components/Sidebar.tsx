@@ -42,6 +42,7 @@ import UserMenuDropdown from './UserMenuDropdown'
 import TrocarSenhaModal from './TrocarSenhaModal'
 import FotoPerfilModal from './FotoPerfilModal'
 import { useDentro } from '@/lib/dentro'
+import { useFaixaRolante } from '@/lib/faixa'
 import type { TelaNoMenu } from '@/lib/dentro-script'
 
 interface ClinicaItem {
@@ -82,9 +83,7 @@ export default function Sidebar() {
   /** O menu de quem abriu o quadro já tem esta tela? Então ela não se repete na faixa. */
   const repetida = (tela: TelaNoMenu) => !!dentro?.noMenu.includes(tela)
   const secoes = useRef<HTMLElement>(null)
-  useEffect(() => {
-    if (dentro) secoes.current?.querySelector('.item-menu-ativo')?.scrollIntoView({ block: 'nearest', inline: 'center' })
-  }, [dentro, pathname, planoAtual])
+  useFaixaRolante(secoes, !!dentro, pathname)
 
   // Buscar plano da clínica
   useEffect(() => {
@@ -279,7 +278,7 @@ export default function Sidebar() {
               <div className="mb-1">
                 <Link href="/dashboard" className={linkClass('/dashboard')}>
                   <LayoutDashboard size={17} strokeWidth={1.8} />
-                  <span>{t('Dashboard')}</span>
+                  <span>{t('Resumo')}</span>
                 </Link>
               </div>
 
@@ -344,7 +343,7 @@ export default function Sidebar() {
               <div className="space-y-0.5 mb-4">
                 <Link href="/dashboard" className={linkClass('/dashboard')}>
                   <LayoutDashboard size={17} strokeWidth={1.8} />
-                  <span>{t('Dashboard')}</span>
+                  <span>{t('Resumo')}</span>
                 </Link>
                 <Link href="/conversas" className={linkClass('/conversas')}>
                   <MessageCircle size={17} strokeWidth={1.8} />
@@ -356,7 +355,7 @@ export default function Sidebar() {
                 </Link>}
                 <Link href="/crm" className={linkClass('/crm')}>
                   <Users size={17} strokeWidth={1.8} />
-                  <span>{t('CRM / Contatos')}</span>
+                  <span>{t('Andamento das clientes')}</span>
                 </Link>
 
               </div>
@@ -384,11 +383,12 @@ export default function Sidebar() {
                   <Smartphone size={17} strokeWidth={1.8} />
                   <span>WhatsApp</span>
                 </Link>
-                <Link href="/plano" className={linkClass('/plano')}>
+                {/* No painel quem cobra é o contrato ou a assinatura de lá: um segundo plano aqui só confunde. */}
+                {!dentro && <Link href="/plano" className={linkClass('/plano')}>
                   <CreditCard size={17} strokeWidth={1.8} />
                   <span>{t('Meu Plano')}</span>
-                </Link>
-                {/* Anamnese, Clientes, Follow UP e Integração de Agenda ficaram
+                </Link>}
+                {/* Anamnese, Clientes, Acompanhamento e Integração de Agenda ficaram
                     meses só para contas de teste: as telas funcionavam, mas
                     nenhuma clínica tinha como chegar nelas. Agora entram a
                     partir do plano Pro. A conta de teste continua vendo tudo. */}
@@ -406,7 +406,7 @@ export default function Sidebar() {
                     </Link>}
                     <Link href="/follow-up" className={linkClass('/follow-up')}>
                       <Clock size={17} strokeWidth={1.8} />
-                      <span>Follow UP</span>
+                      <span>{t('Acompanhamento')}</span>
                     </Link>
                     {!repetida('clientes') && <Link href="/clientes" className={linkClass('/clientes')}>
                       <UserCheck size={17} strokeWidth={1.8} />
@@ -470,7 +470,7 @@ export default function Sidebar() {
                   {(contaEClinicaJuntas && nomeClinica) || (session?.user as any)?.name || session?.user?.email || t('Minha conta')}
                 </p>
                 <p className="text-[9px]" style={{ color: isDark ? 'var(--text-secondary)' : 'var(--text-muted)' }}>
-                  {contaEClinicaJuntas ? t('Plano {nome}', { nome: nomePlano }) : t('Configurações da conta')}
+                  {contaEClinicaJuntas && !dentro ? t('Plano {nome}', { nome: nomePlano }) : t('Configurações da conta')}
                 </p>
               </div>
 

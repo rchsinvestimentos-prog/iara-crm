@@ -6,7 +6,7 @@
 // num lugar só, para o pipeline e os crons enxergarem a mesma coisa.
 
 import type { DadosClinica } from './types'
-import { lerFaixa } from '../agenda/calculo'
+import { abreNoDia, lerFaixa } from '../agenda/calculo'
 
 /**
  * Converte "08:00 às 18:00" em { inicio: 8, fim: 18 }.
@@ -42,13 +42,9 @@ export function horarioDeHoje(
     const { diaSemana } = agoraNaClinica(clinica)
     let texto = clinica.horarioSemana || '08:00 às 18:00'
 
-    if (diaSemana === 0) {
-        if (!clinica.atendeDomingo) return { atende: false, inicio: 0, fim: 0 }
-        texto = clinica.horarioDomingo || texto
-    } else if (diaSemana === 6) {
-        if (!clinica.atendeSabado) return { atende: false, inicio: 0, fim: 0 }
-        texto = clinica.horarioSabado || texto
-    }
+    if (!abreNoDia(clinica, diaSemana)) return { atende: false, inicio: 0, fim: 0 }
+    if (diaSemana === 0) texto = clinica.horarioDomingo || texto
+    else if (diaSemana === 6) texto = clinica.horarioSabado || texto
 
     return { atende: true, ...parseHorario(texto) }
 }
@@ -147,6 +143,13 @@ function dentroDaAgenda(agenda: Agenda, diaSemana: number, hora: number): { faix
 
     return null
 }
+
+/**
+ * No dia em que a clínica não abre, a IARA também não responde? Só quando "sempre ligada" está desligada e ela não tem
+ * horário próprio (iaraEstaNoTurno cai no da clínica). Sem o campo (acesso básico), não há IARA para calar.
+ */
+export const calaNoDiaFechado = (c: { sempreLigada?: boolean | null; horariosIara?: string | null; horarioIaraInicio?: string | null; horarioIaraFim?: string | null }) =>
+    c.sempreLigada !== undefined && !c.sempreLigada && !lerAgenda(c as DadosClinica) && !(c.horarioIaraInicio && c.horarioIaraFim)
 
 export function iaraEstaNoTurno(clinica: DadosClinica): {
     dentro: boolean

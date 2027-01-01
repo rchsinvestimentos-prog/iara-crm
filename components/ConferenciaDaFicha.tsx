@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, HelpCircle, RefreshCw } from 'lucide-react'
+import { useT } from '@/components/IdiomaProvider'
 
 type Estado = 'conferindo' | 'original' | 'alterada' | 'sem_conferencia' | 'erro'
 
@@ -15,6 +16,7 @@ const TELA: Record<Estado, { titulo: string; texto: string; cor: string; Icone: 
 
 /** Refaz a conta do código da ficha no servidor e mostra o resultado de verdade. */
 export default function ConferenciaDaFicha({ fichaId }: { fichaId: string }) {
+    const { t } = useT()
     const [resposta, setResposta] = useState<{ fichaId: string; estado: Estado } | null>(null)
     const [tentativa, setTentativa] = useState(0)
 
@@ -41,11 +43,11 @@ export default function ConferenciaDaFicha({ fichaId }: { fichaId: string }) {
         <div role="status" data-conferencia={estado} className={`flex items-start gap-1.5 text-left ${cor}`}>
             <Icone size={14} className={`shrink-0 mt-px ${estado === 'conferindo' ? 'animate-spin' : ''}`} />
             <div className="text-[10px] leading-snug">
-                <p className="font-bold">{titulo}</p>
-                {texto && <p>{texto}</p>}
+                <p className="font-bold">{t(titulo)}</p>
+                {texto && <p>{t(texto)}</p>}
                 {estado === 'erro' && (
-                    <button type="button" onClick={() => { setResposta(null); setTentativa(t => t + 1) }} className="underline font-bold print:hidden">
-                        Tentar de novo
+                    <button type="button" onClick={() => { setResposta(null); setTentativa(n => n + 1) }} className="underline font-bold print:hidden">
+                        {t('Tentar de novo')}
                     </button>
                 )}
             </div>

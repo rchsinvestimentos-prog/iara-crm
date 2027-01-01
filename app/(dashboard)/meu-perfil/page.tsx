@@ -37,9 +37,9 @@ interface ProfissionalData {
     fotoUrl: string | null
     horarioSemana: string | null
     almocoSemana: string | null
-    atendeSabado: boolean
+    atendeSabado: boolean | null
     horarioSabado: string | null
-    atendeDomingo: boolean
+    atendeDomingo: boolean | null
     horarioDomingo: string | null
     intervaloAtendimento: number | null
     termosAceitos: string | null
@@ -47,6 +47,8 @@ interface ProfissionalData {
     disclaimerPosAceitoEm: string | null
     temSenha: boolean
     nomeClinica: string
+    /** Dias de semana em que a clínica não abre: quem muda é a clínica, na Agenda. */
+    diasFechados?: number[]
     plano: number
 }
 
@@ -101,11 +103,11 @@ function MeuPerfilContent() {
                         diferenciais: data.diferenciais || '',
                         horarioSemana: data.horarioSemana || '',
                         almocoSemana: data.almocoSemana || '',
-                        atendeSabado: data.atendeSabado || false,
+                        atendeSabado: data.atendeSabado ?? null, // vazio = o da clínica. Gravar "não" aqui fechava o sábado dela sem ninguém pedir
                         horarioSabado: data.horarioSabado || '',
-                        atendeDomingo: data.atendeDomingo || false,
+                        atendeDomingo: data.atendeDomingo ?? null,
                         horarioDomingo: data.horarioDomingo || '',
-                        intervaloAtendimento: data.intervaloAtendimento || 30,
+                        intervaloAtendimento: data.intervaloAtendimento ?? null,
                     })
 
                     // Se veio de magic link sem senha, forçar trocar
@@ -448,6 +450,9 @@ function MeuPerfilContent() {
                     <Clock className="w-5 h-5 text-destaque-texto" />
                     <h2 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>Horários</h2>
                 </div>
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    {prof?.diasFechados?.length ? `A clínica não abre: ${prof.diasFechados.map(d => ['segunda', 'terça', 'quarta', 'quinta', 'sexta'][d - 1]).join(', ')}. ` : ''}Campo vazio usa o horário da clínica. Os dias em que ela abre se mudam na Agenda.
+                </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
@@ -457,14 +462,14 @@ function MeuPerfilContent() {
                                 type="time"
                                 value={splitTime(editData.horarioSemana || '')[0]}
                                 onChange={e => setEditData(d => ({ ...d, horarioSemana: joinTime(e.target.value, splitTime(d.horarioSemana || '')[1]) }))}
-                                className="input-field flex-1"
+                                className="input-field flex-1 min-w-0"
                             />
                             <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>às</span>
                             <input
                                 type="time"
                                 value={splitTime(editData.horarioSemana || '')[1]}
                                 onChange={e => setEditData(d => ({ ...d, horarioSemana: joinTime(splitTime(d.horarioSemana || '')[0], e.target.value) }))}
-                                className="input-field flex-1"
+                                className="input-field flex-1 min-w-0"
                             />
                         </div>
                     </div>
@@ -475,14 +480,14 @@ function MeuPerfilContent() {
                                 type="time"
                                 value={splitTime(editData.almocoSemana || '')[0]}
                                 onChange={e => setEditData(d => ({ ...d, almocoSemana: joinTime(e.target.value, splitTime(d.almocoSemana || '')[1]) }))}
-                                className="input-field flex-1"
+                                className="input-field flex-1 min-w-0"
                             />
                             <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>às</span>
                             <input
                                 type="time"
                                 value={splitTime(editData.almocoSemana || '')[1]}
                                 onChange={e => setEditData(d => ({ ...d, almocoSemana: joinTime(splitTime(d.almocoSemana || '')[0], e.target.value) }))}
-                                className="input-field flex-1"
+                                className="input-field flex-1 min-w-0"
                             />
                         </div>
                     </div>
@@ -490,16 +495,17 @@ function MeuPerfilContent() {
                         <label className="text-xs mb-1 block" style={{ color: 'var(--text-muted)' }}>Intervalo Atendimento (min)</label>
                         <input
                             type="number"
-                            value={editData.intervaloAtendimento || 30}
-                            onChange={e => setEditData(d => ({ ...d, intervaloAtendimento: Number(e.target.value) }))}
+                            value={editData.intervaloAtendimento ?? ''}
+                            placeholder="O da clínica"
+                            onChange={e => setEditData(d => ({ ...d, intervaloAtendimento: e.target.value === '' ? null : Number(e.target.value) }))}
                             className="input-field"
                         />
                     </div>
                 </div>
             </div>
 
-            {/* Salvar */}
-            <div className="flex justify-end">
+            {/* Salvar: no celular fica à esquerda, longe do botão de testar a IARA */}
+            <div className="flex justify-start md:justify-end">
                 <button
                     onClick={handleSalvarPerfil}
                     disabled={saving}

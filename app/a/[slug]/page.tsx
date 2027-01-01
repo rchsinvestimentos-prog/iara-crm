@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from 'next'
 import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
-import { configDoAplicativo, corDoAplicativo, dinheiro, fazEsteProcedimento, valorDoSinal } from '@/lib/aplicativo'
+import { configDoAplicativo, contaDoSinal, corDoAplicativo, dinheiro, fazEsteProcedimento, valorDoSinal } from '@/lib/aplicativo'
 import { enderecoDoArquivo, normalizarTrabalhos } from '@/lib/aplicativo-trabalhos'
 import { diaNoFuso, fusoValido, somarDias } from '@/lib/agenda/calculo'
 import { tipoDoValor } from '@/lib/preco-procedimento'
 import { idiomaDaLingua, linguaEscolhida, naLingua } from '@/lib/lingua'
 import { numeroParaWhatsapp } from '@/lib/telefone'
 import { tradutor } from '../textos'
+import { formasDoSinal } from '@/lib/formas-pagamento'
 import Aplicativo from './Aplicativo'
 import '../aplicativo.css'
 
@@ -95,7 +96,7 @@ export default async function PaginaDoAplicativo({ params, searchParams }: Pagin
             whatsapp={numeroParaWhatsapp(c.whatsappClinica || dona.whatsapp)} endereco={link.endereco || c.endereco || ''}
             redes={[['Instagram', link.instagram, 'https://instagram.com/'], ['TikTok', link.tiktok, 'https://tiktok.com/@'], ['YouTube', link.youtube, 'https://youtube.com/@']]
                 .filter(r => r[1]).map(r => ({ nome: r[0]!, url: /^https:\/\//.test(r[1]!) ? r[1]! : r[2]! + encodeURIComponent(r[1]!.replace(/^@/, '')) }))}
-            marcar={cfg.mostrar.marcar} cuidados={cfg.mostrar.cuidados}
+            marcar={cfg.mostrar.marcar} cuidados={cfg.mostrar.cuidados} temComoPagar={formasDoSinal(c).length > 0}
             equipe={equipe.map(p => ({ id: p.id, nome: [p.tratamento, p.nome].filter(Boolean).join(' '), sobre: [p.especialidade, p.experiencia].filter(Boolean).join('. '), bio: p.bio || '', atendimento: p.atendimento || '', foto: imagem(p.fotoUrl) }))}
             procedimentos={procs.map(p => {
                 const trabalhos = cfg.mostrar.fotos ? normalizarTrabalhos(p.trabalhos).map(w => ({ id: w.id, tipo: w.tipo, legenda: w.legenda, profissionalId: w.profissionalId, url: enderecoDoArquivo(w.arquivo), antes: w.antes ? enderecoDoArquivo(w.antes) : null })) : []
@@ -105,7 +106,7 @@ export default async function PaginaDoAplicativo({ params, searchParams }: Pagin
                     foto: trabalhos.find(w => w.tipo === 'foto' || w.tipo === 'antes_depois')?.url || null,
                     preco: cfg.mostrar.precos ? preco(p) : '',
                     desconto: cfg.mostrar.precos && Number(p.valor) > 0 && Number(p.desconto) > 0 ? t('com {v} de desconto', { v: valor(p.desconto) }) : '',
-                    sinal: sinal && !cfg.aprovar ? valor(sinal) : '',
+                    sinal: sinal && !cfg.aprovar ? valor(sinal) : '', conta: cfg.aprovar ? null : contaDoSinal(sinal, p, c, cfg.mostrar.precos, idioma),
                     profissionais: equipe.filter(e => fazEsteProcedimento(p, e.id)).map(e => e.id),
                 }
             }).filter(p => p.profissionais.length)}

@@ -36,6 +36,8 @@ export default function PublicAnamnesePage() {
     const searchParams = useSearchParams()
     const modeloId = params?.id as string
     const codigo = searchParams?.get('c') || ''
+    // "Ver como a cliente vê", da tela da clínica: mostra tudo e não grava nada.
+    const previa = searchParams?.get('previa') || ''
 
     // A língua que veio no link; sem ela, a rota diz qual é (ficha da paciente ou clínica). Ela pode trocar no topo.
     const [lingua, setLingua] = useState<Lingua | null>(linguaEscolhida(searchParams?.get('l')))
@@ -115,7 +117,7 @@ export default function PublicAnamnesePage() {
 
         const fetchQuestions = async () => {
             try {
-                const res = await fetch(`/api/anamnese/publico/${modeloId}?c=${encodeURIComponent(codigo)}`)
+                const res = await fetch(`/api/anamnese/publico/${modeloId}?${previa ? `previa=${encodeURIComponent(previa)}` : `c=${encodeURIComponent(codigo)}`}`)
                 if (!res.ok) {
                     const falha = await res.json().catch(() => null)
                     setLingua(atual => atual || linguaEscolhida(falha?.lingua))
@@ -146,7 +148,7 @@ export default function PublicAnamnesePage() {
         }
 
         fetchQuestions()
-    }, [modeloId, codigo])
+    }, [modeloId, codigo, previa])
 
     // Ajustar tamanho do canvas de assinatura para alta resolução
     useEffect(() => {
@@ -273,6 +275,7 @@ export default function PublicAnamnesePage() {
     // Enviar formulário
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (previa) { alert(t('Esta é só a prévia: nada foi enviado.')); return }
         // Validar campos obrigatórios
         const errors: Record<string, string> = {}
         modelo?.perguntas.forEach(q => {
@@ -539,6 +542,7 @@ export default function PublicAnamnesePage() {
             <div className="fixed top-0 left-0 right-0 h-48 bg-gradient-to-b from-[#D99773]/10 to-transparent pointer-events-none" />
             
             <div className="max-w-2xl w-full space-y-6 relative z-10">
+                {previa && <p data-previa role="status" className="rounded-2xl border border-[#D99773] bg-white dark:bg-[#0F172A] px-4 py-3 text-sm text-center">{t('Prévia: é assim que a cliente vê. Nada do que você preencher aqui é gravado.')}</p>}
                 {/* Clinic Header */}
                 <div className="flex flex-col items-center text-center space-y-3">
                     <div className="relative">

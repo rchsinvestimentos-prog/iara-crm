@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { criarContato } from '@/lib/contatos'
+import { criarContato, soNaAgenda } from '@/lib/contatos'
 import { contatoBasico, contatoQueChega, ehBasico, respostaBasica, TELEFONE_RUIM } from '@/lib/basico'
 import { numeroParaGravar } from '@/lib/telefone'
+import { anotacoes, notasDe } from '@/lib/agenda/anotacoes'
+import { comSinal } from '@/lib/agenda/sinal'
 
 // GET /api/contatos — Lista contatos com filtros
 export async function GET(request: NextRequest) {
@@ -28,13 +30,23 @@ export async function GET(request: NextRequest) {
             ]
         }
 
+        const CABEM = 500
         const contatos = await prisma.contato.findMany({
             where: where as any,
             orderBy: { updatedAt: 'desc' },
-            take: 500,
+            take: CABEM,
         })
 
-        return NextResponse.json({ contatos: ehBasico(session) ? contatos.map(contatoBasico) : contatos })
+        // Quem foi marcada pela agenda pode ainda não ter ficha: com `agenda=1` ela também aparece.
+        const agenda = searchParams.get('agenda') ? await soNaAgenda(prisma, clinicaId, busca || '') : null
+        // A filha que divide o WhatsApp da mãe não tem ficha própria: o sinal e o que falta vêm com os horários dela.
+        const contas = new Map((agenda?.pessoas.length ? await comSinal(clinicaId, agenda.pessoas.flatMap(p => p.horarios)) : []).map(h => [h.id, { conta: h.conta, semLer: h.semLer }]))
+        // null = não deu para ler o que foi anotado: a tela diz, em vez de mostrar em branco.
+        const anotadas = agenda?.pessoas.length ? await anotacoes(clinicaId).catch(err => { console.error(`[Contatos] clínica ${clinicaId}: não li as anotações de quem está só na agenda:`, err); return null }) : []
+        return NextResponse.json({
+            contatos: ehBasico(session) ? contatos.map(contatoBasico) : contatos, ...(agenda ? { daAgenda: agenda.pessoas.map(p => ({ ...p, horarios: p.horarios.map(h => ({ ...h, ...contas.get(h.id) })), notas: anotadas && notasDe(anotadas, p) })) } : {}),
+            cortou: contatos.length === CABEM || !!agenda?.cortou, // a tela avisa que há mais gente do que cabe
+        })
     } catch (err) {
         console.error('Erro GET /api/contatos:', err)
         return NextResponse.json({ error: 'Erro interno' }, { status: 500 })

@@ -1,10 +1,9 @@
 'use client'
 
 // ============================================
-// SIMULADOR FLUTUANTE
+// TESTAR A IARA
 // ============================================
-// Botão fixo no canto da tela que abre o simulador de conversa de qualquer
-// página do painel.
+// Botão no fim de toda página do painel, que abre o simulador de conversa.
 //
 // Antes o simulador só existia dentro da aba Atendimento, e testar a IARA
 // exigia navegar até lá ou conectar um WhatsApp de verdade. Aqui ele roda com
@@ -12,12 +11,13 @@
 // para as pacientes, com a voz e tudo.
 
 import { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { MessageCircle } from 'lucide-react'
 import SimulatorDrawer from './tools/SimulatorDrawer'
 import { useT } from './IdiomaProvider'
 
-export default function SimuladorFlutuante() {
-    const [aberto, setAberto] = useState(false)
+export default function TestarIara() {
+    const [aberto, setAberto] = useState(false), [abriu, setAbriu] = useState(false)
     const { t } = useT()
 
     // O botão usa o nome que a clínica deu à assistente. Se ela batizou de
@@ -34,28 +34,20 @@ export default function SimuladorFlutuante() {
 
     return (
         <>
-            {!aberto && (
+            <div className="mt-6 flex justify-end">
                 <button
-                    onClick={() => setAberto(true)}
-                    aria-label={nomeIA ? t('Testar {nome}', { nome: nomeIA }) : t('Testar a IARA')}
-                    className="fixed z-40 flex items-center gap-2 rounded-full shadow-lg transition-transform hover:scale-105"
-                    style={{
-                        right: 20,
-                        bottom: 20,
-                        padding: '13px 20px',
-                        background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))',
-                        color: '#fff',
-                        border: 'none',
-                        cursor: 'pointer',
-                        boxShadow: '0 6px 22px color-mix(in srgb, var(--destaque) 38%, transparent)',
-                    }}
+                    type="button"
+                    onClick={() => { setAbriu(true); setAberto(true) }}
+                    className="testar-iara inline-flex items-center gap-2 rounded-full px-5 min-h-[44px] cursor-pointer"
+                    style={{ background: 'linear-gradient(135deg, var(--destaque-fundo), var(--destaque-escuro))', color: '#fff' }}
                 >
                     <MessageCircle size={17} />
                     <span className="text-[13px] font-semibold">{nomeIA ? t('Testar {nome}', { nome: nomeIA }) : t('Testar a IARA')}</span>
                 </button>
-            )}
+            </div>
 
-            <SimulatorDrawer isOpen={aberto} onClose={() => setAberto(false)} nomeIA={nomeIA} />
+            {/* fora do <main>, que tem camada própria e deixaria a barra de cima por cima da conversa */}
+            {abriu && createPortal(<SimulatorDrawer isOpen={aberto} onClose={() => setAberto(false)} nomeIA={nomeIA} />, document.body)}
         </>
     )
 }

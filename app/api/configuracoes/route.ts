@@ -1,5 +1,5 @@
-import { Prisma } from '@prisma/client'
-import { manterProtegidas } from '@/lib/chaves-protegidas'
+import { semProtegidas } from '@/lib/chaves-protegidas'
+import { juntarConfiguracoes } from '@/lib/juntar-configuracoes'
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
@@ -42,12 +42,6 @@ export async function PATCH(request: NextRequest) {
 
     const body = await request.json().catch(() => null)
 
-    const clinica = await prisma.clinica.findUnique({
-        where: { id: clinicaId },
-        select: { configuracoes: true },
-    })
-    const configAtual = (clinica?.configuracoes as any) || {}
-
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
         return NextResponse.json({ error: 'corpo inválido' }, { status: 400 })
     }
@@ -55,19 +49,16 @@ export async function PATCH(request: NextRequest) {
     // "só o painel"): para essas vale o banco (lib/chaves-protegidas.ts). Antes a clínica ligava a voz clonada por aqui.
     // Contatos (clientes sumidas) e Satisfação gravam dentro da MESMA gaveta "configuracoes", cada uma só com as suas
     // chaves: a gaveta também é mesclada, senão salvar uma tela apagava o que a outra tinha gravado.
-    const corpo = { ...(body as Record<string, unknown>) }
-    const ehObjeto = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v)
-    if (ehObjeto(corpo.configuracoes) && ehObjeto(configAtual.configuracoes)) {
-        corpo.configuracoes = { ...configAtual.configuracoes, ...(corpo.configuracoes as object) }
-    }
-    const novasConfigs = manterProtegidas({ ...configAtual, ...corpo }, configAtual)
-    const recusadas = Object.keys(body).filter((k) => !(k in novasConfigs) || novasConfigs[k] !== corpo[k])
-    if (recusadas.length) console.warn('[api/configuracoes] PATCH manteve do banco as chaves protegidas', clinicaId, recusadas.join(','))
+    // O banco junta: o que não veio no body nem é lido, e o envio que gravou no meio não se perde.
+    const novas = semProtegidas(body as Record<string, unknown>)
+    delete novas.feriados // só PUT /api/calendario/feriados muda
+    const recusadas = Object.keys(body).filter((k) => !(k in novas))
+    if (recusadas.length) console.warn('[api/configuracoes] PATCH não grava as chaves protegidas', clinicaId, recusadas.join(','))
 
-    await prisma.clinica.update({
-        where: { id: clinicaId },
-        data: { configuracoes: novasConfigs as Prisma.InputJsonValue },
-    })
+    const { configuracoes: gaveta, ...resto } = novas
+    const juntaGaveta = !!gaveta && typeof gaveta === 'object' && !Array.isArray(gaveta)
+    const gravou = await juntarConfiguracoes(clinicaId, juntaGaveta ? resto : novas, juntaGaveta ? gaveta as Record<string, unknown> : undefined)
+    if (!gravou) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
 
     return NextResponse.json({ ok: true })
 }

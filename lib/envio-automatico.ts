@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { ehInstanciaOficial } from '@/lib/whatsapp-oficial'
+import { acrescentarEnviado } from '@/lib/listas-de-envio'
 
 /**
  * O que os envios automáticos (lembrete, aniversário, pesquisa, retorno de
@@ -37,14 +38,55 @@ export async function podeEnviarSozinho(rotulo: string, clinicaId: number, insta
     return true
 }
 
+// O acompanhamento também mexe nestas listas (app/api/cron/follow-up), e quem as grava aqui grava um horário por vez: entra
+// só o último. Gravar a lista inteira, lida no começo da varredura, apagava quem o outro envio tivesse marcado no meio.
+const UM_POR_VEZ = new Set(['lembretes', 'lembretes_2h'])
+
 /**
  * Guarda quem já recebeu, mexendo SÓ nesta chave. Regravar configuracoes
  * inteiro apagava o que a clínica ou outro envio tivesse salvado no meio.
  */
-export async function guardarEnviados(clinicaId: number, chave: string, enviados: string[] | Record<string, unknown>): Promise<void> {
+export async function guardarEnviados(clinicaId: number, chave: string, enviados: string[]): Promise<void> {
+    if (UM_POR_VEZ.has(chave)) {
+        if (enviados.length) await acrescentarEnviado(clinicaId, chave, enviados[enviados.length - 1])
+        return
+    }
     await prisma.$executeRaw`
         UPDATE users
-        SET configuracoes = jsonb_set(COALESCE(configuracoes::jsonb, '{}'::jsonb), ARRAY[${chave}]::text[], ${JSON.stringify(enviados)}::jsonb, true)
+        SET configuracoes = jsonb_set((CASE WHEN jsonb_typeof(configuracoes::jsonb) = 'object' THEN configuracoes::jsonb ELSE '{}'::jsonb END), ARRAY[${chave}]::text[], ${JSON.stringify(enviados)}::jsonb, true)
+        WHERE id = ${clinicaId}
+    `
+}
+
+// O que esta máquina já guardou. Uma tela que leu as configurações antes e gravou depois devolve o JSON sem a estreia: a
+// próxima varredura repõe o mesmo momento, em vez de começar de novo.
+const estreias = new Map<number, string>()
+
+/**
+ * O momento da primeira varredura do acompanhamento nesta clínica: o que já está guardado ou, sem ele, `agora`. Um
+ * comando só, e só nesta chave. Lança se não gravar: sem esse momento não dá para saber o que é atraso.
+ */
+export async function estreiaDoAcompanhamento(clinicaId: number, agora: Date): Promise<Date> {
+    const momento = estreias.get(clinicaId) ?? agora.toISOString()
+    const linhas = await prisma.$queryRaw<{ desde: string | null }[]>`
+        UPDATE users
+        SET configuracoes = jsonb_set(
+            (CASE WHEN jsonb_typeof(configuracoes::jsonb) = 'object' THEN configuracoes::jsonb ELSE '{}'::jsonb END), '{acompanhamentoDesde}',
+            COALESCE(configuracoes::jsonb -> 'acompanhamentoDesde', to_jsonb(${momento}::text)), true)
+        WHERE id = ${clinicaId}
+        RETURNING configuracoes::jsonb ->> 'acompanhamentoDesde' AS desde
+    `
+    const desde = new Date(linhas[0]?.desde ?? NaN)
+    if (Number.isNaN(desde.getTime())) throw new Error(`a primeira varredura não ficou guardada (${linhas[0]?.desde ?? 'nada'})`)
+    estreias.set(clinicaId, desde.toISOString())
+    return desde
+}
+
+/** A última varredura que foi até o fim nesta clínica. O lembrete da véspera lê: sem ela, ele sai para todas. */
+export async function acompanhamentoRodou(clinicaId: number, agora: Date): Promise<void> {
+    await prisma.$executeRaw`
+        UPDATE users
+        SET configuracoes = jsonb_set((CASE WHEN jsonb_typeof(configuracoes::jsonb) = 'object' THEN configuracoes::jsonb ELSE '{}'::jsonb END), ARRAY[${'acompanhamentoUltima'}]::text[], ${JSON.stringify(agora.toISOString())}::jsonb, true)
         WHERE id = ${clinicaId}
     `
 }

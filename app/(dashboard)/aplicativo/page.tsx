@@ -1,20 +1,28 @@
 'use client'
 
 import { useCallback, useEffect, useId, useState } from 'react'
-import { Check, Copy, ExternalLink, FileText, Loader2, Play, Plus, Smartphone, Trash2 } from 'lucide-react'
+import Link from 'next/link'
+import { ChevronRight, FileText, Loader2, Play, Plus, Smartphone, Trash2 } from 'lucide-react'
 import { useT } from '@/components/IdiomaProvider'
 import { doCampo, EscolhaDeIdioma, TextoEmIdiomas, comCampo, soOCampo, velhasDoCampo } from '@/components/IdiomaDaPaciente'
 import { conferir } from '@/lib/dentro'
+import { mudarAgendamento } from '@/lib/agenda/gravar-perguntando'
 import { linkNaLingua, LINGUAS, type Lingua, type Traducoes } from '@/lib/lingua'
+import NomeParaCliente from '@/components/NomeParaCliente'
 import PendenciasDaAgenda from '@/components/PendenciasDaAgenda'
 import type { ConfigAplicativo } from '@/lib/aplicativo'
+import { linguaDasClientes, nomeParaAsClientes } from '@/lib/nome-do-procedimento'
+import { abrirLink, CopiarEAbrir, LINK_CRIADO } from '@/components/LinkDaCliente'
+import Faixa, { AlturaFirme, LugaresGuardados } from '@/components/Faixa'
 import { enderecoDoArquivo, MAX_LEGENDA, MAX_TRABALHOS, type Trabalho } from '@/lib/aplicativo-trabalhos'
+import { irAoTopo } from '@/components/ComecaNoTopo'
 
-type Profissional = { id: string; nome: string; foto: string; especialidade: string; experiencia: string; bio: string; atendimento: string; noAplicativo: boolean; link: string; linkSugerido: string; cor: string }
-type Procedimento = { id: number; nome: string; duracao: number | null; noAplicativo: boolean; descricao: string; cuidadosAntes: string; posProcedimento: string; trabalhos: Trabalho[]; profissionais: string[]; traducoes: Traducoes }
+type FaltaHorario = 'vazio' | 'ilegivel' | null
+type Profissional = { id: string; faltaHorario: FaltaHorario; nome: string; foto: string; especialidade: string; experiencia: string; bio: string; atendimento: string; noAplicativo: boolean; link: string; linkSugerido: string; cor: string }
+type Procedimento = { id: number; nome: string; sinal: number; duracao: number | null; noAplicativo: boolean; descricao: string; cuidadosAntes: string; posProcedimento: string; trabalhos: Trabalho[]; profissionais: string[]; traducoes: Traducoes }
 type Dados = {
-    idiomaClinica: string | null; config: ConfigAplicativo; temEndereco: boolean; whatsappClinica: string; whatsappLigado: boolean; antecedencia: string
-    lembretes: { vespera: boolean; duasHoras: boolean }; marcados: number
+    idiomaClinica: string | null; pais: string | null; config: ConfigAplicativo; temEndereco: boolean; faltaHorario: FaltaHorario; whatsappClinica: string; whatsappLigado: boolean; antecedencia: string
+    lembretes: { vespera: boolean; duasHoras: boolean }; marcados: number; moeda: string | null
     pedidos: { id: string; nome: string; procedimento: string; data: string; horario: string; profissional: string }[]
     profissionais: Profissional[]; procedimentos: Procedimento[]
 }
@@ -44,11 +52,17 @@ export default function ControleDoAplicativo() {
         const r = await chamar('/api/aplicativo')
         if (r.ok) { setD(r.dados); setErro('') } else setErro(r.dados.error || 'Não consegui abrir o aplicativo agora')
     }, [])
-    useEffect(() => { buscar() }, [buscar])
-    useEffect(() => { if (!aviso || aviso.ruim) return; const x = setTimeout(() => setAviso(null), 3500); return () => clearTimeout(x) }, [aviso])
+    useEffect(() => { buscar(); window.addEventListener(LINK_CRIADO, buscar); return () => window.removeEventListener(LINK_CRIADO, buscar) }, [buscar])
+    // As pendências chegam depois do resto: a tela só se mostra inteira, para nada empurrar o botão que ela já ia tocar.
+    const [inteira, setInteira] = useState(false)
+    useEffect(() => { const x = setTimeout(() => setInteira(true), 5000); return () => clearTimeout(x) }, [])
+    // Quem vem do Acompanhamento já cai no lugar: /aplicativo?aba=mensagens e /aplicativo?aba=procedimentos#proc-12.
+    useEffect(() => { const q = new URLSearchParams(window.location.search).get('aba'); if (q === 'mensagens') setAba('Mensagens'); if (q === 'procedimentos') setAba('Procedimentos'); if (q === 'profissionais') setAba('Profissionais') }, [])
+    const chegou = !!d
+    useEffect(() => { if (chegou && aba === 'Procedimentos' && window.location.hash.startsWith('#proc-')) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'center' }) }, [chegou, aba])
 
     /** Guarda uma parte. Se o servidor recusar, a tela volta ao que está gravado. */
-    const guardar = async (chave: string, corpo: unknown, bom = 'Guardado') => {
+    const guardar = async (chave: string, corpo: unknown, bom = 'Salvo') => {
         setOcupado(chave); setAviso(null)
         const r = await chamar('/api/aplicativo', mandar('PUT', corpo))
         setAviso(r.ok ? { texto: bom } : { texto: r.dados.error || 'Não consegui guardar agora. Tente de novo.', ruim: true })
@@ -63,14 +77,16 @@ export default function ControleDoAplicativo() {
     }
     const responder = async ({ id, data, horario }: { id: string; data: string; horario: string }, status: 'confirmado' | 'cancelado') => {
         setOcupado(id); setAviso(null)
-        const r = await chamar('/api/calendario', mandar('PATCH', { id, status, resposta: true, visto: { status: 'pendente', data, horario } }))
+        const r = await mudarAgendamento(t, { id, status, resposta: true, visto: { status: 'pendente', data, horario } })
+            .catch(() => ({ ok: false, dados: { error: 'Sem conexão. Confira a internet e tente de novo.' } }))
+        if (!r) { setOcupado(''); return } // ela leu a pergunta e voltou: o pedido continua esperando
         setAviso(r.ok ? { texto: r.dados.aviso || (status === 'confirmado' ? 'Horário confirmado. A paciente foi avisada.' : 'Pedido recusado. A paciente foi avisada.'), ruim: !!r.dados.aviso } : { texto: r.dados.error || 'Não consegui responder agora. Tente de novo.', ruim: true })
         await buscar(); setOcupado('')
     }
     const enviar = async (chave: string, form: FormData) => {
         setOcupado(chave); setAviso(null)
         const r = await chamar('/api/aplicativo/arquivos', { method: 'POST', body: form })
-        setAviso(r.ok ? { texto: 'Guardado' } : { texto: r.dados.error || 'Não consegui guardar o arquivo agora. Tente de novo.', ruim: true })
+        setAviso(r.ok ? { texto: 'Salvo' } : { texto: r.dados.error || 'Não consegui guardar o arquivo agora. Tente de novo.', ruim: true })
         await buscar(); setOcupado('')
         return r.ok
     }
@@ -83,14 +99,26 @@ export default function ControleDoAplicativo() {
 
     const visiveis = d.profissionais.filter(p => p.noAplicativo), abertos = d.procedimentos.filter(p => p.noAplicativo)
     const principal = visiveis.find(p => p.link) || visiveis[0]
-    const falta: [string, (typeof ABAS)[number] | null][] = []
-    if (!principal?.link) falta.push([t('Criar o link do aplicativo'), 'Visão geral'])
-    if (!d.whatsappLigado) falta.push([t('Conectar o WhatsApp da clínica: sem ele a confirmação não sai'), null])
-    if (!d.temEndereco) falta.push([t('Colocar o endereço da clínica em Configurar IARA'), null])
-    for (const p of visiveis) if (!p.foto) falta.push([t('Foto de {nome}', { nome: p.nome }), 'Profissionais'])
-    for (const p of abertos) if (!p.duracao) falta.push([t('Duração de {nome}: sem ela o aplicativo usa 30 minutos', { nome: p.nome }), 'Procedimentos'])
+    // O horário vem primeiro e com botão: sem ele ninguém consegue marcar. Se todas têm horário próprio, o da clínica não faz falta.
+    const semVaga = visiveis.filter(p => p.faltaHorario), daClinica = d.faltaHorario && semVaga.length ? d.faltaHorario : null
+    const irPara = (a: (typeof ABAS)[number]) => () => { setAba(a); setAviso(null); irAoTopo() }
+    const falta: { texto: string; botao: string; para: string | (() => void) }[] = []
+    if (!principal?.link) falta.push(d.profissionais.length && !visiveis.length
+        ? { texto: t('Nenhuma profissional está aparecendo para a cliente'), botao: t('Escolher quem aparece'), para: irPara('Profissionais') }
+        : { texto: t('O link para a cliente marcar ainda não existe'), botao: t('Criar o link'), para: () => abrirLink() })
+    if (!d.procedimentos.length) falta.push({ texto: t('Nenhum serviço cadastrado'), botao: t('Cadastrar um serviço'), para: '/configuracoes?aba=servicos' })
+    if (!daClinica) for (const p of semVaga) falta.push({ texto: t('Horário de {nome}: a agenda não entende o que está gravado', { nome: p.nome }), botao: t('Corrigir o horário'), para: '/equipe' })
+    if (!d.whatsappLigado) falta.push({ texto: t('O WhatsApp da clínica não está conectado: sem ele a confirmação não sai'), botao: t('Conectar'), para: '/instancias' })
+    if (!d.temEndereco) falta.push({ texto: t('O endereço da clínica'), botao: t('Preencher'), para: '/configuracoes?aba=clinica' })
+    for (const p of visiveis) if (!p.foto) falta.push({ texto: t('Foto de {nome}', { nome: p.nome }), botao: t('Escolher foto'), para: irPara('Profissionais') })
+    const lingua = linguaDasClientes(d.idiomaClinica, d.pais)
+    if (lingua) for (const p of abertos) { const n = nomeParaAsClientes(p.nome, lingua, p.traducoes); if (n.falta && !n.sugestao) falta.push({ texto: t('“{nome}” está só em português: escreva como a cliente vai ler', { nome: p.nome }), botao: t('Escrever o nome'), para: irPara('Procedimentos') }) }
+    for (const p of abertos) if (!p.duracao) falta.push({ texto: t('Duração de {nome}: sem ela a página usa 30 minutos', { nome: p.nome }), botao: t('Preencher'), para: '/configuracoes?aba=servicos' })
     const semFoto = abertos.filter(p => !p.trabalhos.length).length
-    if (semFoto) falta.push([t('{n} procedimentos sem foto', { n: semFoto }), 'Procedimentos'])
+    if (semFoto) falta.push({ texto: t(semFoto === 1 ? '1 serviço sem foto' : '{n} serviços sem foto', { n: semFoto }), botao: t('Colocar fotos'), para: irPara('Procedimentos') })
+
+    const sinais = abertos.filter(p => p.sinal > 0)
+    const dinheiro = (v: number) => v.toLocaleString(locale, { style: 'currency', currency: d.moeda || 'BRL', maximumFractionDigits: v % 1 ? 2 : 0 })
 
     return (
         <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-6" style={forte}>
@@ -99,51 +127,74 @@ export default function ControleDoAplicativo() {
                 <div><h1 className="text-2xl font-bold">{t('Aplicativo da paciente')}</h1><p className="text-sm" style={fraca}>{t('O que a paciente vê e como ela marca horário')}</p></div>
             </header>
 
-            <div role="tablist" className="flex gap-2 overflow-x-auto pb-1">
-                {ABAS.map(a => <button key={a} role="tab" aria-selected={aba === a} onClick={() => { setAba(a); setAviso(null) }} className="px-4 py-2 rounded-xl text-sm whitespace-nowrap" style={aba === a ? { background: 'var(--destaque-fundo)', color: 'var(--sobre-destaque)', fontWeight: 600 } : borda}>{t(a)}{a === 'Visão geral' && d.pedidos.length > 0 ? ` (${d.pedidos.length})` : ''}</button>)}
+            <div role="tablist" className="flex flex-wrap gap-2">
+                {ABAS.map(a => <button key={a} role="tab" aria-selected={aba === a} onClick={() => { setAba(a); setAviso(null) }} className="px-3 sm:px-4 min-h-[44px] rounded-xl text-sm whitespace-nowrap" style={aba === a ? { background: 'var(--destaque-fundo)', color: 'var(--sobre-destaque)', fontWeight: 600 } : borda}>{t(a)}{a === 'Visão geral' && d.pedidos.length > 0 ? ` (${d.pedidos.length})` : ''}</button>)}
             </div>
 
-            {aviso && <p role={aviso.ruim ? 'alert' : 'status'} className="px-4 py-3 rounded-xl text-sm" style={{ border: `1px solid ${aviso.ruim ? '#E0665A' : '#4FA77B'}` }}>{t(aviso.texto)}</p>}
+            {aviso && <Faixa ruim={aviso.ruim} aoFechar={() => setAviso(null)}>{t(aviso.texto)}</Faixa>}
 
-            {aba === 'Visão geral' && <>
+            {aba === 'Visão geral' && !inteira && <p className="py-10 flex justify-center"><Loader2 className="w-7 h-7 animate-spin text-destaque-texto" aria-label={t('Carregando')} /></p>}
+            {aba === 'Visão geral' && <div className="space-y-6" style={inteira ? undefined : { display: 'none' }}>
+                {daClinica && <div role="alert" className="rounded-2xl p-5 flex flex-wrap items-center gap-3" style={{ border: '1px solid #E0665A', background: 'var(--bg-card)' }}>
+                    <p className="text-sm flex-1 min-w-[220px]">{t(daClinica === 'vazio'
+                        ? 'Falta o horário de atendimento: sem ele a paciente vê todos os dias indisponíveis e não consegue marcar.'
+                        : 'A agenda não entende o horário de atendimento que está gravado: nesses dias a paciente não vê vaga.')}</p>
+                    <Link href="/agenda#horario" className="btn-primary">{t(daClinica === 'vazio' ? 'Preencher o horário' : 'Corrigir o horário')}</Link>
+                </div>}
+                {falta.length > 0 && <AlturaFirme><Cartao titulo={t('Falta completar')}>
+                    <ul data-falta-completar className="space-y-2">{falta.map(f => {
+                        const miolo = <><span className="flex-1 min-w-0">{f.texto}</span><span className="shrink-0 font-semibold inline-flex items-center gap-1 text-destaque-texto">{f.botao}<ChevronRight size={15} /></span></>
+                        const classe = 'w-full min-h-[48px] px-3 py-2 rounded-xl flex items-center gap-3 text-left text-sm cursor-pointer'
+                        return <li key={f.texto}>{typeof f.para === 'string' ? <Link href={f.para} className={classe} style={borda}>{miolo}</Link> : <button type="button" onClick={f.para} className={classe} style={borda}>{miolo}</button>}</li>
+                    })}</ul>
+                </Cartao></AlturaFirme>}
                 <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     {([[d.pedidos.length, 'Esperando você'], [d.marcados, 'Horários marcados pelo aplicativo'], [visiveis.length, 'Profissionais aparecendo'], [abertos.length, 'Procedimentos aparecendo']] as const).map(([n, r]) => (
                         <div key={r} className="rounded-2xl p-4" style={borda}><b className="text-2xl">{n}</b><p className="text-sm" style={fraca}>{t(r)}</p></div>
                     ))}
                 </section>
                 <Cartao titulo={t('Pedidos esperando você')}>
-                    {!d.pedidos.length && <p className="text-sm" style={fraca}>{t('Nenhum pedido esperando.')}</p>}
-                    {d.pedidos.map(p => (
-                        <div key={p.id} className="flex flex-wrap items-center gap-3 py-3" style={{ borderTop: '1px solid var(--border-default)' }}>
+                    <LugaresGuardados vazio={<p className="text-sm" style={fraca}>{t('Nenhum pedido esperando.')}</p>} pronto={`✓ ${t('Respondido.')}`} itens={d.pedidos.map(p => ({ chave: `${p.id} ${p.data} ${p.horario}`, item:
+                        <div data-pedido={p.id} className="flex flex-wrap items-center gap-3 py-3" style={{ borderTop: '1px solid var(--border-default)' }}>
                             <div className="flex-1 min-w-[200px]"><b>{p.nome}</b><p className="text-sm" style={fraca}>{[p.procedimento, p.profissional].filter(Boolean).join(', ')}. {new Date(`${p.data}T12:00:00Z`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}, {p.horario}</p></div>
                             <button className="btn-primary" disabled={!!ocupado} onClick={() => responder(p, 'confirmado')}>{t('Aprovar')}</button>
                             <button className="px-4 py-2.5 rounded-xl text-sm" style={borda} disabled={!!ocupado} onClick={() => responder(p, 'cancelado')}>{t('Recusar')}</button>
                         </div>
-                    ))}
+                    }))} />
                 </Cartao>
                 {/* Depois dos pedidos: ela chega um instante mais tarde e empurraria o botão Aprovar. */}
-                <PendenciasDaAgenda />
+                <PendenciasDaAgenda aoCarregar={() => setInteira(true)} />
                 {principal && <LinkDoAplicativo key={principal.id + principal.link} p={principal} ocupado={ocupado === 'link'} aoGuardar={(slug, cor) => guardar('link', { link: { profissionalId: principal.id, slug, cor } })} />}
-                {falta.length > 0 && <Cartao titulo={t('Falta completar')}>
-                    <ul className="space-y-1">{falta.map(([f, onde]) => <li key={f} className="text-sm">{onde && onde !== 'Visão geral' ? <button className="underline text-left" onClick={() => setAba(onde)}>{f}</button> : f}</li>)}</ul>
-                </Cartao>}
-            </>}
+            </div>}
 
+            {aba === 'Profissionais' && !d.profissionais.length && <Vazio texto={t('Ninguém cadastrado ainda. A cliente só consegue marcar quando há quem atende.')}>
+                <button type="button" className="btn-primary" onClick={() => abrirLink()}>{t('Eu mesma atendo')}</button>
+                <Link href="/equipe" className="px-4 min-h-[44px] rounded-xl text-sm inline-flex items-center" style={borda}>{t('Cadastrar a equipe')}</Link>
+            </Vazio>}
             {aba === 'Profissionais' && d.profissionais.map(p => <CartaoProfissional key={p.id} p={p} ocupado={ocupado} faz={d.procedimentos.filter(x => x.profissionais.includes(p.id)).map(x => x.nome)} aoGuardar={x => guardar(p.id, { profissional: { id: p.id, ...x } })} aoEnviar={f => enviar(p.id, f)} />)}
-            {aba === 'Procedimentos' && (d.procedimentos.length ? d.procedimentos.map(p => <CartaoProcedimento key={p.id} p={p} idiomaClinica={d.idiomaClinica} equipe={d.profissionais.filter(e => p.profissionais.includes(e.id))} ocupado={ocupado} aoGuardar={x => guardar(`p${p.id}`, { procedimento: { id: p.id, ...x } })} aoEnviar={f => enviar(`p${p.id}`, f)}
+            {aba === 'Procedimentos' && (d.procedimentos.length ? d.procedimentos.map(p => <CartaoProcedimento key={p.id} p={p} idiomaClinica={d.idiomaClinica} pais={d.pais} equipe={d.profissionais.filter(e => p.profissionais.includes(e.id))} ocupado={ocupado} aoGuardar={x => guardar(`p${p.id}`, { procedimento: { id: p.id, ...x } })} aoEnviar={f => enviar(`p${p.id}`, f)}
                 aoApagar={async id => {
                     setOcupado(`p${p.id}`); setAviso(null)
                     const r = await chamar(`/api/aplicativo/arquivos?procedimentoId=${p.id}&id=${encodeURIComponent(id)}`, { method: 'DELETE' })
                     setAviso(r.ok ? { texto: 'Apagado' } : { texto: r.dados.error || 'Não consegui apagar agora. Tente de novo.', ruim: true })
                     await buscar(); setOcupado('')
-                }} />) : <p style={fraca}>{t('Cadastre os procedimentos na tela Equipe para eles aparecerem aqui.')}</p>)}
+                }} />) : <Vazio texto={t('Nenhum serviço cadastrado. A cliente só consegue marcar quando há pelo menos um.')}><Link href="/configuracoes?aba=servicos" className="btn-primary">{t('Cadastrar um serviço')}</Link></Vazio>)}
 
             {aba === 'Horários' && <Cartao titulo={t('Como a paciente marca')}>
                 <Chave rotulo={t('Aprovar cada pedido antes de confirmar')} ajuda={t('Desligado, o horário fica marcado na hora e a confirmação sai no WhatsApp.')} valor={d.config.aprovar} aoMudar={aprovar => mudarConfig({ aprovar })} />
                 <Escolher rotulo={t('A paciente vê horários até')} valor={d.config.ateDias} opcoes={[[15, t('{n} dias', { n: 15 })], [30, t('{n} dias', { n: 30 })], [60, t('{n} dias', { n: 60 })]]} aoMudar={ateDias => mudarConfig({ ateDias })} />
                 <Escolher rotulo={t('Ela muda ou desmarca sozinha')} valor={d.config.mudarHoras} opcoes={[[2, t('até {n} horas antes', { n: 2 })], [24, t('até {n} horas antes', { n: 24 })], [48, t('até {n} horas antes', { n: 48 })], [-1, t('só falando com a clínica')]]} aoMudar={mudarHoras => mudarConfig({ mudarHoras })} />
                 <p className="text-sm pt-2" style={fraca}>{t('Antecedência mínima: {v}. Vale também para a IARA e muda em Configurar IARA.', { v: d.antecedencia || t('sem limite') })}</p>
-                <p className="text-sm" style={fraca}>{t('Os dias e horários de cada profissional ficam na tela Agenda.')}</p>
+                <div data-sinal className="pt-2 flex flex-wrap items-center gap-3" style={{ borderTop: '1px solid var(--border-default)' }}>
+                    <p className="text-sm flex-1 min-w-[220px] pt-2">{sinais.length
+                        ? <><b>{t('Sinal para marcar')}:</b> {sinais.map(p => `${p.nome}, ${dinheiro(p.sinal)}`).join(' · ')}</>
+                        : <><b>{t('Sinal para marcar')}:</b> {t('nenhum. A cliente marca sem pagar nada.')}</>}</p>
+                    <Link href="/configuracoes?aba=servicos" className="inline-flex items-center px-4 min-h-[44px] rounded-xl text-sm font-semibold" style={borda}>{t('Mudar o sinal')}</Link>
+                </div>
+                <div className="pt-2 flex flex-wrap items-center gap-3" style={{ borderTop: '1px solid var(--border-default)' }}>
+                    <p className="text-sm flex-1 min-w-[220px] pt-2">{t('Os dias e as horas em que a clínica abre ficam na Agenda, em Configurações da Agenda.')}</p>
+                    <Link href="/agenda#horario" className="btn-primary">{t('Mudar dias e horários')}</Link>
+                </div>
             </Cartao>}
 
             {aba === 'O que aparece' && <>
@@ -165,8 +216,10 @@ export default function ControleDoAplicativo() {
             {aba === 'Mensagens' && <>
                 <Cartao titulo={t('O que a paciente recebe no WhatsApp')}>
                     <p className="text-sm" style={fraca}>{t('A confirmação sai sempre, do mesmo número da IARA, com o nome da clínica.')}</p>
-                    <Chave rotulo={t('Lembrete um dia antes')} valor={d.lembretes.vespera} aoMudar={vespera => guardar('lembretes', { lembretes: { vespera } })} />
-                    <Chave rotulo={t('Lembrete duas horas antes')} valor={d.lembretes.duasHoras} aoMudar={duasHoras => guardar('lembretes', { lembretes: { duasHoras } })} />
+                    <div data-lembretes-que-saem className="text-sm p-3 rounded-xl flex flex-wrap items-center gap-3" style={borda}>
+                        <p className="flex-1 min-w-[220px]">{t('Os lembretes do horário e as outras mensagens que saem sozinhas ficam num lugar só: o Acompanhamento. Lá você vê quais estão ligadas, liga e desliga.')}</p>
+                        <Link href="/follow-up#outras" className="btn-primary">{t('Abrir o Acompanhamento')}</Link>
+                    </div>
                     <Chave rotulo={t('A IARA continua a conversa se a paciente responder')} valor={d.config.iaContinua} aoMudar={iaContinua => mudarConfig({ iaContinua })} />
                 </Cartao>
                 <Cartao titulo={t('Quem é avisado de um horário novo')}>
@@ -180,6 +233,7 @@ export default function ControleDoAplicativo() {
 }
 
 // ─── Peças ───
+const Vazio = ({ texto, children }: { texto: string; children: React.ReactNode }) => <div data-vazio className="rounded-2xl p-6 space-y-4" style={{ ...borda, background: 'var(--bg-card)' }}><p className="text-sm">{texto}</p><div className="flex flex-wrap gap-3">{children}</div></div>
 const Cartao = ({ titulo, children }: { titulo: string; children: React.ReactNode }) => <section className="rounded-2xl p-5 space-y-3" style={{ ...borda, background: 'var(--bg-card)' }}><h2 className="font-semibold">{titulo}</h2>{children}</section>
 
 function Chave({ rotulo, ajuda, valor, aoMudar }: { rotulo: string; ajuda?: string; valor: boolean; aoMudar: (v: boolean) => void }) {
@@ -220,18 +274,14 @@ function Arquivo({ rotulo, aceita, ocupado, aoEscolher }: { rotulo: string; acei
 
 function LinkDoAplicativo({ p, ocupado, aoGuardar }: { p: Profissional; ocupado: boolean; aoGuardar: (slug: string, cor: string) => void }) {
     const { t } = useT()
-    const [slug, setSlug] = useState(p.link || p.linkSugerido), [cor, setCor] = useState(p.cor), [copiado, setCopiado] = useState(''), [origem, setOrigem] = useState('')
+    const [slug, setSlug] = useState(p.link || p.linkSugerido), [cor, setCor] = useState(p.cor), [origem, setOrigem] = useState('')
     const [lingua, setLingua] = useState<Lingua | null>(null)
     useEffect(() => { setOrigem(location.origin) }, [])
     const url = linkNaLingua(`${origem}/a/${p.link}`, lingua)
     return (
         <Cartao titulo={t('Link do aplicativo')}>
-            {p.link && <div className="flex flex-wrap items-center gap-2">
-                <code className="flex-1 min-w-[200px] text-sm break-all">{url}</code>
-                <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm" style={borda} onClick={() => navigator.clipboard.writeText(url).then(() => setCopiado('Copiado'), () => setCopiado('Não consegui copiar'))}>{copiado === 'Copiado' ? <Check size={15} /> : <Copy size={15} />}{t(copiado || 'Copiar')}</button>
-                <a className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm" style={borda} href={url} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} />{t('Abrir')}</a>
-            </div>}
-            {p.link && <EscolhaDeIdioma valor={lingua} onChange={l => { setLingua(l); setCopiado('') }} rotulo={t('Idioma do link')} className="max-w-sm" />}
+            {p.link && <><code className="block text-sm break-all">{url}</code><div className="max-w-sm"><CopiarEAbrir url={url} /></div></>}
+            {p.link && <EscolhaDeIdioma valor={lingua} onChange={setLingua} rotulo={t('Idioma do link')} className="max-w-sm" />}
             <div className="flex flex-wrap items-end gap-3">
                 <label className="flex-1 min-w-[200px] text-sm" style={fraca}>{t('Nome no link')}<input className="input-field mt-1" value={slug} maxLength={60} onChange={e => setSlug(e.target.value)} /></label>
                 <label className="text-sm" style={fraca}>{t('Cor')}<input type="color" className="block w-14 h-11 mt-1 rounded-lg cursor-pointer" value={cor} onChange={e => setCor(e.target.value)} /></label>
@@ -262,7 +312,7 @@ function CartaoProfissional({ p, faz, ocupado, aoGuardar, aoEnviar }: { p: Profi
     )
 }
 
-function CartaoProcedimento({ p, idiomaClinica, equipe, ocupado, aoGuardar, aoEnviar, aoApagar }: { p: Procedimento; idiomaClinica: string | null; equipe: Profissional[]; ocupado: string; aoGuardar: (x: Partial<Procedimento>) => void; aoEnviar: (f: FormData) => Promise<boolean>; aoApagar: (id: string) => void }) {
+function CartaoProcedimento({ p, idiomaClinica, pais, equipe, ocupado, aoGuardar, aoEnviar, aoApagar }: { p: Procedimento; idiomaClinica: string | null; pais: string | null; equipe: Profissional[]; ocupado: string; aoGuardar: (x: Partial<Procedimento>) => void; aoEnviar: (f: FormData) => Promise<boolean>; aoApagar: (id: string) => void }) {
     const { t } = useT()
     const [novo, setNovo] = useState<{ arquivo?: File; antes?: File; legenda: string; quem: string; autorizou: boolean; par: boolean } | null>(null)
     const [apagando, setApagando] = useState('')
@@ -277,6 +327,7 @@ function CartaoProcedimento({ p, idiomaClinica, equipe, ocupado, aoGuardar, aoEn
     }
     return (
         <Cartao titulo={p.nome}>
+            <NomeParaCliente nome={p.nome} idiomaClinica={idiomaClinica} pais={pais} traducoes={p.traducoes} trava={trava} onMudar={(l, nome) => aoGuardar({ traducoes: soOCampo(comCampo(p.traducoes, l, 'nome', nome, p.nome), 'nome') })} />
             <Chave rotulo={t('Aparece no aplicativo')} valor={p.noAplicativo} aoMudar={noAplicativo => aoGuardar({ noAplicativo })} />
             {p.trabalhos.length > 0 && <ul className="space-y-3">{p.trabalhos.map(w => (
                 <li key={w.id} className="flex flex-wrap items-center gap-3">
@@ -308,9 +359,10 @@ function CartaoProcedimento({ p, idiomaClinica, equipe, ocupado, aoGuardar, aoEn
             <TextoTraduzido rotulo={t('Cuidados antes de vir (vai na confirmação)')} campo="cuidadosAntes" p={p} idiomaClinica={idiomaClinica} trava={trava} aoGuardar={aoGuardar}>
                 <Texto grande rotuloFora rotulo={t('Cuidados antes de vir (vai na confirmação)')} valor={p.cuidadosAntes} max={3000} aoGuardar={cuidadosAntes => aoGuardar({ cuidadosAntes })} />
             </TextoTraduzido>
-            <TextoTraduzido rotulo={t('Cuidados depois do procedimento')} campo="posProcedimento" p={p} idiomaClinica={idiomaClinica} trava={trava} aoGuardar={aoGuardar}>
+            <div id={`proc-${p.id}`} className="space-y-2"><TextoTraduzido rotulo={t('Cuidados depois do procedimento')} campo="posProcedimento" p={p} idiomaClinica={idiomaClinica} trava={trava} aoGuardar={aoGuardar}>
                 <Texto grande rotuloFora rotulo={t('Cuidados depois do procedimento')} valor={p.posProcedimento} max={5000} aoGuardar={posProcedimento => aoGuardar({ posProcedimento })} />
             </TextoTraduzido>
+            <p className="text-sm" style={fraca}>{t('Ela lê no aplicativo, na página do horário, assim que você marca como Realizado. Salva sozinho quando você sai do campo.')}</p></div>
         </Cartao>
     )
 }

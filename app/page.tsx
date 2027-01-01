@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Ano from '@/components/Ano'
 
 export default function Home() {
   return (
@@ -30,7 +31,7 @@ export default function Home() {
         </Link>
       </div>
       <p style={{ marginTop: 32, fontSize: 11, color: '#374151' }}>
-        © {new Date().getFullYear()} IARA — Todos os direitos reservados
+        © <Ano /> IARA — Todos os direitos reservados
       </p>
     </div>
   )

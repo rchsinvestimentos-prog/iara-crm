@@ -1,13 +1,15 @@
 'use client'
 // O que muda na tela para quem tem só a Agenda e os Clientes (lib/basico.ts). Quem tranca é o servidor; aqui é o que se vê.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { signOut, useSession } from 'next-auth/react'
 import { Calendar, Loader2, Lock, LogOut, UserCheck, X } from 'lucide-react'
 import { ehBasico, FRASE_ANAMNESE, TELEFONE_RUIM } from '@/lib/basico'
-import { numeroParaGravar } from '@/lib/telefone'
+import { mesmoNumero, numeroParaGravar, numeroParaWhatsapp } from '@/lib/telefone'
 import { useDentro } from '@/lib/dentro'
+import { useFaixaRolante } from '@/lib/faixa'
+import CampoWhatsapp from './CampoWhatsapp'
 import { useT } from './IdiomaProvider'
 
 /** Precisa do SessionProvider em volta. Enquanto a sessão carrega vale o que o quadro guardou; fora dele, null. */
@@ -29,10 +31,12 @@ export function MenuBasico() {
     const pathname = usePathname()
     const dentro = useDentro()
     const telas = TELAS.filter(({ tela }) => !dentro?.noMenu.includes(tela))
+    const faixa = useRef<HTMLElement>(null)
+    useFaixaRolante(faixa, telas.length > 0, pathname)
     if (dentro && telas.length === 0) return null
     return (
         <aside className="faixa-dentro" data-menu-basico>
-            <nav className="menu-maison" aria-label={t('Menu')}>
+            <nav ref={faixa} className="menu-maison" aria-label={t('Menu')}>
                 {telas.map(({ tela, rotulo, Icone }) => (
                     <Link key={tela} href={`/${tela}`} className={`item-menu ${pathname === `/${tela}` ? 'item-menu-ativo ' : ''}flex items-center rounded-xl font-medium`}>
                         <Icone strokeWidth={1.8} /><span>{t(rotulo)}</span>
@@ -65,16 +69,16 @@ export function AnamneseTrancada() {
 type Cliente = { id: number; nome: string | null; telefone: string; email: string | null; dataNascimento: string | null }
 const CAMPOS = [
     { campo: 'nome', rotulo: 'Nome', tipo: 'text', obrigatorio: true },
-    { campo: 'telefone', rotulo: 'WhatsApp com DDD', tipo: 'tel', obrigatorio: true },
+    { campo: 'telefone', rotulo: 'WhatsApp', tipo: 'tel', obrigatorio: true },
     { campo: 'email', rotulo: 'E-mail', tipo: 'email', obrigatorio: false },
     { campo: 'dataNascimento', rotulo: 'Data de nascimento', tipo: 'date', obrigatorio: false },
 ] as const
 
-/** Cadastrar ou corrigir uma cliente. Na conta completa isto fica no CRM, que o básico não abre. */
-export function CadastroDaCliente({ cliente, onFechar, onSalvo }: { cliente: Cliente | null; onFechar: () => void; onSalvo: (mudou: Partial<Cliente>) => void }) {
+/** Cadastrar ou corrigir uma cliente, na lista e na ficha. `resposta` = quantos horários foram para o número novo e quem ficou no antigo. */
+export function CadastroDaCliente({ cliente, ddi, onFechar, onSalvo }: { cliente: Cliente | null; /** o país da clínica, para o número começar nele */ ddi: string; onFechar: () => void; onSalvo: (mudou: Partial<Cliente>, resposta: { horarios?: number; ficam?: string[]; /** gravou aqui, mas o compromisso do Google ou da Apple ficou com o número antigo */ calendarioFicou?: boolean; /** o número mudou, mas as anotações feitas na agenda ficaram no antigo */ anotacaoFicou?: boolean }) => void }) {
     const { t } = useT()
     const [valores, setValores] = useState({
-        nome: cliente?.nome ?? '', telefone: cliente?.telefone ?? '', email: cliente?.email ?? '', dataNascimento: cliente?.dataNascimento?.slice(0, 10) ?? '',
+        nome: cliente?.nome ?? '', telefone: numeroParaWhatsapp(cliente?.telefone) ? `+${numeroParaWhatsapp(cliente?.telefone)}` : cliente?.telefone ?? '', email: cliente?.email ?? '', dataNascimento: cliente?.dataNascimento?.slice(0, 10) ?? '',
     })
     const [salvando, setSalvando] = useState(false)
     const [erro, setErro] = useState('')
@@ -91,7 +95,7 @@ export function CadastroDaCliente({ cliente, onFechar, onSalvo }: { cliente: Cli
         const nome = valores.nome.trim(), digitado = valores.telefone.trim()
         if (!nome || !digitado) { setErro(t('Preencha o nome e o WhatsApp.')); return }
         // Mesmo formato da Agenda: "(11) 9..." gravado como foi digitado não era achado por lá e nascia uma segunda ficha.
-        const telefone = digitado === cliente?.telefone ? digitado : numeroParaGravar(digitado)
+        const telefone = cliente && mesmoNumero(digitado, cliente.telefone) ? cliente.telefone : numeroParaGravar(digitado)
         if (!telefone) { setErro(t(TELEFONE_RUIM)); return }
         setSalvando(true)
         try {
@@ -104,7 +108,7 @@ export function CadastroDaCliente({ cliente, onFechar, onSalvo }: { cliente: Cli
                 setErro(d?.existente ? t('Este número já é de {nome}. Procure por ela na lista.', { nome: d.existente.nome || d.existente.telefone }) : t(d?.error || 'Não consegui salvar agora. Tente de novo.'))
                 return
             }
-            onSalvo(corpo)
+            onSalvo(corpo, d ?? {})
         } catch (err) {
             console.error('[Clientes] cadastro não salvo:', err)
             setErro(t('Não consegui salvar agora. Tente de novo.'))
@@ -121,7 +125,13 @@ export function CadastroDaCliente({ cliente, onFechar, onSalvo }: { cliente: Cli
                     <h2 id="cadastro-titulo" className="text-base font-bold">{cliente ? t('Corrigir cadastro') : t('Nova cliente')}</h2>
                     <button type="button" onClick={onFechar} aria-label={t('Fechar')} className="w-10 h-10 grid place-items-center cursor-pointer"><X size={18} /></button>
                 </div>
-                {CAMPOS.map(({ campo, rotulo, tipo, obrigatorio }, i) => (
+                {CAMPOS.map(({ campo, rotulo, tipo, obrigatorio }, i) => campo === 'telefone' ? (
+                    <div key={campo} className="text-xs font-semibold">
+                        <label htmlFor="cadastro-telefone">{t(rotulo)}</label>
+                        <div className="mt-1"><CampoWhatsapp id="cadastro-telefone" value={valores.telefone} ddiInicial={ddi} onChange={telefone => setValores(v => ({ ...v, telefone }))}
+                            inputClassName="input-field min-w-0 py-2.5 text-sm font-normal" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }} placeholder="41 99520-7443" /></div>
+                    </div>
+                ) : (
                     <label key={campo} className="block text-xs font-semibold">
                         {t(rotulo)}
                         <input name={campo} type={tipo} required={obrigatorio} autoFocus={i === 0} value={valores[campo]} onChange={e => setValores(v => ({ ...v, [campo]: e.target.value }))}

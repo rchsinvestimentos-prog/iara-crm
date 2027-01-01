@@ -67,8 +67,8 @@ export async function POST(
                 procedimento: validated.procedimento,
                 data: new Date(validated.data),
                 horario: '12:00', // Padrão
-                duracao: 30,
-                valor: validated.valor || 0,
+                duracao: 0, // já foi feito: não ocupa a agenda (soAnotado, em lib/agenda/horarios.ts)
+                valor: validated.valor ?? null, // em branco não é de graça
                 status: 'realizado',
                 origem: 'painel',
                 observacao: validated.observacao,

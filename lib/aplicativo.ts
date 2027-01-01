@@ -4,6 +4,8 @@
 // Guardado em users.configuracoes, na gaveta "aplicativo". A antecedência
 // mínima fica fora daqui de propósito: é a mesma da IARA (antecedenciaMinima).
 
+import { tipoDoValor } from '@/lib/preco-procedimento'
+import { formasNoDia } from '@/lib/formas-pagamento'
 import { prisma } from '@/lib/prisma'
 
 export interface ConfigAplicativo {
@@ -99,12 +101,20 @@ export async function acharProcedimento(clinicaId: number, quem: { id?: number |
     // `ativo` vazio (cadastro antigo) conta como ligado.
     const lista = (await prisma.procedimento.findMany({ where: { clinicaId } })).filter(p => p.ativo !== false)
     if (quem.id) return lista.find(p => p.id === quem.id) ?? null
-    const nome = semAcento(quem.nome || '')
+    return acharNaLista(lista, quem.nome)
+}
+/** O mesmo, com os procedimentos já lidos: para uma agenda inteira não virar uma consulta por horário. */
+export function acharNaLista<T extends { nome: string | null; ativo?: boolean | null }>(todos: T[], doHorario: string | null | undefined): T | null {
+    const lista = todos.filter(p => p.ativo !== false), nome = semAcento(doHorario || '')
     if (!nome) return null
     return lista.find(p => semAcento(p.nome || '') === nome)
         ?? lista.filter(p => mesmoProcedimento(p.nome, nome)).sort((a, b) => Math.abs((a.nome || '').length - nome.length) - Math.abs((b.nome || '').length - nome.length))[0]
         ?? null
 }
+
+/** Quanto reservar quando a cliente muda de horário sozinha: o que já era dela, ou o que o procedimento leva, se for mais. */
+export const duracaoParaMudar = async (clinicaId: number, ag: { procedimento: string; duracao: number }) =>
+    Math.max(ag.duracao || 30, (await acharProcedimento(clinicaId, { nome: ag.procedimento }))?.duracao || 0)
 
 /** Sinal deste procedimento: o dele manda; sem ele, a cobrança geral da clínica. 0 = não cobra. */
 export function valorDoSinal(
@@ -115,6 +125,18 @@ export function valorDoSinal(
     return c.cobrarParaAgendar && Number(c.valorSinalPadrao) > 0 ? Number(c.valorSinalPadrao) : 0
 }
 
+/** Já escrito na moeda e na língua. `noDia` e `total` vazios = o preço não é um número certo, e a página não inventa. */
+export type ContaDoSinal = { agora: string; noDia: string; total: string; formas: string[] }
+
+/** Quanto ela paga agora e quanto no dia. Só soma preço fixo, sem desconto, maior que o sinal, de clínica que mostra preços. */
+export function contaDoSinal(sinal: number, p: { valor?: unknown; valorMin?: unknown; valorMax?: unknown; desconto?: unknown } | null,
+    c: { moeda?: string | null; pais?: string | null; formasPagamento?: unknown }, mostraPreco: boolean, locale: string): ContaDoSinal | null {
+    if (!(sinal > 0)) return null
+    const total = Number(p?.valor), certo = mostraPreco && !!p && total > sinal && !(Number(p.desconto) > 0) && tipoDoValor({ valor: total, valorMin: Number(p.valorMin), valorMax: Number(p.valorMax) }) === 'fixo'
+    const v = (n: number) => dinheiro(n, c.moeda, locale)
+    return { agora: v(sinal), noDia: certo ? v(total - sinal) : '', total: certo ? v(total) : '', formas: formasNoDia(c) }
+}
+
 /** "R$ 180" / "180 €". Moeda desconhecida sai escrita ao lado. */
 export function dinheiro(valor: number, moeda: string | null | undefined, locale: string): string {
     try {
@@ -122,4 +144,13 @@ export function dinheiro(valor: number, moeda: string | null | undefined, locale
     } catch {
         return `${moeda || 'R$'} ${valor}`
     }
+}
+
+/** null = o texto guardado não abre: melhor recusar do que gravar por cima. */
+export function lerFuncionalidades(bruto: string | null): Record<string, unknown> | null {
+    if (!bruto) return {}
+    try {
+        const f = JSON.parse(bruto)
+        return f && typeof f === 'object' && !Array.isArray(f) ? f : null
+    } catch { return null }
 }

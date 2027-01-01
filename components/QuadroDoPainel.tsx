@@ -85,9 +85,9 @@ export function Janelinhas() {
             <div className="w-full max-w-sm rounded-2xl p-6" style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', boxShadow: 'var(--shadow-hover)' }}>
                 <p id="janelinha-texto" className="text-sm leading-relaxed whitespace-pre-line break-words max-h-[60vh] overflow-y-auto">{t(atual.texto)}</p>
                 {atual.tipo === 'copiar' && <input readOnly value={atual.valor} onFocus={e => e.target.select()} className="w-full mt-3 px-3 py-2 rounded-lg text-sm" style={{ border: '1px solid var(--border-default)', background: 'var(--bg-input)' }} />}
-                <div className="flex justify-end gap-2 mt-5">
-                    {atual.tipo === 'pergunta' && <button type="button" className={CLASSE_BOTAO} style={botaoVazio} onClick={() => responder(false)}>{t('Cancelar')}</button>}
-                    <button key={fila.length} type="button" autoFocus className={CLASSE_BOTAO} style={botaoCheio} onClick={() => responder(true)}>{atual.tipo === 'pergunta' ? t('Confirmar') : t('Entendi')}</button>
+                <div className="flex flex-wrap justify-end gap-2 mt-5">
+                    {atual.tipo === 'pergunta' && <button type="button" className={CLASSE_BOTAO} style={botaoVazio} onClick={() => responder(false)}>{t(atual.botoes?.nao ?? 'Cancelar')}</button>}
+                    <button key={fila.length} type="button" autoFocus className={CLASSE_BOTAO} style={botaoCheio} onClick={() => responder(true)}>{atual.tipo === 'pergunta' ? t(atual.botoes?.sim ?? 'Confirmar') : t('Entendi')}</button>
                 </div>
             </div>
         </div>

@@ -39,7 +39,7 @@ const BENEFICIOS_PADRAO: Record<number, string[]> = {
     2: [
         '12 vozes ultra realistas (ElevenLabs)',
         'Até 3 profissionais na equipe',
-        'Instagram DM com IA',
+        'Mensagens do Instagram com IA',
         'Atendimento em 4 idiomas',
         '3.000 mensagens/mês',
     ],
@@ -102,7 +102,7 @@ export default function UpgradeOverlay({
                             borderRadius: 10,
                             background: `linear-gradient(135deg, ${corPlano}, color-mix(in srgb, ${corPlano} 86.7%, transparent))`,
                             color: '#fff',
-                            fontSize: 12,
+                            fontSize: 14,
                             fontWeight: 600,
                             textDecoration: 'none',
                             boxShadow: `0 4px 15px color-mix(in srgb, ${corPlano} 25.1%, transparent)`,
@@ -171,7 +171,7 @@ export default function UpgradeOverlay({
                 <h4 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
                     {t(nomeFeature)}
                 </h4>
-                <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-secondary)', maxWidth: 320, lineHeight: 1.5 }}>
+                <p style={{ margin: '0 0 14px', fontSize: 14, color: 'var(--text-secondary)', maxWidth: 320, lineHeight: 1.5 }}>
                     {descricao ? t(descricao) : t('Disponível no plano {plano}. Faça upgrade para desbloquear!', { plano: nomePlano })}
                 </p>
 
@@ -189,7 +189,7 @@ export default function UpgradeOverlay({
                             width: '100%',
                         }}
                     >
-                        <p style={{ margin: '0 0 8px', fontSize: 11, fontWeight: 700, color: corPlano, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                        <p style={{ margin: '0 0 8px', fontSize: 14, fontWeight: 700, color: corPlano, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                             ✨ {t('O que você ganha no {plano}', { plano: nomePlano })}
                         </p>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -209,7 +209,7 @@ export default function UpgradeOverlay({
                                     >
                                         <Check size={11} style={{ color: corPlano }} strokeWidth={3} />
                                     </div>
-                                    <span style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.3 }}>{t(b)}</span>
+                                    <span style={{ fontSize: 14, color: 'var(--text-primary)', lineHeight: 1.3 }}>{t(b)}</span>
                                 </div>
                             ))}
                         </div>
@@ -218,13 +218,13 @@ export default function UpgradeOverlay({
 
                 {/* Badge do plano atual + preço */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                    <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>
                         {t('Seu plano:')} <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{t(PLANO_NOMES[planoAtual] || 'Essencial')}</span>
                     </span>
                     {precoPlano && (
                         <>
                             <span style={{ color: 'var(--separator-text)' }}>•</span>
-                            <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                            <span style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
                                 {nomePlano}: <span style={{ fontWeight: 700, color: corPlano }}>{t('{preco}/mês', { preco: precoPlano })}</span>
                             </span>
                         </>

@@ -39,6 +39,9 @@ export interface DadosDaPaciente {
     profissional: string
     /** Já escrito com a moeda. Vazio = não cobra. */
     sinal?: string
+    /** O resto, no dia, e o total. Vazios = o preço não é um número certo. */
+    noDia?: string
+    total?: string
     comoPagar?: string
     cuidados?: string | null
     endereco?: string | null
@@ -57,7 +60,7 @@ export function paraPaciente(tipo: Acontecido, p: DadosDaPaciente): string {
             mudou: 'Seu horário mudou e está confirmado.', mudouReservado: 'Seu horário mudou e está reservado.',
             pedido: 'Recebemos o seu pedido de horário.', espera: 'A clínica vai confirmar e avisa você por aqui.',
             com: `Com ${p.profissional}, duração de ${duracaoPorExtenso(p.duracao)}`,
-            sinal: `Para confirmar, pague o sinal de ${p.sinal} e mande o comprovante por aqui.`,
+            sinal: `Para confirmar, pague o sinal de ${p.sinal} e mande o comprovante por aqui.`, semForma: 'A clínica vai te dizer como pagar.', conta: `Sinal agora: ${p.sinal}. No dia: ${p.noDia}. Total: ${p.total}.`,
             antes: 'Antes de vir:', onde: 'Onde:', mudar: 'Para mudar ou desmarcar:',
             cancelado: `Seu horário de ${p.procedimento}, ${dia}, foi desmarcado.\n\nQuando quiser, é só marcar outro.`,
             recusado: `Não conseguimos confirmar o horário de ${p.procedimento}, ${dia}.\n\nMe diga por aqui outro dia ou horário que fica bom para você.`,
@@ -68,7 +71,7 @@ export function paraPaciente(tipo: Acontecido, p: DadosDaPaciente): string {
             mudou: 'Tu cita ha cambiado y está confirmada.', mudouReservado: 'Tu cita ha cambiado y está reservada.',
             pedido: 'Hemos recibido tu solicitud de cita.', espera: 'La clínica la confirmará y te avisará por aquí.',
             com: `Con ${p.profissional}, duración de ${duracaoPorExtenso(p.duracao)}`,
-            sinal: `Para confirmarla, paga la señal de ${p.sinal} y envía el comprobante por aquí.`,
+            sinal: `Para confirmarla, paga la señal de ${p.sinal} y envía el comprobante por aquí.`, semForma: 'La clínica te dirá cómo pagar.', conta: `Señal ahora: ${p.sinal}. El día de la cita: ${p.noDia}. Total: ${p.total}.`,
             antes: 'Antes de venir:', onde: 'Dónde:', mudar: 'Para cambiarla o cancelarla:',
             cancelado: `Tu cita de ${p.procedimento}, ${dia}, ha sido cancelada.\n\nCuando quieras, puedes reservar otra.`,
             recusado: `No hemos podido confirmar la cita de ${p.procedimento}, ${dia}.\n\nDime por aquí otro día u hora que te venga bien.`,
@@ -79,7 +82,7 @@ export function paraPaciente(tipo: Acontecido, p: DadosDaPaciente): string {
             mudou: 'Your appointment has been changed and is confirmed.', mudouReservado: 'Your appointment has been changed and is reserved.',
             pedido: 'We received your appointment request.', espera: 'The clinic will confirm it and let you know here.',
             com: `With ${p.profissional}, ${duracaoPorExtenso(p.duracao)}`,
-            sinal: `To confirm it, please pay the ${p.sinal} deposit and send the receipt here.`,
+            sinal: `To confirm it, please pay the ${p.sinal} deposit and send the receipt here.`, semForma: 'The clinic will tell you how to pay.', conta: `Deposit now: ${p.sinal}. On the day: ${p.noDia}. Total: ${p.total}.`,
             antes: 'Before you come:', onde: 'Where:', mudar: 'To change or cancel:',
             cancelado: `Your ${p.procedimento} appointment on ${dia} has been cancelled.\n\nYou can book another one whenever you like.`,
             recusado: `We could not confirm your ${p.procedimento} appointment on ${dia}.\n\nJust tell me here another day or time that works for you.`,
@@ -95,7 +98,7 @@ export function paraPaciente(tipo: Acontecido, p: DadosDaPaciente): string {
         `${t.oi} ${abre}`,
         `*${p.procedimento}*\n${dia[0].toUpperCase()}${dia.slice(1)}\n${t.com}`,
         pedido ? t.espera : '',
-        cobra ? `${t.sinal}${p.comoPagar ? `\n${p.comoPagar}` : ''}` : '',
+        cobra ? `${t.sinal}\n${p.total ? `${t.conta}\n` : ''}${p.comoPagar || t.semForma}` : '',
         !pedido && p.cuidados?.trim() ? `${t.antes} ${p.cuidados.trim()}` : '',
         !pedido && (p.endereco || p.linkMaps) ? `${t.onde} ${[p.endereco, p.linkMaps].filter(Boolean).join('\n')}` : '',
         p.linkMudar ? `${t.mudar} ${p.linkMudar}` : '',
@@ -164,7 +167,7 @@ export function alertas(idioma: string | null | undefined) {
         pt: {
             naoLi: 'Não consegui ler o seu Google/Apple Agenda agora. Confira se não há outro compromisso neste horário.',
             naoGravei: 'Não consegui atualizar o seu Google/Apple Agenda. Este horário está só na agenda da IARA.',
-            naoAvisei: 'Não consegui mandar a mensagem para a cliente. Avise você, por favor.',
+            naoAvisei: 'Não consegui mandar a mensagem para a cliente. Mande uma mensagem para ela.',
             trocou: 'Entendi como mudança de horário e tirei o anterior da agenda. Confira se era isso.',
             outras: 'Ela já tinha outros horários deste procedimento, e eu deixei todos. Veja se algum deve sair.',
         },
@@ -204,7 +207,7 @@ export function textoDaRecusa(motivo: string, idioma: string | null | undefined)
             passado: 'Este horário já passou. Escolha outro, por favor.',
             antecedencia: 'Este horário está muito em cima da hora. Escolha um pouco mais para a frente.',
             ausente: 'A profissional não atende neste dia. Escolha outra data.',
-            fechado: 'A clínica não abre neste dia. Escolha outra data.',
+            fechado: 'A clínica não abre neste dia. Escolha outra data.', feriado: 'A clínica não abre neste dia. Escolha outra data.',
             profissional: 'Esta profissional não está atendendo no momento.',
             mudou: 'Este agendamento acabou de mudar. Atualize a página e confira, por favor.',
             outro: 'Este horário não está disponível. Escolha outro, por favor.',
@@ -214,7 +217,7 @@ export function textoDaRecusa(motivo: string, idioma: string | null | undefined)
             passado: 'Esta hora ya ha pasado. Elige otra, por favor.',
             antecedencia: 'Queda muy poco tiempo para esta hora. Elige una un poco más tarde.',
             ausente: 'La profesional no atiende ese día. Elige otra fecha.',
-            fechado: 'La clínica no abre ese día. Elige otra fecha.',
+            fechado: 'La clínica no abre ese día. Elige otra fecha.', feriado: 'La clínica no abre ese día. Elige otra fecha.',
             profissional: 'Esta profesional no está atendiendo en este momento.',
             mudou: 'Esta cita acaba de cambiar. Actualiza la página y revisa, por favor.',
             outro: 'Esta hora no está disponible. Elige otra, por favor.',
@@ -224,7 +227,7 @@ export function textoDaRecusa(motivo: string, idioma: string | null | undefined)
             passado: 'This time has already passed. Please choose another one.',
             antecedencia: 'This time is too soon. Please choose a later one.',
             ausente: 'The professional is not available on this day. Please choose another date.',
-            fechado: 'The clinic is closed on this day. Please choose another date.',
+            fechado: 'The clinic is closed on this day. Please choose another date.', feriado: 'The clinic is closed on this day. Please choose another date.',
             profissional: 'This professional is not taking bookings at the moment.',
             mudou: 'This appointment has just changed. Please refresh the page and check.',
             outro: 'This time is not available. Please choose another one.',

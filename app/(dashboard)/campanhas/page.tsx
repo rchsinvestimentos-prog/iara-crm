@@ -1,5 +1,7 @@
 'use client'
 
+import { useDentro } from '@/lib/dentro'
+import { useT } from '@/components/IdiomaProvider'
 import { useState, useEffect, useCallback } from 'react'
 import { Plus, Send, Beaker, Loader2, CheckCircle2, XCircle, Clock, Megaphone, X, Zap } from 'lucide-react'
 import { confirmar } from '@/lib/dentro'
@@ -12,6 +14,8 @@ interface Campanha {
 interface Coluna { id: string; nome: string; slug: string }
 
 export default function CampanhasPage() {
+    const { t, locale } = useT()
+    const dentro = useDentro()
     const [campanhas, setCampanhas] = useState<Campanha[]>([])
     const [colunas, setColunas] = useState<Coluna[]>([])
     const [loading, setLoading] = useState(true)
@@ -61,23 +65,23 @@ export default function CampanhasPage() {
         try {
             const res = await fetch(`/api/campanhas/${id}/teste`, { method: 'POST' })
             const data = await res.json()
-            alert(data.ok ? '✅ Teste enviado para seu WhatsApp!' : `❌ ${data.error}`)
-        } catch { alert('Erro ao enviar teste') }
+            alert(data.ok ? t('✅ Teste enviado para seu WhatsApp!') : `❌ ${t(data.error)}`)
+        } catch { alert(t('Não consegui enviar o teste. Tente de novo.')) }
     }
 
     const disparar = async (id: string) => {
-        if (!(await confirmar('Tem certeza que deseja disparar esta campanha? As mensagens serão enviadas para todos os contatos selecionados.'))) return
+        if (!(await confirmar(t('Enviar esta mensagem agora para todos os contatos escolhidos?')))) return
         setDispatching(id)
         try {
             const res = await fetch(`/api/campanhas/${id}/disparar`, { method: 'POST' })
             const data = await res.json()
             if (data.ok) {
-                alert(`✅ Campanha concluída!\n\n✅ Enviados: ${data.enviados}\n❌ Erros: ${data.erros}`)
+                alert(t('Pronto. Enviadas: {n}. Com erro: {e}.', { n: data.enviados, e: data.erros }))
                 fetchData()
             } else {
-                alert(`❌ ${data.error}`)
+                alert(`❌ ${t(data.error)}`)
             }
-        } catch { alert('Erro ao disparar') }
+        } catch { alert(t('Não consegui enviar. Tente de novo.')) }
         finally { setDispatching(null) }
     }
 
@@ -105,28 +109,29 @@ export default function CampanhasPage() {
                     <div className="flex items-center gap-2">
                         <Zap size={14} className="text-destaque-texto" />
                         <span className="text-[12px]" style={{ color: 'var(--text-primary)' }}>
-                            <strong>{limites.restante}</strong> de {limites.limite} envios restantes este mês
+                            {t('Restam {n} de {total} envios este mês', { n: limites.restante, total: limites.limite })}
                         </span>
                     </div>
-                    <a href="/plano" className="text-[11px] font-semibold text-destaque-texto hover:underline">Upgrade →</a>
+                    {!dentro && <a href="/plano" className="text-[11px] font-semibold text-destaque-texto hover:underline">{t('Upgrade →')}</a>}
                 </div>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>Campanhas</h1>
-                    <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>Disparo em massa para seus contatos do CRM</p>
+                    <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>{t('Campanhas')}</h1>
+                    <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>{t('Uma mensagem para várias clientes de uma vez')}</p>
                 </div>
                 <button onClick={() => setShowNewModal(true)} className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-destaque-fundo text-white hover:bg-destaque-escuro transition-all">
-                    <Plus size={15} /> Nova Campanha
+                    <Plus size={15} /> {t('Nova Campanha')}
                 </button>
             </div>
 
             {campanhas.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 text-center rounded-2xl" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }}>
                     <Megaphone size={48} className="mb-4 opacity-15" style={{ color: 'var(--text-muted)' }} />
-                    <p className="text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>Nenhuma campanha ainda</p>
-                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Crie sua primeira campanha para disparar promoções</p>
+                    <p className="text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>{t('Nenhuma campanha ainda')}</p>
+                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('Escreva uma mensagem e escolha quem recebe')}</p>
+                    <button type="button" onClick={() => setShowNewModal(true)} className="mt-4 px-5 min-h-[44px] rounded-xl text-[13px] font-semibold bg-destaque-fundo text-white">{t('Criar a primeira')}</button>
                 </div>
             ) : (
                 <div className="space-y-3">
@@ -138,29 +143,29 @@ export default function CampanhasPage() {
                                         {statusIcon(c.status)}
                                         <h3 className="text-[14px] font-semibold" style={{ color: 'var(--text-primary)' }}>{c.nome}</h3>
                                         <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}>
-                                            {statusLabel(c.status)}
+                                            {t(statusLabel(c.status))}
                                         </span>
                                     </div>
                                     <p className="text-[12px] truncate mb-2" style={{ color: 'var(--text-muted)' }}>{c.mensagem}</p>
                                     <div className="flex items-center gap-4 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                                        <span>📊 {c._count?.envios || 0} contatos</span>
+                                        <span>📊 {t('{n} contatos', { n: c._count?.envios || 0 })}</span>
                                         {c.status === 'concluida' && (
                                             <>
-                                                <span>✅ {c.totalEnvios} enviados</span>
-                                                {c.totalErros > 0 && <span>❌ {c.totalErros} erros</span>}
+                                                <span>✅ {t('{n} enviadas', { n: c.totalEnvios })}</span>
+                                                {c.totalErros > 0 && <span>❌ {t('{n} com erro', { n: c.totalErros })}</span>}
                                             </>
                                         )}
-                                        <span>{new Date(c.createdAt).toLocaleDateString('pt-BR')}</span>
+                                        <span>{new Date(c.createdAt).toLocaleDateString(locale)}</span>
                                     </div>
                                 </div>
                                 {c.status === 'rascunho' && (
                                     <div className="flex gap-2">
                                         <button onClick={() => enviarTeste(c.id)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-semibold transition-all" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}>
-                                            <Beaker size={13} /> Testar
+                                            <Beaker size={13} /> {t('Testar')}
                                         </button>
                                         <button onClick={() => disparar(c.id)} disabled={dispatching === c.id} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-semibold bg-destaque-fundo text-white hover:bg-destaque-escuro transition-all disabled:opacity-50">
                                             {dispatching === c.id ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
-                                            Disparar
+                                            {t('Enviar agora')}
                                         </button>
                                     </div>
                                 )}
@@ -175,31 +180,31 @@ export default function CampanhasPage() {
                 <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setShowNewModal(false)}>
                     <div className="w-full max-w-md rounded-2xl p-6" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-default)' }} onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-[15px] font-bold" style={{ color: 'var(--text-primary)' }}>Nova Campanha</h3>
+                            <h3 className="text-[15px] font-bold" style={{ color: 'var(--text-primary)' }}>{t('Nova Campanha')}</h3>
                             <button onClick={() => setShowNewModal(false)}><X size={16} style={{ color: 'var(--text-muted)' }} /></button>
                         </div>
 
                         <div className="mb-3">
-                            <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--text-muted)' }}>Nome da Campanha</label>
-                            <input value={nome} onChange={e => setNome(e.target.value)} placeholder="Ex: Promoção de Verão"
+                            <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--text-muted)' }}>{t('Nome da Campanha')}</label>
+                            <input value={nome} onChange={e => setNome(e.target.value)} placeholder={t('Ex: Promoção de Verão')}
                                 className="w-full rounded-xl px-4 py-2.5 text-[12px] focus:outline-none"
                                 style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }} />
                         </div>
 
                         <div className="mb-3">
-                            <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--text-muted)' }}>Mensagem</label>
+                            <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--text-muted)' }}>{t('Mensagem')}</label>
                             <textarea value={mensagem} onChange={e => setMensagem(e.target.value)} rows={5}
-                                placeholder="🌟 Promoção especial! Botox com 20% de desconto esta semana..."
+                                placeholder={t('🌟 Promoção especial! Botox com 20% de desconto esta semana...')}
                                 className="w-full rounded-xl px-4 py-3 text-[12px] focus:outline-none resize-none"
                                 style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }} />
                         </div>
 
                         <div className="mb-4">
-                            <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--text-muted)' }}>Enviar para (filtro por etapa do CRM)</label>
+                            <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--text-muted)' }}>{t('Enviar para quem')}</label>
                             <select value={filtroEtapa} onChange={e => setFiltroEtapa(e.target.value)}
                                 className="w-full rounded-xl px-4 py-2.5 text-[12px] focus:outline-none"
                                 style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-default)', color: 'var(--text-primary)' }}>
-                                <option value="">Todos os contatos</option>
+                                <option value="">{t('Todos os contatos')}</option>
                                 {colunas.map(col => (
                                     <option key={col.id} value={col.slug}>{col.nome}</option>
                                 ))}
@@ -208,7 +213,7 @@ export default function CampanhasPage() {
 
                         <button onClick={criarCampanha} disabled={saving}
                             className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-destaque-fundo text-white hover:bg-destaque-escuro transition-all disabled:opacity-50">
-                            {saving ? <Loader2 size={14} className="animate-spin" /> : <><Megaphone size={14} /> Criar Campanha</>}
+                            {saving ? <Loader2 size={14} className="animate-spin" /> : <><Megaphone size={14} /> {t('Criar Campanha')}</>}
                         </button>
                     </div>
                 </div>

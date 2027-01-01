@@ -11,8 +11,8 @@ import {
     createCalendarEventForProfissional, deleteCalendarEventForProfissional, getCalendarTokensForProfissional, updateCalendarEventForProfissional,
 } from '@/lib/google-calendar'
 import { createAppleCalendarEvent, deleteAppleCalendarEvent } from '@/lib/apple-calendar'
-import { acharProcedimento, configDoAplicativo, dinheiro, valorDoSinal } from '@/lib/aplicativo'
-import { dadoParaSinal, type FormasPagamento } from '@/lib/formas-pagamento'
+import { acharProcedimento, configDoAplicativo, contaDoSinal, dinheiro, valorDoSinal } from '@/lib/aplicativo'
+import { dadoParaSinal, formasDoSinal, type FormasPagamento } from '@/lib/formas-pagamento'
 import { idiomaDaPaciente, linguaDaFicha, localeDoIdioma } from '@/lib/engine/idioma'
 import { idiomaDaLingua, linguaDoIdioma, linkNaLingua, naLingua, type Lingua } from '@/lib/lingua'
 import { sendText, sendTextComDestino } from '@/lib/engine/sender'
@@ -20,12 +20,13 @@ import { saveToHistory } from '@/lib/engine/memory'
 import { whatsappConectado } from '@/lib/envio-automatico'
 import { ehInstanciaOficial } from '@/lib/whatsapp-oficial'
 import { numeroBloqueado } from '@/lib/numeros-bloqueados'
+import { entraNaFicha } from '@/lib/nomes'
 import { mesmoNumero, numeroParaWhatsapp, variantesDoNumero } from '@/lib/telefone'
 import { carregarAgenda } from './horarios'
 import { horaDosMinutos, minutosDaHora, somarDias } from './calculo'
 import { SO_AGENDA } from '@/lib/basico'
 import { alertas, paraClinica, paraPaciente, pedidoPerdido, type Acontecido } from './mensagens'
-import { acompanhar, anotar, type Falta } from './pendencias'
+import { acompanhar, anotar, jaDisseQueEAMesma, ligarPelaResposta, perguntarDeQuemE, quemE, type Falta } from './pendencias'
 
 export const diaDo = (ag: { data: Date }) => ag.data.toISOString().slice(0, 10)
 
@@ -147,7 +148,7 @@ export async function trocarDeAgenda(antes: Agendamento, ag: Agendamento): Promi
 // ─── Contato (CRM) ──────────────────────────────────────────────────────────
 
 export async function acharContato(clinicaId: number, telefone: string) {
-    return prisma.contato.findFirst({ where: { clinicaId, telefone: { in: variantesDoNumero(telefone) } }, orderBy: { ultimoContato: { sort: 'desc', nulls: 'last' } }, select: { id: true, telefone: true } })
+    return prisma.contato.findFirst({ where: { clinicaId, telefone: { in: variantesDoNumero(telefone) } }, orderBy: { ultimoContato: { sort: 'desc', nulls: 'last' } }, select: { id: true, nome: true, telefone: true } })
 }
 
 /** Põe a paciente na coluna "agendada", criando a ficha dela se for a primeira vez. */
@@ -166,6 +167,12 @@ async function contatoAgendado(ag: Agendamento, numero: string, iaContinua: bool
             update: { etapa: 'agendada', updatedAt: new Date() },
             select: { id: true },
         })
+    // A filha que marca com o WhatsApp da mãe não entra na ficha da mãe: o horário fica só na agenda, e a clínica diz quem é.
+    if (achado && !entraNaFicha(ag.nomePaciente, achado)) {
+        if (await jaDisseQueEAMesma(ag.clinicaId, ag.nomePaciente, ag.telefone)) await ligarPelaResposta(ag, achado.id)
+        else if (!ag.contatoId) await perguntarDeQuemE(quemE(ag))
+        return
+    }
     if (ag.contatoId !== contato.id) await prisma.agendamento.updateMany({ where: { id: ag.id }, data: { contatoId: contato.id } })
 }
 
@@ -198,6 +205,7 @@ export async function detalhesDoAgendamento(ag: Agendamento) {
         clinica, prof, proc, cfg, sinal,
         nomeProfissional: prof ? [prof.tratamento, prof.nome].filter(Boolean).join(' ') : '',
         comoPagar: clinica.linkPagamentoSinal?.trim() || dadoParaSinal(clinica.formasPagamento as FormasPagamento | null, clinica.pais, chaveAntiga) || '',
+        formas: formasDoSinal(clinica),
         linkMudar: slug && cfg.mudarHoras >= 0 ? `${base}/a/${slug}/agendamento/${ag.id}` : null,
     }
 }
@@ -221,11 +229,12 @@ async function textoParaPaciente(tipo: Acontecido, ag: Agendamento, d: Detalhes,
     const daPagina = lingua && !(await linguaDaFicha(clinica.id, ag.telefone))
     const idioma = daPagina ? idiomaDaLingua(lingua, clinica.idioma) : await idiomaDaPaciente(clinica.id, ag.telefone, clinica.idioma)
     const doProc = (campo: 'nome' | 'cuidadosAntes', original: string) => d.proc ? naLingua(clinica, idioma, `procedimento:${d.proc.id}`, campo, original) : original
+    const conta = contaDoSinal(d.sinal, d.proc, clinica, d.cfg.mostrar.precos, localeDoIdioma(idioma))
     const outraLingua = linguaDoIdioma(idioma) !== linguaDoIdioma(clinica.idioma)
     return paraPaciente(tipo, {
         idioma, nome: ag.nomePaciente, procedimento: doProc('nome', ag.procedimento), data: diaDo(ag), horario: ag.horario, duracao: ag.duracao,
         profissional: d.nomeProfissional, cuidados: doProc('cuidadosAntes', d.proc?.cuidadosAntes || ''), endereco: clinica.endereco, linkMaps: clinica.linkMaps,
-        sinal: d.sinal ? dinheiro(d.sinal, clinica.moeda, localeDoIdioma(idioma)) : '', comoPagar: d.comoPagar,
+        sinal: conta?.agora ?? '', noDia: conta?.noDia, total: conta?.total, comoPagar: d.comoPagar,
         linkMudar: d.linkMudar && linkNaLingua(d.linkMudar, outraLingua ? linguaDoIdioma(idioma) : null),
     })
 }
@@ -237,7 +246,8 @@ async function avisarPaciente(tipo: Acontecido, ag: Agendamento, d: Detalhes, li
     const contato = await acharContato(ag.clinicaId, ag.telefone)
     let numero = contato?.telefone || numeroParaWhatsapp(ag.telefone)
     let enviou = false
-    if (await podeMandar(d)) {
+    // A mensagem que não sai não pode deixar o horário sem ficha: a falha vira "não avisei", e a ligação segue.
+    try { if (await podeMandar(d)) {
         const texto = await textoParaPaciente(tipo, ag, d, lingua)
         const r = await sendTextComDestino(
             { instancia: clinica.evolutionInstance!, telefone: numeroParaWhatsapp(numero.startsWith('+') ? numero : ag.telefone), apikey: clinica.evolutionApikey || undefined }, texto,
@@ -248,9 +258,12 @@ async function avisarPaciente(tipo: Acontecido, ag: Agendamento, d: Detalhes, li
             // Ela já recebeu: falha daqui para baixo não pode virar "não avisei" (receberia duas vezes).
             await saveToHistory(clinica.id, numero, 'assistant', texto).catch(err => console.error(`[Agenda] conversa sem a mensagem do agendamento ${ag.id}:`, err))
         }
-    }
+    } } catch (err) { console.error(`[Agenda] mensagem do agendamento ${ag.id} para a paciente falhou:`, err) }
     if (tipo !== 'cancelado' && tipo !== 'recusado') {
-        await contatoAgendado(ag, numero, d.cfg.iaContinua, lingua).catch(err => console.error(`[Agenda] ficha da paciente do agendamento ${ag.id} não atualizou:`, err))
+        await contatoAgendado(ag, numero, d.cfg.iaContinua, lingua).catch(async err => {
+            console.error(`[Agenda] ficha da paciente do agendamento ${ag.id} não atualizou:`, err)
+            await anotar(quemE(ag), ['semLigar'])
+        })
     }
     return enviou ? 'enviada' : 'falhou'
 }

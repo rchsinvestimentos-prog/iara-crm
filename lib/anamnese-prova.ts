@@ -30,6 +30,18 @@ export function criarLinkDaAnamnese(modeloId: string, contatoId: number, lingua?
     return linkNaLingua(`${base}/anamnese/${modeloId}?c=${criarCodigoDoLink(modeloId, contatoId)}`, lingua)
 }
 
+/** "Ver como a cliente vê": abre as perguntas sem paciente nenhuma. Não serve para responder, e quem tem o link só vê a ficha em branco. */
+export function criarLinkDePrevia(modeloId: string): string {
+    const corpo = `previa.${Date.now() + DIAS_DO_LINK * 24 * 60 * 60 * 1000}`
+    return `/anamnese/${modeloId}?previa=${corpo}.${assinaturaDoLink(modeloId, corpo)}`
+}
+
+export function previaValida(modeloId: string, codigo: unknown): boolean {
+    if (typeof codigo !== 'string' || !/^previa\.\d{13}\.[0-9a-f]{40}$/.test(codigo)) return false
+    const [previa, vence, assinatura] = codigo.split('.')
+    return timingSafeEqual(Buffer.from(assinatura), Buffer.from(assinaturaDoLink(modeloId, `${previa}.${vence}`))) && Number(vence) > Date.now()
+}
+
 export type LeituraDoLink =
     | { ok: true; contatoId: number; fichaId: string }
     | { ok: false; motivo: 'invalido' | 'vencido' }

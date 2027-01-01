@@ -54,7 +54,9 @@ export function useTrocaDeTela(caminho: string, de: string | null, basico: boole
             const a = agora.current, destino = CAMINHO_DA_TELA[tela]
             const para = a.basico && (tela === 'painel' || tela === 'anamnese') ? `/trancada?de=${tela}` : destino
             if (para === (a.caminho === '/trancada' ? `/trancada?de=${a.de}` : a.caminho)) contar(tela)
-            else a.ir(para)
+            else if (!segura) a.ir(para)
+            // Mudança por salvar: se a pessoa fica, o menu do painel volta a marcar a tela em que ela está.
+            else segura().then(sim => { if (sim) a.ir(para); else contar(telaDoCaminho(a.caminho, a.de)) })
         }
         window.addEventListener('message', ouvir)
         return () => window.removeEventListener('message', ouvir)
@@ -214,13 +216,87 @@ export function useVolta(atualizar: () => void) {
 // O Safari não mostra alert/confirm/prompt dentro de um quadro de outro endereço: o confirm devolve "não" calado e o
 // botão Excluir parece morto. No quadro, components/QuadroDoPainel.tsx desenha a janelinha.
 
-export type Janelinha = { tipo: 'aviso' | 'pergunta' | 'copiar'; texto: string; valor?: string; responder: (sim: boolean) => void }
+/** O que está escrito nos botões da pergunta, quando "Cancelar" e "Confirmar" confundem. Fora do quadro valem os do navegador. */
+export type Botoes = { sim: string; nao: string }
+export type Janelinha = { tipo: 'aviso' | 'pergunta' | 'copiar'; texto: string; valor?: string; botoes?: Botoes; responder: (sim: boolean) => void }
 let mostrar: ((j: Janelinha) => void) | null = null
 export const quemMostra = (f: ((j: Janelinha) => void) | null) => { mostrar = f }
 
 /** Como window.confirm. Usar sempre com await. */
-export function confirmar(texto: string): boolean | Promise<boolean> {
+export function confirmar(texto: string, botoes?: Botoes): boolean | Promise<boolean> {
     if (!lerDentro() || !mostrar) return window.confirm(texto)
     const abrir = mostrar
-    return new Promise(responder => abrir({ tipo: 'pergunta', texto, responder }))
+    return new Promise(responder => abrir({ tipo: 'pergunta', texto, botoes, responder }))
+}
+
+// ─── Sair sem salvar ───────────────────────────────────────────────────────
+
+let segura: (() => Promise<boolean>) | null = null
+
+/**
+ * Com mudança por salvar, pergunta antes de deixar a tela: link do menu, botão Voltar, menu do painel e, com o aviso do
+ * próprio navegador, fechar ou recarregar. `ir` é o router.push da página.
+ */
+export function useAvisarAoSair(mudou: boolean, texto: string, ir: (para: string) => void) {
+    const agora = useRef({ mudou, texto, ir })
+    useEffect(() => { agora.current = { mudou, texto, ir } })
+    // O Voltar não tem como ser barrado: uma parada a mais no histórico, nesta mesma tela, dá a hora de perguntar.
+    const parada = useRef(false)
+    const perguntando = useRef(false)
+    // Tocaram em Voltar: a pergunta vem quando a tela estiver de novo na parada.
+    const voltou = useRef(false)
+
+    useEffect(() => {
+        if (mudou && !parada.current) {
+            parada.current = true
+            // Recarregou com mudança por salvar: a parada de antes ainda está no histórico, e uma segunda pediria dois Voltar.
+            // Direto no navegador, sem o pushState do Next: por ele, quem chegou pelo menu era jogada para o topo na primeira mudança.
+            if (!window.history.state?.parada) History.prototype.pushState.call(window.history, { ...window.history.state, parada: true }, '', window.location.href)
+        }
+        segura = mudou ? async () => {
+            // Uma pergunta de cada vez: quem chega com outra aberta fica na tela, e a primeira continua valendo.
+            if (perguntando.current) return false
+            perguntando.current = true
+            try {
+                const sim = await confirmar(agora.current.texto)
+                if (sim) agora.current.mudou = false
+                return sim
+            } finally { perguntando.current = false }
+        } : null
+        return () => { segura = null }
+    }, [mudou])
+
+    useEffect(() => {
+        const fechar = (e: BeforeUnloadEvent) => { if (agora.current.mudou) e.preventDefault() }
+        const clicar = (e: MouseEvent) => {
+            const a = (e.target as Element | null)?.closest?.('a')
+            if (!segura || !a?.href || e.button || e.metaKey || e.ctrlKey || e.shiftKey || (a.target && a.target !== '_self')
+                || a.origin !== window.location.origin || a.pathname === window.location.pathname) return
+            e.preventDefault()
+            e.stopPropagation()
+            segura().then(sim => { if (sim) agora.current.ir(a.pathname + a.search + a.hash) })
+        }
+        // O roteador ouve o popstate antes de nós e não dá para segurá-lo: o segundo Voltar trocaria a tela com a pergunta
+        // aberta. Por isso volta primeiro para a parada, e de lá cada Voltar cai de novo nesta mesma tela.
+        const voltar = () => {
+            if (!parada.current) return
+            if (!segura) { parada.current = false; window.history.back(); return }
+            if (!window.history.state?.parada) { voltou.current = true; window.history.go(1); return }
+            if (!voltou.current) return
+            voltou.current = false
+            segura().then(sim => {
+                if (!sim) return
+                parada.current = false
+                window.history.go(-2)
+            })
+        }
+        window.addEventListener('beforeunload', fechar)
+        window.addEventListener('click', clicar, true)
+        window.addEventListener('popstate', voltar)
+        return () => {
+            window.removeEventListener('beforeunload', fechar)
+            window.removeEventListener('click', clicar, true)
+            window.removeEventListener('popstate', voltar)
+        }
+    }, [])
 }

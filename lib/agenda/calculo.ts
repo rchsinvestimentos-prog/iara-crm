@@ -8,6 +8,8 @@
 // Todo horário escrito ("14:30") é o do relógio da clínica. As comparações são
 // em milissegundos, já com o fuso dela no dia da consulta (horário de verão).
 
+import { feriadoDoDia, type RegrasDeFeriado } from '@/lib/feriados'
+
 export interface FaixaDoDia { ini: number; fim: number } // minutos desde 00:00
 
 export interface RegrasDaAgenda {
@@ -20,12 +22,16 @@ export interface RegrasDaAgenda {
     atendeDomingo: boolean
     domingo: string | null
     almocoDomingo: string | null
+    /** Dias de semana em que a clínica não abre (1 = segunda … 5 = sexta). Sem nada, abre de segunda a sexta. */
+    diasFechados?: number[]
     /** Descanso entre um atendimento e outro, em minutos. */
     intervalo: number
     /** Com quanta antecedência a paciente pode marcar, em minutos. */
     antecedencia: number
     /** Folgas e férias, dias inteiros (AAAA-MM-DD), fim incluso. */
     ausencias: { inicio: string; fim: string }[]
+    /** Sem isto, nenhum dia é feriado. */
+    feriados?: RegrasDeFeriado
 }
 
 export interface Ocupacao { ini: number; fim: number } // epoch ms
@@ -36,6 +42,7 @@ export type Motivo =
     | 'antecedencia'
     | 'ausente'
     | 'fechado'          // dia em que não atende
+    | 'feriado'          // feriado, ou dia que a clínica fechou
     | 'sem_expediente'   // a clínica não preencheu o horário
     | 'fora_expediente'
     | 'almoco'
@@ -56,6 +63,40 @@ export function lerFaixa(texto: string | null | undefined): FaixaDoDia | null {
     if (ini >= DIA || fim > DIA || Number(m[2] || 0) > 59 || Number(m[4] || 0) > 59) return null
     if (fim <= ini) fim = DIA // vira a noite: vai até a meia-noite
     return { ini, fim }
+}
+
+/**
+ * Os dias de segunda a sexta que a clínica fechou, guardados em configuracoes.diasFechados (1 = segunda … 5 = sexta).
+ * Sábado e domingo têm coluna própria. Quem nunca mexeu, ou guardou algo que não dá para ler, abre de segunda a sexta.
+ */
+export function lerDiasFechados(configuracoes: unknown): number[] {
+    const lista = (configuracoes as { diasFechados?: unknown } | null | undefined)?.diasFechados
+    return Array.isArray(lista) ? [1, 2, 3, 4, 5].filter(d => lista.includes(d)) : []
+}
+
+/** O que a tela manda ao salvar: só o que mudou nela. Uma tela aberta antes reabria o dia que foi fechado pelo celular. */
+export const diasParaGravar = (naTela: number[] | null | undefined, carregados: number[] | null | undefined) =>
+    naTela && carregados && naTela.join() !== carregados.join() ? { diasFechados: naTela } : {}
+
+/** A clínica abre neste dia da semana (0 = domingo)? Uma resposta só para a IARA, o ponto e a agenda. */
+export const abreNoDia = (c: { atendeSabado?: boolean | null; atendeDomingo?: boolean | null; configuracoes?: unknown }, dia: number) =>
+    dia === 0 ? !!c.atendeDomingo : dia === 6 ? !!c.atendeSabado : !lerDiasFechados(c.configuracoes).includes(dia)
+
+type TextosDeHorario = { horarioSemana?: string | null; atendeSabado?: boolean | null; horarioSabado?: string | null; atendeDomingo?: boolean | null; horarioDomingo?: string | null }
+
+/** Os dias em que a profissional atende: o que é dela vale antes do que é da clínica. */
+export const comoAtende = (p: TextosDeHorario, c: TextosDeHorario & { configuracoes?: unknown }) => ({
+    diasFechados: lerDiasFechados(c.configuracoes), // a casa fechada vale para todas
+    semana: p.horarioSemana || c.horarioSemana || null,
+    atendeSabado: p.atendeSabado ?? c.atendeSabado ?? false, sabado: p.horarioSabado || c.horarioSabado || null,
+    atendeDomingo: p.atendeDomingo ?? c.atendeDomingo ?? false, domingo: p.horarioDomingo || c.horarioDomingo || null,
+})
+
+/** Por que a paciente não vê vaga: horário em branco ou escrito de um jeito que a agenda não lê. */
+export function faltaNoHorario(h: ReturnType<typeof comoAtende>): 'vazio' | 'ilegivel' | null {
+    const textos = [h.diasFechados.length < 5 && h.semana, h.atendeSabado && h.sabado, h.atendeDomingo && h.domingo].filter(t => t && t.trim()) as string[]
+    if (textos.some(t => !lerFaixa(t))) return 'ilegivel'
+    return textos.length ? null : 'vazio'
 }
 
 /** Dois horários de relógio inteiros e na ordem ("08:00 às 18:00"). É assim que a tela grava. */
@@ -120,6 +161,9 @@ export function horaDosMinutos(total: number): string {
     return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
+/** 90 → "1 h 30 min" */
+export const duracaoCurta = (min: number) => min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`
+
 export function dataExiste(data: string): boolean {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) return false
     const d = new Date(`${data}T00:00:00Z`)
@@ -145,6 +189,12 @@ function relogio(epoch: number, fuso: string) {
 export function diaNoFuso(epoch: number, fuso: string): string {
     const p = relogio(epoch, fuso)
     return `${p.year}-${p.month}-${p.day}`
+}
+
+/** A hora (HH:MM) no relógio da clínica. */
+export function horaNoFuso(epoch: number, fuso: string): string {
+    const p = relogio(epoch, fuso)
+    return `${p.hour}:${p.minute}`
 }
 
 /** Quanto o relógio da clínica está à frente do UTC neste instante, em ms. */
@@ -178,11 +228,13 @@ export function diaDeTrabalho(r: RegrasDaAgenda, data: string): Dia {
     const [atende, texto, almoco] =
         dia === 0 ? [r.atendeDomingo, r.domingo, r.almocoDomingo] :
         dia === 6 ? [r.atendeSabado, r.sabado, r.almocoSabado] :
-        [true, r.semana, r.almocoSemana]
+        [!r.diasFechados?.includes(dia), r.semana, r.almocoSemana]
     if (!atende) return { aberto: false, motivo: 'fechado' }
-    const expediente = lerFaixa(texto)
+    const feriado = feriadoDoDia(r.feriados, data)
+    if (feriado && !feriado.abre) return { aberto: false, motivo: 'feriado' }
+    const expediente = lerFaixa((feriado && r.feriados?.horario) || texto)
     if (!expediente) return { aberto: false, motivo: 'sem_expediente' }
-    return { aberto: true, expediente, almoco: lerFaixa(almoco) }
+    return { aberto: true, expediente, almoco: lerFaixa((feriado && r.feriados?.almoco) || almoco) }
 }
 
 interface Pedido {
@@ -218,10 +270,14 @@ export function motivoParaNaoMarcar(p: Pedido & { hora: string }): Motivo | null
     return bateComOcupado(ini, fim, r, p.ocupacoes) ? 'ocupado' : null
 }
 
-/** O que a própria clínica pode marcar, mas só depois de dizer que é isso mesmo. null = nada a perguntar. */
-export function pedeConfirmacao(regras: RegrasDaAgenda, data: string, hora: string, agora: number): 'passado' | 'ausente' | 'fechado' | null {
-    const m = motivoParaNaoMarcar({ regras: { ...regras, antecedencia: 0 }, ocupacoes: [], data, hora, duracao: 1, agora })
-    return m === 'passado' || m === 'ausente' || m === 'fechado' ? m : null
+export type Duvida = 'passado' | 'ausente' | 'fechado' | 'feriado' | 'fora_expediente' | 'almoco'
+
+/** O que a própria clínica pode marcar, mas só depois de dizer que é isso mesmo. Vazio = nada a perguntar. */
+export function pedeConfirmacao(regras: RegrasDaAgenda, data: string, hora: string, duracao: number, agora: number): Duvida[] {
+    const motivo = (agora: number) => motivoParaNaoMarcar({ regras: { ...regras, antecedencia: 0 }, ocupacoes: [], data, hora, duracao, agora })
+    const doDia = motivo(0)
+    return [...(motivo(agora) === 'passado' ? ['passado' as const] : []),
+        ...(doDia === 'ausente' || doDia === 'fechado' || doDia === 'feriado' || doDia === 'fora_expediente' || doDia === 'almoco' ? [doDia] : [])]
 }
 
 export type ModoDaAgenda = 'mensal' | 'semanal' | 'diario'

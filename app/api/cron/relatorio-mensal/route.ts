@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { dinheiro } from '@/lib/aplicativo'
+import { localeDoIdioma } from '@/lib/engine/idioma'
+import { faturamentoDosHorarios } from '@/lib/faturamento'
 
 const CRON_SECRET = process.env.CRON_SECRET || ''
 const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL || ''
@@ -33,6 +36,8 @@ export async function GET(request: NextRequest) {
                 configuracoes: true,
                 creditosDisponiveis: true,
                 creditosMensais: true,
+                moeda: true,
+                idioma: true,
             },
         })
 
@@ -61,7 +66,10 @@ export async function GET(request: NextRequest) {
 
             // Calcular estimativas
             const tempoEconomizado = Math.round((mensagens * 2 + audiosTranscritos * 5) / 60) // em horas
-            const faturamentoEstimado = agendamentos * 350 // ticket médio R$350
+            // O preço dos horários daquele mês, na moeda da clínica. Sem preço conhecido, a linha não sai: antes eram R$ 350 por horário.
+            const inicio = new Date(Date.UTC(mesAnterior.getFullYear(), mesAnterior.getMonth(), 1)), fim = new Date(Date.UTC(agora.getFullYear(), agora.getMonth(), 1))
+            const { soma } = await faturamentoDosHorarios(clinica.id, { data: { gte: inicio, lt: fim } }).catch(err => { console.error(`[RELATORIO MENSAL] clínica ${clinica.id}: faturamento não calculado, vai sem ele:`, err); return { soma: 0 } })
+            const faturamento = soma > 0 ? `\n💰 ~${dinheiro(soma, clinica.moeda, localeDoIdioma(clinica.idioma))} em faturamento estimado` : ''
 
             const mensagem = `📊 *Relatório Mensal — ${nomeMes}*
 ━━━━━━━━━━━━━━━━
@@ -76,8 +84,7 @@ Oi! Aqui é a ${nomeIA}, da ${nomeClinica}. Veja o que fizemos juntas no último
 
 ━━━━━━━━━━━━━━━━
 📈 *Estimativas de ROI:*
-⏱️ ~${tempoEconomizado}h de tempo economizado
-💰 ~R$ ${faturamentoEstimado.toLocaleString('pt-BR')} em faturamento estimado
+⏱️ ~${tempoEconomizado}h de tempo economizado${faturamento}
 
 *Saldo atual:* ${clinica.creditosDisponiveis || 0} créditos
 
@@ -89,6 +96,7 @@ Oi! Aqui é a ${nomeIA}, da ${nomeClinica}. Veja o que fizemos juntas no último
                 const apiKey = clinica.evolutionApikey || EVOLUTION_API_KEY
                 const res = await fetch(`${EVOLUTION_API_URL}/message/sendText/${clinica.evolutionInstance}`, {
                     method: 'POST',
+                    signal: AbortSignal.timeout(30_000), // WhatsApp travado não segura as outras clínicas
                     headers: { 'Content-Type': 'application/json', 'apikey': apiKey },
                     body: JSON.stringify({
                         number: clinica.whatsappDoutora.replace(/\D/g, ''),
@@ -98,21 +106,17 @@ Oi! Aqui é a ${nomeIA}, da ${nomeClinica}. Veja o que fizemos juntas no último
                 if (res.ok) {
                     enviados++
                     // Resetar stats mensais
-                    await prisma.clinica.update({
-                        where: { id: clinica.id },
-                        data: {
-                            configuracoes: {
-                                ...config,
-                                statsMensal: { mensagens: 0, agendamentos: 0, leadsNovos: 0, creditosUsados: 0, audiosTranscritos: 0 },
-                                ultimoRelatorio: agora.toISOString(),
-                            },
-                        },
-                    })
-                } else erros++
-            } catch { erros++ }
+                    // Só esta chave: o JSON inteiro, lido antes dos envios, apagava o que a clínica tivesse salvado no meio.
+                    await prisma.$executeRaw`
+                        UPDATE users SET configuracoes = jsonb_set(
+                            (CASE WHEN jsonb_typeof(configuracoes::jsonb) = 'object' THEN configuracoes::jsonb ELSE '{}'::jsonb END), '{statsMensal}',
+                            '{"mensagens":0,"agendamentos":0,"leadsNovos":0,"creditosUsados":0,"audiosTranscritos":0}'::jsonb, true)
+                        WHERE id = ${clinica.id}`
+                } else { erros++; console.error(`[RELATORIO MENSAL] clínica ${clinica.id}: o WhatsApp recusou (${res.status})`) }
+            } catch (err) { erros++; console.error(`[RELATORIO MENSAL] clínica ${clinica.id}:`, err) }
         }
 
-        console.log(`[RELATORIO MENSAL] ✅ ${enviados} enviados | ${erros} erros`)
+        console.warn(`[RELATORIO MENSAL] ✅ ${enviados} enviados | ${erros} erros`)
         return NextResponse.json({ ok: true, enviados, erros, total: clinicas.length })
     } catch (err: any) {
         console.error('[RELATORIO MENSAL] ❌ Erro:', err)

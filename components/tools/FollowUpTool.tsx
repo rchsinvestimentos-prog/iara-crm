@@ -55,7 +55,7 @@ const followUpsDefault: FollowUp[] = [
     },
     {
         id: 'falta',
-        nome: 'Follow-up de falta',
+        nome: 'Mensagem para quem faltou',
         descricao: 'Cliente não compareceu ao agendamento, IARA oferece reagendamento',
         quando: '1h após horário marcado (se não compareceu)',
         mensagemExemplo: 'Oi Maria! Tudo bem? Notei que não conseguiu vir hoje. Quer que eu remarque pra outro dia? 😊',
@@ -106,10 +106,10 @@ export default function FollowUpTool() {
                     <div>
                         <h3 className="font-semibold text-principal flex items-center gap-2">
                             <UserCheck size={16} className="text-destaque-texto" />
-                            Follow-ups Automáticos
+                            Acompanhamento automático
                         </h3>
                         <p className="text-xs text-secundario mt-1">
-                            A IARA executa esses follow-ups automaticamente. Ative ou desative conforme sua preferência.
+                            A IARA manda estas mensagens sozinha. Ative ou desative conforme sua preferência.
                         </p>
                     </div>
                     <div className="text-center">

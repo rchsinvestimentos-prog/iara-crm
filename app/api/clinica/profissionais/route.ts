@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
-import { authOptions, getClinicaId } from '@/lib/auth'
+import { authOptions } from '@/lib/auth'
+import { clinicaDaSessao } from '@/lib/clinica-da-sessao'
 import { prisma } from '@/lib/prisma'
 import { horarioQueNaoEntendi } from '@/lib/agenda/calculo'
 import { ehBasico, profissionalBasico } from '@/lib/basico'
@@ -21,10 +22,7 @@ export async function GET() {
             return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
         }
 
-        const clinica = await prisma.clinica.findFirst({
-            where: basico ? { id: await getClinicaId(session) ?? 0 } : { email: session!.user!.email },
-            select: { id: true, plano: true, nivel: true }
-        })
+        const clinica = await clinicaDaSessao(session)
 
         if (!clinica) {
             return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
@@ -43,7 +41,12 @@ export async function GET() {
                         'duracao', proc.duracao_minutos,
                         'descricao', proc.descricao,
                         'posProcedimento', proc.pos_procedimento
-                    )) FROM procedimentos proc WHERE proc.profissional_id = p.id AND proc.ativo = true),
+                    ) ORDER BY proc.nome) FROM procedimentos proc
+                    -- A mesma conta de fazEsteProcedimento (lib/aplicativo.ts): sem profissional marcada, qualquer uma faz.
+                    -- As telas de cadastro nunca gravam profissional_id: só por ele, a Agenda não achava procedimento nenhum.
+                    WHERE proc.user_id = p.clinica_id AND proc.ativo IS NOT FALSE AND CASE
+                        WHEN COALESCE(proc.profissional_ids, '[]'::jsonb) IN ('[]'::jsonb, 'null'::jsonb) THEN proc.profissional_id IS NULL OR proc.profissional_id = p.id
+                        ELSE jsonb_exists(proc.profissional_ids, p.id::text) END),
                     '[]'::json
                 ) as procedimentos
             FROM profissionais p 
@@ -92,10 +95,17 @@ export async function GET() {
             })),
         }))
 
-        if (basico) return NextResponse.json({ profissionais: mapped.map(profissionalBasico), total: mapped.length })
+        // Ainda sem ninguém cadastrado, o primeiro horário é marcado escrevendo o nome de quem atende: a lista vem da clínica.
+        const procedimentos = mapped.length ? [] : (await prisma.procedimento.findMany({
+            where: { clinicaId: clinica.id, OR: [{ ativo: true }, { ativo: null }] }, orderBy: { nome: 'asc' },
+            select: { id: true, nome: true, valor: true, duracao: true },
+        })).map(p => ({ ...p, valor: Number(p.valor) || 0 }))
+
+        if (basico) return NextResponse.json({ profissionais: mapped.map(profissionalBasico), procedimentos, total: mapped.length })
 
         return NextResponse.json({
             profissionais: mapped,
+            procedimentos,
             total: mapped.length,
             max,
             plano: clinica.plano,
@@ -115,10 +125,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
         }
 
-        const clinica = await prisma.clinica.findFirst({
-            where: { email: session.user.email },
-            select: { id: true, plano: true, nivel: true }
-        })
+        const clinica = await clinicaDaSessao(session)
 
         if (!clinica) {
             return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
@@ -187,10 +194,7 @@ export async function PUT(req: NextRequest) {
             return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
         }
 
-        const clinica = await prisma.clinica.findFirst({
-            where: { email: session.user.email },
-            select: { id: true }
-        })
+        const clinica = await clinicaDaSessao(session)
 
         if (!clinica) {
             return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
@@ -249,10 +253,7 @@ export async function DELETE(req: NextRequest) {
             return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
         }
 
-        const clinica = await prisma.clinica.findFirst({
-            where: { email: session.user.email },
-            select: { id: true }
-        })
+        const clinica = await clinicaDaSessao(session)
 
         if (!clinica) {
             return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })

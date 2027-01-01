@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Pause, Play, Loader2, PalmtreeIcon, X, Calendar } from 'lucide-react'
 import { useT } from '@/components/IdiomaProvider'
+import Faixa from '@/components/Faixa'
 
 /**
  * PausarIARA — Botão de pausar + Modo Férias
@@ -10,7 +11,7 @@ import { useT } from '@/components/IdiomaProvider'
  * Modo Férias: pausa a IARA até uma data específica.
  * Quando a data chega, o cron de renovação reativa automaticamente.
  */
-export default function PausarIARA() {
+export default function PausarIARA({ aoSaber }: { /** a tela só se mostra inteira, e o cartão do fim diz se ela está pausada */ aoSaber?: (pausada: boolean | null) => void }) {
     const { t, locale } = useT()
     const [pausada, setPausada] = useState(false)
     const [nomeIA, setNomeIA] = useState('IARA')
@@ -23,10 +24,16 @@ export default function PausarIARA() {
     // o motivo quando a rota recusa (conta desligada, já ativa): antes o botão girava e voltava sem dizer nada
     const [erro, setErro] = useState<string | null>(null)
 
+    const contar = useRef(aoSaber)
+    useEffect(() => { contar.current = aoSaber })
+    const [leu, setLeu] = useState(false)
+    useEffect(() => { if (!loading) contar.current?.(leu ? pausada : null) }, [loading, leu, pausada])
+
     useEffect(() => {
         fetch('/api/iara/pausar')
-            .then(r => r.json())
+            .then(r => r.ok ? r.json() : Promise.reject(new Error(`pausar ${r.status}`)))
             .then(data => {
+                setLeu(true)
                 setPausada(data.pausada || false)
                 setNomeIA(data.nomeIA || 'IARA')
                 setFeriasSalvo(data.feriasTe || '')
@@ -91,6 +98,8 @@ export default function PausarIARA() {
     }
 
     if (loading) return null
+    // Sem saber se ela está pausada, o botão diria "Pausar" para quem já pausou.
+    if (!leu) return <p role="alert" data-sem-pausar className="text-[13px]" style={{ color: 'var(--text-muted)' }}>{t('Não consegui conferir se a IARA está pausada. Atualize a página.')}</p>
 
     // Data mínima = amanhã
     const amanha = new Date()
@@ -99,7 +108,7 @@ export default function PausarIARA() {
 
     return (
         <div className="relative flex items-center gap-2">
-            {erro && <span role="alert" className="text-[11px] text-red-500 max-w-[220px] leading-tight" data-erro-pausar>{t(erro)}</span>}
+            {erro && <Faixa ruim data-erro-pausar aoFechar={() => setErro(null)}>{t(erro)}</Faixa>}
             {/* Modo Férias Button */}
             <button
                 onClick={() => setShowFerias(!showFerias)}
@@ -133,7 +142,8 @@ export default function PausarIARA() {
                 ) : (
                     <Pause size={15} />
                 )}
-                {pausada ? t('Retomar {nome}', { nome: nomeIA }) : t('Pausar {nome}', { nome: nomeIA })}
+                {/* As duas palavras ocupam o mesmo lugar: trocar uma pela outra não empurra o botão do lado. */}
+                <span className="grid text-center">{[false, true].map(p => <span key={String(p)} aria-hidden={p !== pausada} className={`col-start-1 row-start-1 ${p === pausada ? '' : 'invisible'}`}>{p ? t('Retomar {nome}', { nome: nomeIA }) : t('Pausar {nome}', { nome: nomeIA })}</span>)}</span>
             </button>
 
             {/* Modal Férias */}

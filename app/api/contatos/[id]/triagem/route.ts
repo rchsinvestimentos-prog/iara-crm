@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions, getClinicaId } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { perguntaDoTempo, tempoDoCadastro } from '@/lib/agenda/tempo-curto'
 import * as sender from '@/lib/engine/sender'
 import * as aiEngine from '@/lib/engine/ai-engine'
 import * as memory from '@/lib/engine/memory'
@@ -194,6 +195,9 @@ da semana, escolha a data que corresponde a esse dia na lista acima.`
                 })
                 minutos = proc?.duracao || 60
             }
+
+            const curto = perguntaDoTempo(await tempoDoCadastro(clinica.id, { nome: procedimento }), minutos, Array.isArray(body.confirmado) ? body.confirmado.map(String) : [])
+            if (curto) return NextResponse.json(curto, { status: 409 })
 
             // A cliente está esperando desde que mandou o comprovante. Quem avisa
             // é a IARA, com a voz dela — não um texto de sistema.

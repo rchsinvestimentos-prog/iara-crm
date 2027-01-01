@@ -53,7 +53,7 @@ const skillsData: Record<string, {
         tool: () => <AgendaTool />,
     },
     'follow-up': {
-        nome: 'Follow-up Automático',
+        nome: 'Acompanhamento automático',
         descricao: 'A IARA envia lembretes antes dos agendamentos e recupera leads que pararam de responder.',
         nivel: 1, planoNome: 'Secretária',
         beneficios: ['Lembrete 24h e 2h antes', 'Recuperação de leads frios', 'Confirmação de presença', 'Reagendamento se não comparecer'],
@@ -69,9 +69,9 @@ const skillsData: Record<string, {
     // === NÍVEL 2 — Estrategista ===
     'instagram': {
         nome: 'Instagram',
-        descricao: 'A IARA responde DMs e comentários do Instagram da sua clínica. Atua como vendedora ativa.',
+        descricao: 'A IARA responde mensagens e comentários do Instagram da sua clínica. Atua como vendedora ativa.',
         nivel: 2, planoNome: 'Estrategista',
-        beneficios: ['Responde DMs automaticamente', 'Responde comentários com palavras-chave', 'Inicia conversa no WhatsApp', 'Venda ativa estilo "vendedora"'],
+        beneficios: ['Responde mensagens automaticamente', 'Responde comentários com palavras-chave', 'Inicia conversa no WhatsApp', 'Venda ativa estilo "vendedora"'],
         tool: () => <InstagramTool />,
     },
     'marketing': {
@@ -150,7 +150,7 @@ const skillsData: Record<string, {
         nome: 'CRM Mini (Kanban)',
         descricao: 'Gerencie suas clientes num Kanban visual: leads, agendadas, em tratamento, concluídas.',
         nivel: 3, planoNome: 'Designer',
-        beneficios: ['Kanban visual de clientes', 'Funil de vendas automático', 'Notas e tags por cliente', 'Follow-up automático por estágio'],
+        beneficios: ['Kanban visual de clientes', 'Funil de vendas automático', 'Notas e tags por cliente', 'Acompanhamento automático por estágio'],
         emBreve: true,
     },
     'leads': {
@@ -187,10 +187,10 @@ const skillsData: Record<string, {
 // Dados de vendas (só para skills Premium bloqueadas)
 const salesData: Record<string, { headline: string; ganho: string; metrica: string; depoimento: string; autorDepo: string }> = {
     'instagram': {
-        headline: 'Suas DMs do Instagram estão paradas enquanto clientes mandam mensagens e ninguém responde.',
+        headline: 'Suas mensagens do Instagram estão paradas enquanto clientes mandam mensagens e ninguém responde.',
         ganho: '+R$ 3.200/mês',
         metrica: 'Clínicas que ativaram o Instagram Bot recuperam em média 8 leads/semana que iam embora',
-        depoimento: 'Ativei o bot e no primeiro mês já agendei 12 clientes que vieram do Instagram. Nunca mais perdi DM.',
+        depoimento: 'Ativei o bot e no primeiro mês já agendei 12 clientes que vieram do Instagram. Nunca mais perdi mensagem.',
         autorDepo: 'Dra. Camila — Harmonização Facial',
     },
     'marketing': {

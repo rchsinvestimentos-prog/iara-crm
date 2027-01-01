@@ -25,7 +25,7 @@ const ENVIADAS_PELA_IARA: Map<string, number> =
     ((globalThis as any).__iaraEnviadas ??= new Map<string, number>())
 const VALIDADE_ENVIADA_MS = 10 * 60 * 1000
 
-async function lembrarEnvio(res: Response): Promise<string | undefined> {
+export async function lembrarEnvio(res: Response): Promise<string | undefined> {
     try {
         const corpo: any = await res.json()
         const jid = String(corpo?.key?.remoteJid || '')
@@ -115,8 +115,9 @@ export async function sendText(opts: SendOptions, texto: string): Promise<boolea
 /**
  * Igual ao sendText, e devolve o número como o WhatsApp conhece (contas antigas
  * do Brasil ficam sem o nono dígito). É com ele que a resposta da paciente chega.
+ * `incerto` = não deu para saber se saiu (demorou demais, caiu no meio): quem repetir pode mandar duas vezes.
  */
-export async function sendTextComDestino(opts: SendOptions, texto: string): Promise<{ ok: boolean; destino?: string }> {
+export async function sendTextComDestino(opts: SendOptions, texto: string): Promise<{ ok: boolean; destino?: string; incerto?: boolean }> {
     const { instancia, telefone, apikey } = opts
 
     if (!instancia || !telefone || !texto) {
@@ -149,11 +150,14 @@ export async function sendTextComDestino(opts: SendOptions, texto: string): Prom
         } else {
             const err = await res.text()
             console.error(`[Sender] ❌ Erro ao enviar texto: ${err}`)
-            return { ok: false }
+            // Recusa clara é 4xx. O servidor do WhatsApp também responde 400 quando ELE cansou de esperar o WhatsApp.
+            return { ok: false, incerto: res.status >= 500 || res.status === 408 || /time[d\s-]*out/i.test(err) }
         }
     } catch (err) {
         console.error('[Sender] Erro:', err)
-        return { ok: false }
+        // Nem chegou ao servidor do WhatsApp: com certeza não saiu.
+        const semConexao = ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'].includes((err as { cause?: { code?: string } })?.cause?.code || '')
+        return { ok: false, incerto: !semConexao }
     }
 }
 

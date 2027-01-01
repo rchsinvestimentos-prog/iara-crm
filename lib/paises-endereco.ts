@@ -13,14 +13,27 @@ export const PAISES_ENDERECO = [
     { codigo: 'UY', ddi: '598', nome: 'Uruguay', rotulo: '🇺🇾 Uruguay', cepExemplo: '11000', moeda: 'UYU', fuso: 'America/Montevideo', idioma: 'es' },
     { codigo: 'IT', ddi: '39', nome: 'Italia', rotulo: '🇮🇹 Italia', cepExemplo: '00184', moeda: 'EUR', fuso: 'Europe/Rome', idioma: 'en-US' },
     { codigo: 'GB', ddi: '44', nome: 'United Kingdom', rotulo: '🇬🇧 United Kingdom', cepExemplo: 'SW1A 1AA', moeda: 'GBP', fuso: 'Europe/London', idioma: 'en-US' },
-    // Alemão ainda não existe na IARA: por enquanto ela atende em inglês.
+    // Alemão ainda não existe na IARA: por enquanto ela atende em inglês. Na Suíça também.
     { codigo: 'DE', ddi: '49', nome: 'Deutschland', rotulo: '🇩🇪 Deutschland', cepExemplo: '10115', moeda: 'EUR', fuso: 'Europe/Berlin', idioma: 'en-US' },
+    { codigo: 'CH', ddi: '41', nome: 'Switzerland', rotulo: '🇨🇭 Suíça', cepExemplo: '8001', moeda: 'CHF', fuso: 'Europe/Zurich', idioma: 'en-US' },
 ] as const
 
 export type CodigoPais = typeof PAISES_ENDERECO[number]['codigo']
 
 export function paisPorDdi(ddi: string): CodigoPais {
     return PAISES_ENDERECO.find(p => p.ddi === ddi)?.codigo ?? 'BR'
+}
+
+/**
+ * O código do país em que um telefone novo começa. Toda clínica nasce com país BR e fuso de São Paulo no cadastro, então
+ * esses dois só valem quando dizem outro país. WhatsApp da clínica sem "+" é do Brasil (components/CampoWhatsapp.tsx).
+ */
+export function ddiDaClinica(c: { whatsappClinica?: string | null; pais?: string | null; timezone?: string | null; idioma?: string | null }): string {
+    const zap = (c.whatsappClinica || '').trim(), digitos = zap.replace(/\D/g, '')
+    const fora = PAISES_ENDERECO.filter(p => p.codigo !== 'BR')
+    const doZap = zap.startsWith('+') ? [...PAISES_ENDERECO].sort((a, b) => b.ddi.length - a.ddi.length).find(p => digitos.startsWith(p.ddi)) : undefined
+    const achado = doZap ?? fora.find(p => p.codigo === c.pais) ?? fora.find(p => p.fuso === c.timezone) ?? (digitos ? undefined : fora.find(p => p.idioma === c.idioma))
+    return achado?.ddi ?? '55'
 }
 
 /** Junta rua, número, complemento e, fora do Brasil, código postal e país. */
@@ -83,6 +96,7 @@ export function simboloMoeda(moeda: string | null | undefined): string {
         case 'EUR': return '€'
         case 'USD': return 'US$'
         case 'GBP': return '£'
+        case 'CHF': return 'CHF'
         case 'ARS': return '$'
         case 'UYU': return '$U'
         case 'PYG': return '₲'
@@ -101,6 +115,7 @@ const BUSCA_POSTAL: Partial<Record<CodigoPais, { pais: string; completo: RegExp;
     US: { pais: 'us', completo: /^\d{5}$/ },
     IT: { pais: 'it', completo: /^\d{5}$/ },
     DE: { pais: 'de', completo: /^\d{5}$/ },
+    CH: { pais: 'ch', completo: /^\d{4}$/ },
     GB: { pais: 'gb', completo: /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i, consulta: cp => cp.trim().split(/\s+/)[0].replace(/\d[A-Z]{2}$/i, '') },
 }
 
@@ -127,6 +142,7 @@ export const MOEDAS = [
     { codigo: 'EUR', rotulo: '€ — Euro' },
     { codigo: 'USD', rotulo: 'US$ — Dólar' },
     { codigo: 'GBP', rotulo: '£ — Libra' },
+    { codigo: 'CHF', rotulo: 'CHF — Franco suíço' },
     { codigo: 'ARS', rotulo: '$ — Peso argentino' },
     { codigo: 'UYU', rotulo: '$U — Peso uruguaio' },
     { codigo: 'PYG', rotulo: '₲ — Guarani' },
@@ -138,6 +154,7 @@ export function moedaPorExtenso(moeda: string | null | undefined): string {
         case 'EUR': return 'euros'
         case 'USD': return 'dólares'
         case 'GBP': return 'libras'
+        case 'CHF': return 'francos suíços'
         case 'ARS': case 'UYU': return 'pesos'
         case 'PYG': return 'guaranis'
         default: return 'reais'

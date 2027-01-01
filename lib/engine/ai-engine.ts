@@ -20,6 +20,8 @@ import type { DadosClinica, Procedimento, FeedbackDra, MemoriaCliente, RespostaI
 import { textoAnexosParaPrompt, lembreteAnexosPerguntar } from '@/lib/anexos-procedimento'
 import { parseFuncionalidades } from './types'
 import { moedaPorExtenso, simboloMoeda } from '@/lib/paises-endereco'
+import { proximosFeriados } from '@/lib/feriados'
+import { diaNoFuso, fusoValido } from '@/lib/agenda/calculo'
 import { orientacoesParaIARA } from '@/lib/cuidados-pos'
 import { dadoParaSinal, formasParaIARA, type FormasPagamento } from '@/lib/formas-pagamento'
 
@@ -443,6 +445,9 @@ Alguns procedimentos têm preço variável (faixa de/até). Para esses:
         }
         infoClinica.push(horarioStr)
     }
+    // A mesma regra da agenda e do link (lib/feriados.ts).
+    const fecha = proximosFeriados(clinica, diaNoFuso(Date.now(), fusoValido(clinica.timezone))).dias.filter(d => !d.abre).slice(0, 6)
+    if (fecha.length) infoClinica.push(`Dias em que a clínica NÃO abre (feriados e dias fechados): ${fecha.map(d => `${d.data}${d.nome ? ` (${d.nome})` : ''}`).join(', ')}`)
     if (clinica.antecedenciaMinima) infoClinica.push(`Antecedência mínima para agendar: ${clinica.antecedenciaMinima}`)
 
     // --- Formas de pagamento ---

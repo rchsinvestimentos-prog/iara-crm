@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Users, MessageSquare, CreditCard, Activity, AlertTriangle, TrendingUp, Loader2, Shield, Search } from 'lucide-react'
 import { nomeDoNivel } from '@/lib/planos'
+import { DiaDeHoje } from '@/components/Ano'
 
 interface ClinicaAdmin {
     id: string
@@ -69,7 +70,7 @@ export default function AdminDashboard() {
             <div>
                 <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>🛡️ Dashboard Admin</h1>
                 <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-                    Visão geral do sistema IARA • {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                    Visão geral do sistema IARA • <DiaDeHoje />
                 </p>
             </div>
 

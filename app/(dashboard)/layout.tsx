@@ -1,11 +1,14 @@
 'use client'
 
+import Ano from '@/components/Ano'
 import Sidebar from '@/components/Sidebar'
 import { IdiomaProvider, useT } from '@/components/IdiomaProvider'
+import ComecaNoTopo from '@/components/ComecaNoTopo'
 import TermosModal from '@/components/TermosModal'
 import TrocarSenhaModal from '@/components/TrocarSenhaModal'
 import TesterPlanSwitcher from '@/components/TesterPlanSwitcher'
-import SimuladorFlutuante from '@/components/SimuladorFlutuante'
+import TestarIara from '@/components/SimuladorFlutuante'
+import LinkDaCliente from '@/components/LinkDaCliente'
 import { MenuBasico, useBasico } from '@/components/Basico'
 import { AvisoDaAba, Janelinhas, TelaTravada, TrocaDeTela } from '@/components/QuadroDoPainel'
 import { SO_AGENDA } from '@/lib/basico'
@@ -25,11 +28,11 @@ function RodapePainel() {
                 {t('A IARA é uma Inteligência Artificial. Ela pode cometer erros. Todas as conversas são armazenadas para fins de segurança e qualidade.')}
             </p>}
             <p className="text-[9px] mt-1 space-x-2" style={{ color: 'var(--text-muted, var(--text-primary))' }}>
-                <Link href="/termos" className="hover:underline">{t('Termos de Uso')}</Link>
+                <Link href="/termos" className="hover:underline inline-flex items-center min-h-[44px]">{t('Termos de Uso')}</Link>
                 <span>·</span>
-                <Link href="/privacidade" className="hover:underline">{t('Política de Privacidade')}</Link>
+                <Link href="/privacidade" className="hover:underline inline-flex items-center min-h-[44px]">{t('Política de Privacidade')}</Link>
                 <span>·</span>
-                <span>© {new Date().getFullYear()} IARA</span>
+                <span>© <Ano /> IARA</span>
             </p>
         </footer>
     )
@@ -43,7 +46,7 @@ function TermosDaClinica({ onAceito }: { onAceito: () => void }) {
 }
 
 /** O menu e o miolo. No acesso básico o menu da IARA vira uma faixa curta no alto, também fora do quadro. */
-function Moldura({ children }: { children: React.ReactNode }) {
+function Moldura({ children, testar }: { children: React.ReactNode; testar: React.ReactNode }) {
     const dentro = useDentro()
     const basico = useBasico()
     const faixa = !!dentro || !!basico
@@ -58,7 +61,9 @@ function Moldura({ children }: { children: React.ReactNode }) {
                     w-full min-w-0
                     flex flex-col
                 `}>
-                <div className="flex-1">{children}</div>
+                {/* Sempre uma tela de altura: enquanto o miolo carrega, o botão de conversa e o rodapé não ficam à vista para depois descer. */}
+                <div className="flex-1 min-h-[100dvh]">{children}</div>
+                {testar}
                 <RodapePainel />
             </main>
         </div>
@@ -115,8 +120,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return (
         <SessionProvider>
         <IdiomaProvider>
+            <ComecaNoTopo />
             {dentro ? <><Janelinhas /><Suspense fallback={null}><TrocaDeTela /></Suspense></> : <AvisoDaAba />}
-            <Moldura>{semRobo && <IaraDesligada />}{children}</Moldura>
+            {/* Testar a IARA de qualquer tela — fora das páginas legais, que são abertas e não têm clínica logada por trás. No fim
+                da página, e não solto por cima dela: no celular ele tapava botão e telefone. */}
+            <Moldura testar={!isLegalPage && <SoCompleto><TestarIara /></SoCompleto>}>{semRobo && <IaraDesligada />}{children}</Moldura>
 
             {/* Modal de aceite — NÃO aparece em /termos e /privacidade */}
             {!loading && showTermos && !isLegalPage && (
@@ -128,11 +136,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <TrocarSenhaModal />
             </Suspense>
             <SoCompleto>
+            {!isLegalPage && <LinkDaCliente />}
             <TesterPlanSwitcher />
-
-            {/* Testar a IARA de qualquer tela — fora das páginas legais, que
-                são abertas e não têm clínica logada por trás. */}
-            {!isLegalPage && <SimuladorFlutuante />}
             </SoCompleto>
         </IdiomaProvider>
         </SessionProvider>
